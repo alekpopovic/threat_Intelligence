@@ -35,6 +35,7 @@ module ThreatIntelligence
         cache_key = "threat_intelligence:v3:#{Digest::SHA256.hexdigest(cache_key)}"
         @locks[cache_key.hash % @locks.size].synchronize do
           cached = @cache.get(cache_key)
+          observe(cached.is_a?(Hash) ? :cache_hit : :cache_miss)
           return cached if cached.is_a?(Hash)
 
           result = yield
@@ -43,6 +44,7 @@ module ThreatIntelligence
           result
         end
       rescue APIError => e
+        observe(:failure)
         { error: e.message, error_type: e.class.name.split("::").last }
       end
 
@@ -60,7 +62,14 @@ module ThreatIntelligence
         attempts = 0
         begin
           @rate_limiter.wait_if_needed
-          code, retry_after, content = exchange(uri, headers, body)
+          observe(:request)
+          started = monotonic
+          begin
+            code, retry_after, content = exchange(uri, headers, body)
+          ensure
+            observe(:response, seconds: monotonic - started)
+          end
+          observe(:rate_limited) if code == 429
           case code
           when 429 then raise RateLimitError, "Rate limit exceeded"
           when 401, 403 then raise AuthenticationError, "Authentication failed: #{code}"
@@ -89,6 +98,12 @@ module ThreatIntelligence
         raise APIError, "Invalid JSON response"
       rescue OpenSSL::SSL::SSLError, Net::HTTPBadResponse
         raise APIError, "Invalid transport response"
+      end
+
+      def observe(event, **data)
+        @config.observer&.call(data.merge(event: event, provider: @provider))
+      rescue StandardError
+        ThreatIntelligence.logger.warn("Observer failed")
       end
 
       def monotonic

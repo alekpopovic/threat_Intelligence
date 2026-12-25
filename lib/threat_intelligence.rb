@@ -22,6 +22,7 @@ require "uri"
 
 require_relative "threat_intelligence/version"
 require_relative "threat_intelligence/config"
+require_relative "threat_intelligence/metrics"
 require_relative "threat_intelligence/cache"
 require_relative "threat_intelligence/rate_limiter"
 require_relative "threat_intelligence/clients/base_api"

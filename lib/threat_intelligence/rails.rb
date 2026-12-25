@@ -1,0 +1,27 @@
+# frozen_string_literal: true
+
+require "threat_intelligence"
+require "active_model"
+require "active_job"
+require "active_support/notifications"
+
+module ThreatIntelligence
+  class ReputationValidator < ActiveModel::EachValidator
+    def validate_each(record, attribute, value)
+      result = ThreatIntelligence.analyze(value)
+      if result.malicious? || result[:error] || (options[:reject_unknown] && result.risk_level == "unknown")
+        record.errors.add(attribute, options.fetch(:message, :invalid))
+      end
+    end
+  end
+
+  class AnalysisJob < ActiveJob::Base
+    self.log_arguments = false
+
+    def perform(target)
+      result = ThreatIntelligence.analyze(target)
+      ActiveSupport::Notifications.instrument("threat_intelligence.analysis", result: result)
+      result
+    end
+  end
+end
