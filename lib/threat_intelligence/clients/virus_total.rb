@@ -64,7 +64,7 @@ module ThreatIntelligence
       end
 
       def parse_ip_response(response)
-        parse_response(response, :country, :asn, :network)
+        parse_response(response, :country, :asn, :network, :last_analysis_date)
       end
 
       def parse_url_response(response)
@@ -74,6 +74,9 @@ module ThreatIntelligence
       def parse_response(response, *fields)
         data = response.dig("data", "attributes")
         raise APIError, "Invalid VirusTotal attributes" unless data.is_a?(Hash)
+
+        timestamp = data["last_analysis_date"]
+        raise APIError, "Invalid analysis date" if timestamp && !timestamp.is_a?(Integer)
 
         stats = data.fetch("last_analysis_stats", {})
         unless stats.is_a?(Hash) && stats.values.all? { |n| n.is_a?(Integer) && n >= 0 }

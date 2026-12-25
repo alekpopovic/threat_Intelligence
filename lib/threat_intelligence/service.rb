@@ -45,8 +45,11 @@ module ThreatIntelligence
     end
 
     def dispatch(target)
-      target = target.to_s.strip
-      return { error: "Invalid input" } if target.bytesize > @config.max_input_bytes || !target.valid_encoding? || target.match?(/[[:cntrl:]]/)
+      target = target.to_s
+      return { error: "Invalid input" } unless target.valid_encoding? && target.encoding.ascii_compatible?
+
+      target = target.strip
+      return { error: "Invalid input" } if target.bytesize > @config.max_input_bytes || target.match?(/[[:cntrl:]]/)
       return url_result(target) if target.match?(%r{\Ahttps?://}i)
       if target.match?(/\A(?:[a-f0-9]{32}|[a-f0-9]{40}|[a-f0-9]{64})\z/i)
         return indicator(:hash, target.downcase)
@@ -82,7 +85,7 @@ module ThreatIntelligence
     end
 
     def analyze_url(url)
-      return Result.new(error: "Invalid HTTP(S) URL", status: "failed") unless url.to_s.match?(%r{\Ahttps?://}i)
+      return Result.new(error: "Invalid HTTP(S) URL", status: "failed") unless url.to_s.valid_encoding? && url.to_s.match?(%r{\Ahttps?://}i)
 
       analyze(url)
     end
@@ -143,7 +146,10 @@ module ThreatIntelligence
         tasks = batch.uniq.to_h do |value|
           [value, Concurrent::Promise.execute(executor: pool) { analyze(value) }]
         end
-        batch.each { |value| yield tasks.fetch(value).value!.dup }
+        batch.each do |value|
+          result = tasks.fetch(value).value!
+          yield result.dup
+        end
       end
     ensure
       pool&.shutdown

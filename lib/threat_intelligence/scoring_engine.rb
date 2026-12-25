@@ -14,11 +14,11 @@ module ThreatIntelligence
         next if data[:error]
 
         value = data[:reputation_score]
-        value = 100 - data[:abuse_confidence_score] if data[:abuse_confidence_score]
+        value = 100 - data[:abuse_confidence_score] if data[:abuse_confidence_score].is_a?(Numeric)
         next unless value.is_a?(Numeric) && (0..100).cover?(value)
 
         date = data[:last_analysis_date]
-        if date && Time.now.to_i - date.to_i > @config.max_age
+        if date && (!date.is_a?(Integer) || Time.now.to_i - date > @config.max_age)
           reasons << "#{name} evidence expired"
           next
         end

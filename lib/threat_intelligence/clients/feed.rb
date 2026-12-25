@@ -9,9 +9,13 @@ module ThreatIntelligence
         otx: [:ip, :domain, :hash], misp: [:ip, :domain, :hash, :url], spamhaus: [:ip, :domain],
       }.freeze
 
-      def lookup(type, value)
+      def initialize(config:, provider:)
+        super
         @options = @config.provider_options.fetch(@provider)
         @key = @options[:key]
+      end
+
+      def lookup(type, value)
         return { error: "API key not configured" } if @key.to_s.empty?
         return {} if @config.offline
 

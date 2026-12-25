@@ -60,6 +60,12 @@ jobs:
       - name: Verify stable release
         if: matrix.ruby == '4.1.0'
         run: ruby -e 'puts RUBY_DESCRIPTION; abort unless RUBY_VERSION == "4.1.0" && RUBY_PATCHLEVEL >= 0'
+      - name: Start isolated Redis for integration tests
+        if: matrix.ruby == '4.1.0'
+        run: |
+          docker run -d --name ti-redis -p 127.0.0.1:6379:6379 redis:8-alpine
+          for i in {1..15}; do docker exec ti-redis redis-cli ping | grep -q PONG && break || sleep 1; done
+          echo "TI_TEST_REDIS=redis://127.0.0.1:6379/15" >> "$GITHUB_ENV"
       - name: Run the default task
         run: bundle exec rake
       - name: Type-check public API usage and provider registry

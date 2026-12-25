@@ -54,3 +54,35 @@ RSpec.describe("Configuration boundaries") do
     expect(ThreatIntelligence.analyze("examp1e.org", config: config)).to(be_suspicious)
   end
 end
+
+RSpec.describe("Provider privacy") do
+  let(:config) { ThreatIntelligence::Config.new }
+  let(:service) { ThreatIntelligence::Service.new(config: config) }
+
+  before do
+    config.virustotal_api_key = "fixture"
+    config.cache_store = :memory
+  end
+
+  it "isolates invalid UTF-8 within bulk requests" do
+    expect(service.bulk_analyze(["\xFF", "::1"]).map { |r| r[:status] }).to(eq(["failed", "unknown"]))
+  end
+
+  it "requires explicit consent before sending a URL query and never sends the fragment" do
+    target = "https://8.8.8.8/login?token=test"
+    expect(service.analyze(target).providers).to(be_empty)
+    config.share_query = true
+    id = Base64.urlsafe_encode64(target, padding: false)
+    stub_request(:get, "https://www.virustotal.com/api/v3/urls/#{id}").to_return(body: '{"data":{"attributes":{}}}')
+    result = service.analyze("#{target}#fragment")
+    expect(result.providers).to(have_key(:virustotal))
+    expect(result.to_json).not_to(include("token=test"))
+  end
+
+  it "does not contact configured feeds during local evaluation" do
+    config.offline = true
+    config.provider_options[:urlhaus] = { enabled: true, key: "fixture" }
+    expect(service.analyze("https://example.org").providers).to(be_empty)
+    service.close
+  end
+end

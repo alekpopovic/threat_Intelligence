@@ -32,7 +32,11 @@ module ThreatIntelligence
       def fetch_with_cache(cache_key)
         return {} if @config.offline
 
-        cache_key = "threat_intelligence:v3:#{Digest::SHA256.hexdigest(cache_key)}"
+        identity = case @provider
+        when :virustotal then @config.virustotal_api_key
+        when :abuseipdb then @config.abuseipdb_api_key
+        end
+        cache_key = "threat_intelligence:v3:#{Digest::SHA256.hexdigest([identity, cache_key].to_json)}"
         @locks[cache_key.hash % @locks.size].synchronize do
           cached = @cache.get(cache_key)
           observe(cached.is_a?(Hash) ? :cache_hit : :cache_miss)
@@ -61,6 +65,7 @@ module ThreatIntelligence
 
         attempts = 0
         begin
+          retry_after = nil
           @rate_limiter.wait_if_needed
           observe(:request)
           started = monotonic
