@@ -8,3 +8,9 @@ gem "irb"
 gem "rake"
 gem "rspec"
 gem "rubocop-shopify"
+gem "benchmark-ips"
+gem "bundler-audit"
+gem "simplecov", require: false
+gem "steep", require: false
+gem "vcr"
+gem "webmock"

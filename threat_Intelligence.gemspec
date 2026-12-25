@@ -28,6 +28,10 @@ Gem::Specification.new do |spec|
   spec.bindir = "exe"
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib", "compat"]
+  spec.add_dependency("addressable", "~> 2.8")
+  spec.add_dependency("connection_pool", ">= 2.5", "< 4")
+  spec.add_dependency("csv", "~> 3.3")
+  spec.add_dependency("public_suffix", ">= 5", "< 9")
   spec.add_dependency("base64", ">= 0.1", "< 1")
   spec.add_dependency("logger", "~> 1.5")
   spec.add_dependency("concurrent-ruby", "~> 1.2")
