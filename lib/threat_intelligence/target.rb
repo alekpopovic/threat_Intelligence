@@ -17,6 +17,13 @@ module ThreatIntelligence
         address.private? || address.loopback? || address.link_local? || address.to_i.zero?
       end
 
+      def normalize(value)
+        value = value.downcase.delete_suffix(".")
+        value.ascii_only? ? value : Addressable::IDNA.to_ascii(value)
+      rescue ArgumentError, RangeError
+        ""
+      end
+
       def domain?(value)
         labels = value.split(".", -1)
         value.bytesize <= 253 && labels.size >= 2 && labels.last.match?(/[a-z]/i) &&
@@ -38,12 +45,22 @@ module ThreatIntelligence
       end
 
       def url(value)
+        return if value.match?(/[[:cntrl:]\\]/)
+
+        unless value.ascii_only?
+          parsed = Addressable::URI.parse(value)
+          return unless parsed.host && !parsed.userinfo
+
+          parsed.host = normalize(parsed.host)
+          value = parsed.normalize.to_s
+        end
         uri = URI.parse(value)
         return unless uri.is_a?(URI::HTTP) && uri.hostname && !uri.userinfo && (1..65535).cover?(uri.port)
         return unless domain?(uri.hostname) || ip(uri.hostname)
 
-        uri
-      rescue URI::Error, ArgumentError
+        uri.host = uri.host.downcase
+        uri.normalize
+      rescue URI::Error, ArgumentError, Addressable::URI::InvalidURIError
         nil
       end
     end

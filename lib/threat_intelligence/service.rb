@@ -6,10 +6,10 @@ module ThreatIntelligence
       @config = config.validate!
       @engine = ScoringEngine.new(config)
       @vt = Clients::VirusTotal.new(config: config)
-      @domain_checker = Checkers::DomainReputation.new(vt_client: @vt)
+      @domain_checker = Checkers::DomainReputation.new(vt_client: @vt, config: config)
       @abuse = Clients::AbuseIPDB.new(config: config)
       @ip_checker = Checkers::IPReputation.new(vt_client: @vt, abuse_client: @abuse)
-      @url_classifier = URLClassifier.new
+      @url_classifier = URLClassifier.new(config: config)
     end
 
     def analyze(target)
@@ -26,6 +26,10 @@ module ThreatIntelligence
 
       sources = data.slice(:virustotal, :abuseipdb).reject { |_, evidence| evidence.empty? }
       reputation = data[:reputation].merge(@engine.evaluate(sources))
+      if data[:policy]
+        score = data[:policy] == "block" ? 0 : 100
+        reputation.merge!(Reputation.summarize(score), risk_score: 100 - score, reasons: ["Local policy"], status: "success")
+      end
       data[:domain_reputation] = finalize(data[:domain_reputation]) if data[:domain_reputation]
       Result.new(data.merge(reputation: reputation, providers: sources, status: reputation[:status]))
     end
@@ -33,6 +37,9 @@ module ThreatIntelligence
     def dispatch(target)
       target = target.to_s.strip
       return { error: "Invalid input" } if target.bytesize > @config.max_input_bytes || !target.valid_encoding? || target.match?(/[[:cntrl:]]/)
+      return analyze_url(target) if target.match?(%r{\Ahttps?://}i)
+      target = Target.normalize(target) unless Target.ip(target)
+      return listed(target) if listed?(target)
       if Target.ip(target) || Target.domain?(target)
         target = target.downcase
         if @config.offline || Target.private_host?(target, @config)
@@ -41,7 +48,6 @@ module ThreatIntelligence
         end
       end
       return @ip_checker.check(target) if Target.ip(target)
-      return analyze_url(target) if target.match?(%r{\Ahttps?://}i)
       return @domain_checker.check(target) if Target.domain?(target)
 
       { error: "Unable to determine target type" }
@@ -53,6 +59,7 @@ module ThreatIntelligence
 
       host = uri.hostname.downcase
       address = Target.ip(host)
+      return listed(host).merge(url: Target.redact(uri)) if listed?(host)
       local = @config.offline || Target.private_host?(host, @config)
       uri.fragment = nil
       vt = local || (uri.query && !@config.share_query) ? {} : @vt.analyze_url(uri.to_s)
@@ -64,6 +71,15 @@ module ThreatIntelligence
         domain_reputation: local || address ? nil : @domain_checker.check(host),
         virustotal: vt,
       }
+    end
+
+    def listed?(host)
+      @config.blocklist.include?(host) || @config.allowlist.include?(host)
+    end
+
+    def listed(host)
+      blocked = @config.blocklist.include?(host)
+      { (Target.ip(host) ? :ip : :domain) => host, policy: blocked ? "block" : "allow", reputation: {} }
     end
 
     def bulk_analyze(targets, max_concurrency: 5)

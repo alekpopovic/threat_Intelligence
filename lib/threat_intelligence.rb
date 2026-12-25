@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "addressable/uri"
+require "public_suffix"
 require "base64"
 require "concurrent"
 require "connection_pool"
