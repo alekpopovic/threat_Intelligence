@@ -62,6 +62,9 @@ jobs:
         run: ruby -e 'puts RUBY_DESCRIPTION; abort unless RUBY_VERSION == "4.1.0" && RUBY_PATCHLEVEL >= 0'
       - name: Run the default task
         run: bundle exec rake
+      - name: Type-check public API usage and provider registry
+        if: matrix.ruby == '4.1.0'
+        run: bundle exec steep check -j 2
       - name: Check dependency advisories
         if: matrix.ruby == '4.1.0'
         run: bundle exec bundle-audit check --update
@@ -79,3 +82,4 @@ jobs:
           gem build threat_Intelligence.gemspec
           gem install ./threat_Intelligence-*.gem --no-document
           ruby -rthreat_Intelligence -e 'ThreatIntelligence::Service.new'
+          threat_intelligence check ::1 --offline --format jsonl

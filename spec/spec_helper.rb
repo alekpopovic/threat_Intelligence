@@ -2,8 +2,8 @@
 
 require "simplecov"
 SimpleCov.start do
-  add_filter "/spec/"
-  track_files "lib/**/*.rb"
+  cover "lib/**/*.rb"
+  minimum_coverage 90 if ENV["CI"]
 end
 require "webmock/rspec"
 require "vcr"
@@ -12,7 +12,6 @@ VCR.configure do |vcr|
   vcr.hook_into(:webmock)
   vcr.cassette_library_dir = "spec/fixtures/cassettes"
   vcr.default_cassette_options = { record: :none }
-  vcr.ignore_request { true } unless ENV["REPLAY"]
 end
 
 require "threat_intelligence"

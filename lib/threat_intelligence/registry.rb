@@ -15,6 +15,7 @@ module ThreatIntelligence
     end
 
     def query(type, value)
+      # @type var results: Hash[Symbol, data]
       results = {}
       @entries.each do |name, (types, client)|
         next unless types.include?(type)
@@ -30,7 +31,12 @@ module ThreatIntelligence
     end
 
     def close
-      @entries.each_value { |_, client| client.close if client.respond_to?(:close) }
+      @entries.each_value do |_, client|
+        next unless client.respond_to?(:close)
+
+        # @type var client: _Provider & _Closable
+        client.close
+      end
     end
   end
 end

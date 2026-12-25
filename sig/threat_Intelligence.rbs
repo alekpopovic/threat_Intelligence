@@ -1,4 +1,105 @@
 module ThreatIntelligence
   VERSION: String
-  # See the writing guide of rbs: https://github.com/ruby/rbs#guides
+  type data = Hash[Symbol, untyped]
+  def self.config: () -> Config
+  def self.config=: (Config) -> Config
+  def self.configure: () { (Config) -> untyped } -> untyped
+  def self.analyze: (String, ?config: Config, ?registry: Registry) -> Result
+  def self.logger: () -> untyped
+
+  class Error < StandardError
+  end
+
+  class Config
+    attr_accessor offline: bool
+    attr_accessor distributed: bool
+    attr_accessor share_query: bool
+    attr_accessor cache_ttl: Integer
+    attr_accessor timeout: Numeric
+    attr_accessor retries: Integer
+    attr_accessor max_input_bytes: Integer
+    attr_accessor max_response_bytes: Integer
+    attr_accessor rate_limit_per_minute: Integer
+    attr_accessor max_age: Integer
+    attr_accessor min_sources: Integer
+    attr_accessor thresholds: Array[Integer]
+    attr_accessor log_level: Integer
+    attr_accessor redis_url: String?
+    attr_accessor virustotal_api_key: String?
+    attr_accessor abuseipdb_api_key: String?
+    attr_accessor shodan_api_key: String?
+    attr_accessor urlscan_api_key: String?
+    attr_accessor internal_suffixes: Array[String]
+    attr_accessor brands: Array[String]
+    attr_accessor allowlist: Array[String]
+    attr_accessor blocklist: Array[String]
+    attr_accessor provider_options: Hash[Symbol, data]
+    attr_accessor signal_weights: Hash[String, Integer]
+    attr_accessor cache_store: untyped
+    attr_accessor observer: untyped
+    def validate!: () -> self
+  end
+
+  class Result < Hash[Symbol, untyped]
+    def initialize: (data) -> void
+    def risk_level: () -> String
+    def risk_score: () -> Numeric?
+    def confidence: () -> Integer
+    def providers: () -> Hash[Symbol, data]
+    def indicators: () -> Array[String]
+    def malicious?: () -> bool
+    def suspicious?: () -> bool
+  end
+
+  class Service
+    def initialize: (?config: Config, ?registry: Registry?) -> void
+    def analyze: (String) -> Result
+    def analyze_url: (String) -> Result
+    def bulk_analyze: (Enumerable[String], ?max_concurrency: Integer) -> Array[Result]
+    def each_result: (Enumerable[String], ?max_concurrency: Integer) -> Enumerator[Result, untyped]
+                   | (Enumerable[String], ?max_concurrency: Integer) { (Result) -> void } -> untyped
+    def close: () -> void
+  end
+
+  interface _Closable
+    def close: () -> void
+  end
+
+  interface _Provider
+    def respond_to?: (Symbol) -> bool
+    def lookup: (Symbol, String) -> data
+  end
+
+  class Registry
+    @entries: Hash[Symbol, [Array[Symbol], _Provider]]
+    def register: (Symbol, types: Array[Symbol], client: _Provider) -> self
+    def query: (Symbol, String) -> Hash[Symbol, data]
+    def close: () -> void
+  end
+
+  class ScoringEngine
+    def initialize: (Config) -> void
+    def evaluate: (Hash[Symbol, data]) -> data
+  end
+
+  class Metrics
+    def initialize: (?io: untyped, ?tracer: untyped, ?notifications: untyped) -> void
+    def call: (data) -> untyped
+    def prometheus: () -> String
+  end
+
+  class URLClassifier
+    def initialize: (?config: Config) -> void
+    def classify: (String) -> data
+  end
+
+  class ReportGenerator
+    def generate: (data | Array[data], ?format: String | Symbol) -> String
+    def generate_single_report: (data) -> String
+    def generate_bulk_report: (Array[data]) -> String
+  end
+
+  class CLI
+    def self.run: (Array[String]) -> untyped
+  end
 end

@@ -30,3 +30,19 @@ RSpec.describe("HTTP resilience") do
     expect(a_request(:get, url)).to(have_been_made.once)
   end
 end
+
+RSpec.describe("Synthetic playback") do
+  it "parses a domain response without live DNS or credentials" do
+    config = ThreatIntelligence::Config.new
+    config.virustotal_api_key = "fixture"
+    config.cache_store = :memory
+    resolver = double(getaddresses: [], getresources: [], close: nil)
+    allow(resolver).to(receive(:timeouts=))
+    allow(Resolv::DNS).to(receive(:new).and_return(resolver))
+    VCR.use_cassette("domain") do
+      result = ThreatIntelligence.analyze("example.org", config: config)
+      expect(result.risk_score).to(eq(25))
+      expect(result[:dns_info][:mx_records]).to(be_empty)
+    end
+  end
+end
