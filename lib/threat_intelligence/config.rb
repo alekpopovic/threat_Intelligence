@@ -62,15 +62,53 @@ module ThreatIntelligence
       raise ArgumentError, "Invalid mode" unless [offline, distributed, share_query].all? { |v| [true, false].include?(v) }
       raise ArgumentError, "Invalid thresholds" unless thresholds.is_a?(Array) && thresholds.size == 3 &&
         thresholds.all? { |n| n.is_a?(Integer) && (1..99).cover?(n) } && thresholds.uniq.sort == thresholds
-      raise ArgumentError, "Invalid Redis URL" if redis_url && !redis_url.match?(%r{\Arediss?://})
+      validate_endpoint(redis_url, %w[redis rediss unix]) if redis_url
+      unless [:memory, :null, nil].include?(cache_store) || [:read, :write, :delete].all? { |m| cache_store.respond_to?(m) }
+        raise ArgumentError, "Invalid cache store"
+      end
+      raise ArgumentError, "Invalid observer" if observer && !observer.respond_to?(:call)
+      raise ArgumentError, "Invalid log level" unless (0..5).include?(log_level)
+      [internal_suffixes, allowlist, blocklist, brands].each do |items|
+        unless items.is_a?(Array) && items.all? { |v| v.is_a?(String) && !v.strip.empty? && v.bytesize <= 253 }
+          raise ArgumentError, "Invalid policy list"
+        end
+      end
+      unless signal_weights.is_a?(Hash) && signal_weights.values.all? { |n| n.is_a?(Integer) && (0..100).cover?(n) }
+        raise ArgumentError, "Invalid signal weights"
+      end
+      [virustotal_api_key, abuseipdb_api_key, urlscan_api_key, shodan_api_key].each { |value| validate_key(value) }
       raise ArgumentError, "Redis required" if distributed && !redis_url
-      provider_options.each_value do |options|
+      raise ArgumentError, "Invalid provider options" unless provider_options.is_a?(Hash)
+      provider_options.each do |name, options|
+        raise ArgumentError, "Invalid provider" unless name.is_a?(Symbol) && options.is_a?(Hash)
+        raise ArgumentError, "Invalid limit" unless options.fetch(:limit, 1).is_a?(Integer)
+        raise ArgumentError, "Invalid provider status" unless [true, false].include?(options.fetch(:enabled, false))
+
+        validate_key(options[:key])
+        validate_endpoint(options[:endpoint], ["https"]) if name == :misp && options[:enabled]
         [:weight, :timeout, :limit].each do |key|
           n = options.fetch(key, 1)
           raise ArgumentError, "Invalid provider #{key}" unless n.is_a?(Numeric) && n.finite? && n.positive?
         end
       end
       self
+    end
+
+    private
+
+    def validate_key(value)
+      return if value.nil? || (value.is_a?(String) && !value.match?(/[[:cntrl:]]/))
+
+      raise ArgumentError, "Invalid API key"
+    end
+
+    def validate_endpoint(value, schemes)
+      uri = URI.parse(value.to_s)
+      valid = schemes.include?(uri.scheme) && (uri.scheme == "unix" ? uri.path.start_with?("/") : uri.hostname)
+      valid = false if uri.scheme == "https" && (uri.userinfo || uri.fragment || uri.query)
+      raise ArgumentError, "Invalid endpoint" unless valid
+    rescue URI::Error
+      raise ArgumentError, "Invalid endpoint"
     end
   end
 

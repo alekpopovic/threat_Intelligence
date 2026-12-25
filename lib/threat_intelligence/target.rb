@@ -4,6 +4,8 @@ module ThreatIntelligence
   module Target
     LABEL = /\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z/i
 
+    NON_PUBLIC = %w[0.0.0.0/8 100.64.0.0/10 192.0.2.0/24 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 224.0.0.0/3 2001:db8::/32 ff00::/8].map { |range| IPAddr.new(range) }.freeze
+
     class << self
       def ip(value)
         return if value.match?(%r{[/%\[\]]})
@@ -14,7 +16,7 @@ module ThreatIntelligence
       end
 
       def local?(address)
-        address.private? || address.loopback? || address.link_local? || address.to_i.zero?
+        address.private? || address.loopback? || address.link_local? || address.to_i.zero? || NON_PUBLIC.any? { |range| range.include?(address) }
       end
 
       def normalize(value)
@@ -34,7 +36,7 @@ module ThreatIntelligence
         addr = ip(host)
         return local?(addr) if addr
 
-        config.internal_suffixes.any? { |suffix| host == suffix || host.end_with?(".#{suffix}") }
+        config.internal_suffixes.any? { |suffix| host == suffix.downcase || host.end_with?(".#{suffix.downcase}") }
       end
 
       def redact(uri)

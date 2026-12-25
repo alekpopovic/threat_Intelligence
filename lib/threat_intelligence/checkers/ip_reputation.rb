@@ -34,8 +34,8 @@ module ThreatIntelligence
           geolocation: { country: vt[:country] || abuse[:country_code], asn: vt[:asn], isp: abuse[:isp] },
         }
       rescue StandardError => e
-        ThreatIntelligence.logger.error("IP check failed: #{e.message}")
-        { error: e.message, ip: ip }
+        ThreatIntelligence.logger.error("IP check failed: #{e.class}")
+        { error: "Lookup failed", ip: ip }
       end
     end
   end

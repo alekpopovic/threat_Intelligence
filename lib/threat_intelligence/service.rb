@@ -47,7 +47,7 @@ module ThreatIntelligence
     def dispatch(target)
       target = target.to_s.strip
       return { error: "Invalid input" } if target.bytesize > @config.max_input_bytes || !target.valid_encoding? || target.match?(/[[:cntrl:]]/)
-      return analyze_url(target) if target.match?(%r{\Ahttps?://}i)
+      return url_result(target) if target.match?(%r{\Ahttps?://}i)
       if target.match?(/\A(?:[a-f0-9]{32}|[a-f0-9]{40}|[a-f0-9]{64})\z/i)
         return indicator(:hash, target.downcase)
       end
@@ -66,7 +66,9 @@ module ThreatIntelligence
         target = target.downcase
         if @config.offline || Target.private_host?(target, @config)
           key = Target.ip(target) ? :ip : :domain
-          return { key => target, is_private: Target.private_host?(target, @config), reputation: Reputation.summarize }
+          data = { key => target, is_private: Target.private_host?(target, @config), reputation: Reputation.summarize }
+          data[:classification] = @url_classifier.classify("https://#{target}") if key == :domain
+          return data
         end
       end
       return @ip_checker.check(target).merge(additional: @registry.query(:ip, target)) if Target.ip(target)
@@ -80,11 +82,17 @@ module ThreatIntelligence
     end
 
     def analyze_url(url)
+      return Result.new(error: "Invalid HTTP(S) URL", status: "failed") unless url.to_s.match?(%r{\Ahttps?://}i)
+
+      analyze(url)
+    end
+
+    def url_result(url)
       uri = Target.url(url)
       return { error: "Invalid HTTP(S) URL" } unless uri
 
-      host = uri.hostname.downcase
-      address = Target.ip(host)
+      address = Target.ip(uri.hostname)
+      host = address&.to_s || uri.hostname.downcase
       return listed(host).merge(url: Target.redact(uri)) if listed?(host)
       local = @config.offline || Target.private_host?(host, @config)
       uri.fragment = nil
@@ -116,6 +124,8 @@ module ThreatIntelligence
       blocked = @config.blocklist.include?(host)
       { (Target.ip(host) ? :ip : :domain) => host, policy: blocked ? "block" : "allow", reputation: {} }
     end
+
+    private :dispatch, :finalize, :listed?, :listed, :indicator, :url_result
 
     def bulk_analyze(targets, max_concurrency: 5)
       each_result(targets, max_concurrency: max_concurrency).to_a

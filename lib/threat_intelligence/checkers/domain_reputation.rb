@@ -5,6 +5,7 @@ module ThreatIntelligence
     class DomainReputation
       def initialize(config: ThreatIntelligence.config, vt_client: Clients::VirusTotal.new)
         @vt_client = vt_client
+        @config = config
         @url_classifier = URLClassifier.new(config: config)
       end
 
@@ -12,6 +13,10 @@ module ThreatIntelligence
         domain = domain.to_s.strip.downcase
 
         return { error: "Invalid domain format" } unless Target.domain?(domain)
+
+        if @config.offline || Target.private_host?(domain, @config)
+          return { domain: domain, reputation: Reputation.summarize }
+        end
 
         vt = @vt_client.analyze_domain(domain)
         {
@@ -26,21 +31,22 @@ module ThreatIntelligence
           classification: @url_classifier.classify("https://#{domain}"),
         }
       rescue StandardError => e
-        ThreatIntelligence.logger.error("Domain check failed: #{e.message}")
-        { error: e.message, domain: domain }
+        ThreatIntelligence.logger.error("Domain check failed: #{e.class}")
+        { error: "Lookup failed", domain: domain }
       end
 
       private
 
       def get_dns_info(domain)
         resolver = Resolv::DNS.new
+        resolver.timeouts = @config.timeout
 
         {
           a_records: resolver.getaddresses(domain).map(&:to_s),
           mx_records: resolver.getresources(domain, Resolv::DNS::Resource::IN::MX).map { |r| r.exchange.to_s },
         }
-      rescue StandardError => e
-        { error: e.message }
+      rescue StandardError
+        { error: "Lookup failed" }
       ensure
         resolver&.close
       end
