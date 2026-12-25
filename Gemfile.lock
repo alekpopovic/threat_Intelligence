@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    threat_Intelligence (0.1.0)
+    threat_Intelligence (1.0.0)
       addressable (~> 2.8)
       base64 (>= 0.1, < 1)
       concurrent-ruby (~> 1.2)
