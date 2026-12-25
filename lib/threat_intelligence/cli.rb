@@ -53,7 +53,7 @@ module ThreatIntelligence
       end
 
       def handle_config
-        config = ThreatIntelligence.configuration
+        config = ThreatIntelligence.config
 
         puts "Current Configuration:"
         puts "  VirusTotal API Key: #{config.virustotal_api_key ? "[SET]" : "[NOT SET]"}"

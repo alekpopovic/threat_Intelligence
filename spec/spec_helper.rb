@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "threat_Intelligence"
+require "threat_intelligence"
 
 RSpec.configure do |config|
   config.example_status_persistence_file_path = ".rspec_status"

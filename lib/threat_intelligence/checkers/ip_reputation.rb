@@ -4,8 +4,8 @@ module ThreatIntelligence
   module Checkers
     class IPReputation
       def initialize
-        @vt_client = VirusTotalClient.new
-        @abuseipdb_client = AbuseIPDBClient.new
+        @vt_client = Clients::VirusTotal.new
+        @abuseipdb_client = Clients::AbuseIPDB.new
       end
 
       def check(ip)

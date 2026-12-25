@@ -5,7 +5,7 @@ RSpec.describe(ThreatIntelligence) do
     expect(ThreatIntelligence::VERSION).not_to(be(nil))
   end
 
-  it "does something useful" do
-    expect(false).to(eq(true))
+  it "loads the service and rejects invalid input" do
+    expect(ThreatIntelligence::Service.new.analyze("")).to(have_key(:error))
   end
 end

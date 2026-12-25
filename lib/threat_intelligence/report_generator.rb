@@ -48,7 +48,7 @@ module ThreatIntelligence
         risk_level: risk_level,
         reputation_score: score,
         target: result[:domain] || result[:ip] || result[:url],
-        threat_detected: risk_level.in?(["high", "critical"]),
+        threat_detected: ["high", "critical"].include?(risk_level),
       }
     end
 

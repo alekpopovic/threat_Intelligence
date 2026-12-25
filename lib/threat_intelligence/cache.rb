@@ -3,8 +3,8 @@
 module ThreatIntelligence
   class Cache
     def initialize
-      @redis = Redis.new(url: ThreatIntelligence.configuration.redis_url)
-      @ttl = ThreatIntelligence.configuration.cache_ttl
+      @redis = Redis.new(url: ThreatIntelligence.config.redis_url)
+      @ttl = ThreatIntelligence.config.cache_ttl
     rescue StandardError => e
       ThreatIntelligence.logger.warn("Redis connection failed: #{e.message}. Operating without cache.")
       @redis = nil

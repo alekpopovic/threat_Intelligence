@@ -3,8 +3,8 @@
 module ThreatIntelligence
   class Service
     def initialize
-      @domain_checker = DomainReputationChecker.new
-      @ip_checker = IPReputationChecker.new
+      @domain_checker = Checkers::DomainReputation.new
+      @ip_checker = Checkers::IPReputation.new
       @url_classifier = URLClassifier.new
     end
 
@@ -30,7 +30,7 @@ module ThreatIntelligence
         timestamp: Time.now.iso8601,
         classification: @url_classifier.classify(url),
         domain_reputation: domain ? @domain_checker.check(domain) : nil,
-        virustotal: VirusTotalClient.new.analyze_url(url),
+        virustotal: Clients::VirusTotal.new.analyze_url(url),
       }
     rescue URI::InvalidURIError => e
       { error: "Invalid URL: #{e.message}" }

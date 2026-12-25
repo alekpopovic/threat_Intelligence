@@ -11,7 +11,7 @@ module ThreatIntelligence
         fetch_with_cache("abuseipdb:#{ip}") do
           uri = URI("#{BASE_URL}/check")
           uri.query = URI.encode_www_form({ ipAddress: ip, maxAgeInDays: 90 })
-          headers = { "Key" => ThreatIntelligence.configuration.abuseipdb_api_key }
+          headers = { "Key" => ThreatIntelligence.config.abuseipdb_api_key }
 
           result = make_request(uri, headers)
           parse_response(result)
@@ -21,7 +21,7 @@ module ThreatIntelligence
       private
 
       def api_key_configured?
-        !ThreatIntelligence.configuration.abuseipdb_api_key.nil?
+        !ThreatIntelligence.config.abuseipdb_api_key.nil?
       end
 
       def parse_response(response)
