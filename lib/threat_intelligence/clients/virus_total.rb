@@ -94,7 +94,7 @@ module ThreatIntelligence
 
       def calculate_reputation_score(stats)
         total = stats.values.sum
-        return 100 if total.zero?
+        return if total.zero?
 
         malicious = stats["malicious"] || 0
         suspicious = stats["suspicious"] || 0

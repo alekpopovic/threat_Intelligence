@@ -13,12 +13,16 @@ module ThreatIntelligence
 
         return { error: "Invalid domain format" } unless valid_domain?(domain)
 
+        vt = @vt_client.analyze_domain(domain)
         {
           domain: domain,
           timestamp: Time.now.iso8601,
-          reputation: aggregate_reputation(domain),
+          reputation: Reputation.summarize(vt[:reputation_score]).merge(
+            malicious_detections: vt[:malicious],
+            suspicious_detections: vt[:suspicious],
+          ),
           dns_info: get_dns_info(domain),
-          virustotal: @vt_client.analyze_domain(domain),
+          virustotal: vt,
           classification: @url_classifier.classify("https://#{domain}"),
         }
       rescue StandardError => e
@@ -45,28 +49,8 @@ module ThreatIntelligence
         }
       rescue StandardError => e
         { error: e.message }
-      end
-
-      def aggregate_reputation(domain)
-        vt_data = @vt_client.analyze_domain(domain)
-
-        {
-          overall_score: vt_data[:reputation_score] || 0,
-          risk_level: determine_risk_level(vt_data[:reputation_score]),
-          malicious_detections: vt_data[:malicious] || 0,
-          suspicious_detections: vt_data[:suspicious] || 0,
-        }
-      end
-
-      def determine_risk_level(score)
-        return "unknown" if score.nil?
-
-        case score
-        when 80..100 then "low"
-        when 50..79 then "medium"
-        when 20..49 then "high"
-        else "critical"
-        end
+      ensure
+        resolver&.close
       end
     end
   end

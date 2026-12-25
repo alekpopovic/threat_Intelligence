@@ -42,7 +42,7 @@ module ThreatIntelligence
       return { status: "error", message: result[:error] } if result[:error]
 
       risk_level = result.dig(:reputation, :risk_level) || "unknown"
-      score = result.dig(:reputation, :overall_score) || 0
+      score = result.dig(:reputation, :overall_score)
 
       {
         risk_level: risk_level,

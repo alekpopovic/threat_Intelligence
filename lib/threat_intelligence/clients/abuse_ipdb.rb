@@ -28,7 +28,7 @@ module ThreatIntelligence
         data = response["data"] || {}
 
         {
-          abuse_confidence_score: data["abuseConfidenceScore"] || 0,
+          abuse_confidence_score: data["abuseConfidenceScore"],
           country_code: data["countryCode"],
           usage_type: data["usageType"],
           isp: data["isp"],
