@@ -2,9 +2,16 @@
 
 module ThreatIntelligence
   class Service
-    def initialize(config: ThreatIntelligence.config, registry: Registry.new)
+    def initialize(config: ThreatIntelligence.config, registry: nil)
       @config = config.validate!
-      @registry = registry
+      @registry = registry || Registry.new
+      unless registry
+        Clients::Feed::TYPES.each do |name, types|
+          next unless config.provider_options.dig(name, :enabled)
+
+          @registry.register(name, types: types, client: Clients::Feed.new(config: config, provider: name))
+        end
+      end
       @engine = ScoringEngine.new(config)
       @vt = Clients::VirusTotal.new(config: config)
       @domain_checker = Checkers::DomainReputation.new(vt_client: @vt, config: config)
