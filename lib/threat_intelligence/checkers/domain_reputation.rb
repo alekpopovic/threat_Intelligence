@@ -9,9 +9,9 @@ module ThreatIntelligence
       end
 
       def check(domain)
-        domain = sanitize_domain(domain)
+        domain = domain.to_s.strip.downcase
 
-        return { error: "Invalid domain format" } unless valid_domain?(domain)
+        return { error: "Invalid domain format" } unless Target.domain?(domain)
 
         vt = @vt_client.analyze_domain(domain)
         {
@@ -31,14 +31,6 @@ module ThreatIntelligence
       end
 
       private
-
-      def sanitize_domain(domain)
-        domain.to_s.strip.downcase.gsub(%r{^https?://}, "").split("/").first
-      end
-
-      def valid_domain?(domain)
-        domain.match?(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/i)
-      end
 
       def get_dns_info(domain)
         resolver = Resolv::DNS.new

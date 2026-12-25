@@ -2,76 +2,29 @@
 
 module ThreatIntelligence
   class URLClassifier
-    MALICIOUS_PATTERNS = [
-      /\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/, # IP addresses in URLs
-      /[a-z0-9]{20,}/, # Long random strings
-      /\.(tk|ml|ga|cf|gq)$/, # Suspicious TLDs
-      /(phish|hack|crack|virus|malware|trojan)/i,
-      /@/i, # @ symbol in URL
-    ].freeze
-
-    SUSPICIOUS_PATTERNS = [
-      /bit\.ly|tinyurl|goo\.gl/, # URL shorteners
-      /\d{5,}/, # Many numbers
-      /-{3,}/, # Multiple dashes
-    ].freeze
-
     def classify(url)
-      parsed_url = URI.parse(url)
+      uri = Target.url(url)
+      return { classification: "invalid", risk_score: nil, error: "Invalid HTTP(S) URL" } unless uri
 
+      host = uri.hostname.downcase
+      signals = {}
+      signals["IP address in URL"] = 35 if Target.ip(host)
+      signals["Suspicious TLD"] = 15 if host.match?(/\.(tk|ml|ga|cf|gq)\z/)
+      signals["URL shortener"] = 25 if host.match?(/(?:\A|\.)(?:bit\.ly|tinyurl\.com|goo\.gl)\z/)
+      signals["Long URL"] = 15 if url.length > 100
+      signals["Multiple subdomains"] = 10 if host.count(".") > 4
+      signals["Suspicious keywords"] = 25 if url.match?(/\b(phish|phishing|hack|crack|virus|malware|trojan)\b/i)
+      signals["Non-standard port"] = 10 unless [80, 443].include?(uri.port)
+      score = [signals.values.sum, 100].min
       {
         url: url,
-        classification: determine_classification(url, parsed_url),
-        risk_score: calculate_risk_score(url, parsed_url),
-        indicators: detect_indicators(url, parsed_url),
-        domain: parsed_url.host,
-        protocol: parsed_url.scheme,
-        path_segments: parsed_url.path.split("/").reject(&:empty?).size,
+        classification: score >= 25 ? "suspicious" : "no_strong_indicators",
+        risk_score: score,
+        indicators: signals.keys,
+        domain: host,
+        protocol: uri.scheme,
+        path_segments: uri.path.split("/").reject(&:empty?).size,
       }
-    rescue URI::InvalidURIError => e
-      {
-        url: url,
-        classification: "invalid",
-        risk_score: 100,
-        error: e.message,
-      }
-    end
-
-    private
-
-    def determine_classification(url, parsed_url)
-      return "malicious" if MALICIOUS_PATTERNS.any? { |pattern| url.match?(pattern) }
-      return "suspicious" if SUSPICIOUS_PATTERNS.any? { |pattern| url.match?(pattern) }
-      return "suspicious" if parsed_url.host.nil?
-      return "suspicious" if parsed_url.host.count(".") > 4
-
-      "clean"
-    end
-
-    def calculate_risk_score(url, parsed_url)
-      score = 0
-
-      score += 50 if MALICIOUS_PATTERNS.any? { |pattern| url.match?(pattern) }
-      score += 25 if SUSPICIOUS_PATTERNS.any? { |pattern| url.match?(pattern) }
-      score += 10 if parsed_url.host && parsed_url.host.count(".") > 4
-      score += 15 if url.length > 100
-      score += 10 if parsed_url.path && parsed_url.path.length > 50
-
-      [score, 100].min
-    end
-
-    def detect_indicators(url, parsed_url)
-      indicators = []
-
-      indicators << "IP address in URL" if url.match?(/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/)
-      indicators << "Suspicious TLD" if parsed_url.host&.match?(/\.(tk|ml|ga|cf|gq)$/)
-      indicators << "URL shortener" if url.match?(/bit\.ly|tinyurl|goo\.gl/)
-      indicators << "Long URL" if url.length > 100
-      indicators << "Multiple subdomains" if parsed_url.host && parsed_url.host.count(".") > 4
-      indicators << "Suspicious keywords" if url.match?(/(phish|hack|crack|virus|malware|trojan)/i)
-      indicators << "Non-standard port" if parsed_url.port && ![80, 443].include?(parsed_url.port)
-
-      indicators
     end
   end
 end

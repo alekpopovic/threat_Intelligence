@@ -5,35 +5,35 @@ module ThreatIntelligence
     def initialize
       @domain_checker = Checkers::DomainReputation.new
       @ip_checker = Checkers::IPReputation.new
+      @vt = Clients::VirusTotal.new
       @url_classifier = URLClassifier.new
     end
 
     def analyze(target)
-      case detect_target_type(target)
-      when :ip
-        @ip_checker.check(target)
-      when :domain
-        @domain_checker.check(target)
-      when :url
-        analyze_url(target)
-      else
-        { error: "Unable to determine target type" }
-      end
+      target = target.to_s.strip
+      return @ip_checker.check(target) if Target.ip(target)
+      return analyze_url(target) if target.match?(%r{\Ahttps?://}i)
+      return @domain_checker.check(target) if Target.domain?(target)
+
+      { error: "Unable to determine target type" }
     end
 
     def analyze_url(url)
-      parsed_url = URI.parse(url)
-      domain = parsed_url.host
+      uri = Target.url(url)
+      return { error: "Invalid HTTP(S) URL" } unless uri
 
+      host = uri.hostname.downcase
+      address = Target.ip(host)
+      local = address && Target.local?(address)
+      vt = local ? {} : @vt.analyze_url(url)
       {
         url: url,
         timestamp: Time.now.iso8601,
         classification: @url_classifier.classify(url),
-        domain_reputation: domain ? @domain_checker.check(domain) : nil,
-        virustotal: Clients::VirusTotal.new.analyze_url(url),
+        reputation: Reputation.summarize(vt[:reputation_score]),
+        domain_reputation: address ? nil : @domain_checker.check(host),
+        virustotal: vt,
       }
-    rescue URI::InvalidURIError => e
-      { error: "Invalid URL: #{e.message}" }
     end
 
     def bulk_analyze(targets, max_concurrency: 5)
@@ -47,29 +47,6 @@ module ThreatIntelligence
       pool.wait_for_termination
 
       results
-    end
-
-    private
-
-    def detect_target_type(target)
-      target = target.to_s.strip
-
-      return :ip if valid_ip?(target)
-      return :url if target.match?(%r{^https?://})
-      return :domain if valid_domain?(target)
-
-      nil
-    end
-
-    def valid_ip?(ip)
-      IPAddr.new(ip)
-      true
-    rescue IPAddr::InvalidAddressError
-      false
-    end
-
-    def valid_domain?(domain)
-      domain.match?(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/i)
     end
   end
 end

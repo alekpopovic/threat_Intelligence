@@ -9,11 +9,13 @@ module ThreatIntelligence
       end
 
       def check(ip)
-        ip = ip.to_s.strip
+        address = Target.ip(ip.to_s.strip)
 
-        return { error: "Invalid IP address format" } unless valid_ip?(ip)
+        return { error: "Invalid IP address format" } unless address
 
-        return { ip: ip, is_private: true, reputation: Reputation.summarize } if private_ip?(ip)
+        ip = address.to_s
+
+        return { ip: ip, is_private: true, reputation: Reputation.summarize } if Target.local?(address)
 
         vt = @vt_client.analyze_ip(ip)
         abuse = @abuseipdb_client.check_ip(ip)
@@ -34,22 +36,6 @@ module ThreatIntelligence
       rescue StandardError => e
         ThreatIntelligence.logger.error("IP check failed: #{e.message}")
         { error: e.message, ip: ip }
-      end
-
-      private
-
-      def valid_ip?(ip)
-        IPAddr.new(ip)
-        true
-      rescue IPAddr::InvalidAddressError
-        false
-      end
-
-      def private_ip?(ip)
-        addr = IPAddr.new(ip)
-        addr.private?
-      rescue StandardError
-        false
       end
     end
   end
