@@ -48,13 +48,24 @@ module ThreatIntelligence
 
       {
         risk_level: risk_level,
+        status: result[:status],
+        confidence: result.dig(:reputation, :confidence),
+        conflicting_evidence: result.dig(:reputation, :conflicting_evidence),
         reputation_score: score,
         target: result[:domain] || result[:ip] || result[:url],
-        threat_detected: risk_level == "unknown" ? nil : ["high", "critical"].include?(risk_level),
+        threat_detected: threat_detected(result, risk_level),
       }
     end
 
+    def threat_detected(result, level)
+      return true if %w[critical high].include?(level)
+      return if level == "unknown" || result.dig(:reputation, :conflicting_evidence)
+
+      false
+    end
+
     def generate_recommendations(result)
+      return ["Review conflicting provider evidence"] if result.dig(:reputation, :conflicting_evidence)
       return [] if result[:error]
 
       risk_level = result.dig(:reputation, :risk_level)

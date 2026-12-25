@@ -22,6 +22,7 @@ require_relative "threat_intelligence/clients/virus_total"
 require_relative "threat_intelligence/clients/abuse_ipdb"
 require_relative "threat_intelligence/target"
 require_relative "threat_intelligence/reputation"
+require_relative "threat_intelligence/scoring_engine"
 require_relative "threat_intelligence/url_classifier"
 require_relative "threat_intelligence/checkers/domain_reputation"
 require_relative "threat_intelligence/checkers/ip_reputation"
@@ -31,4 +32,12 @@ require_relative "threat_intelligence/cli"
 
 module ThreatIntelligence
   class Error < StandardError; end
+  class << self
+    def analyze(target, **options)
+      service = Service.new(**options)
+      service.analyze(target)
+    ensure
+      service&.close
+    end
+  end
 end

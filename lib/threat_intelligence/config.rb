@@ -57,6 +57,12 @@ module ThreatIntelligence
         thresholds.all? { |n| n.is_a?(Integer) && (1..99).cover?(n) } && thresholds.uniq.sort == thresholds
       raise ArgumentError, "Invalid Redis URL" if redis_url && !redis_url.match?(%r{\Arediss?://})
       raise ArgumentError, "Redis required" if distributed && !redis_url
+      provider_options.each_value do |options|
+        [:weight, :timeout, :limit].each do |key|
+          n = options.fetch(key, 1)
+          raise ArgumentError, "Invalid provider #{key}" unless n.is_a?(Numeric) && n.finite? && n.positive?
+        end
+      end
       self
     end
   end
