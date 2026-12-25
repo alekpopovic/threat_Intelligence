@@ -3,8 +3,8 @@
 module ThreatIntelligence
   module Checkers
     class DomainReputation
-      def initialize
-        @vt_client = Clients::VirusTotal.new
+      def initialize(vt_client: Clients::VirusTotal.new)
+        @vt_client = vt_client
         @url_classifier = URLClassifier.new
       end
 

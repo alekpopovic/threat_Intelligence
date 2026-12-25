@@ -3,9 +3,9 @@
 module ThreatIntelligence
   class Service
     def initialize
-      @domain_checker = Checkers::DomainReputation.new
-      @ip_checker = Checkers::IPReputation.new
       @vt = Clients::VirusTotal.new
+      @domain_checker = Checkers::DomainReputation.new(vt_client: @vt)
+      @ip_checker = Checkers::IPReputation.new(vt_client: @vt)
       @url_classifier = URLClassifier.new
     end
 
@@ -37,16 +37,19 @@ module ThreatIntelligence
     end
 
     def bulk_analyze(targets, max_concurrency: 5)
+      unless max_concurrency.is_a?(Integer) && max_concurrency.positive?
+        raise ArgumentError, "Expected positive concurrency"
+      end
+
       pool = Concurrent::FixedThreadPool.new(max_concurrency)
       promises = targets.map do |target|
         Concurrent::Promise.execute(executor: pool) { analyze(target) }
       end
 
-      results = promises.map(&:value)
-      pool.shutdown
-      pool.wait_for_termination
-
-      results
+      promises.map(&:value!)
+    ensure
+      pool&.shutdown
+      pool&.wait_for_termination
     end
   end
 end

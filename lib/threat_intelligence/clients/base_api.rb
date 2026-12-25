@@ -13,11 +13,13 @@ module ThreatIntelligence
 
       def fetch_with_cache(cache_key)
         cached = @cache.get(cache_key)
-        return cached if cached
+        return cached if cached.is_a?(Hash)
 
         result = yield
         @cache.set(cache_key, result) if result
         result
+      rescue APIError => e
+        { error: e.message, error_type: e.class.name.split("::").last }
       end
 
       def make_request(uri, headers = {})
@@ -35,20 +37,23 @@ module ThreatIntelligence
 
         case response.code.to_i
         when 200..299
-          JSON.parse(response.body)
+          data = JSON.parse(response.body.to_s)
+          raise APIError, "Invalid response data" unless data.is_a?(Hash) && data["data"].is_a?(Hash)
+
+          data
         when 429
           raise RateLimitError, "Rate limit exceeded"
         when 401, 403
           raise AuthenticationError, "Authentication failed: #{response.code}"
         else
-          raise APIError, "API request failed: #{response.code} - #{response.body}"
+          raise APIError, "API request failed: #{response.code}"
         end
-      rescue JSON::ParserError => e
-        raise APIError, "Invalid JSON response: #{e.message}"
+      rescue JSON::ParserError
+        raise APIError, "Invalid JSON response"
       rescue Timeout::Error
         raise APIError, "Request timeout"
-      rescue StandardError => e
-        raise APIError, "Request failed: #{e.message}"
+      rescue SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError => e
+        raise APIError, "Request failed: #{e.class}"
       end
     end
 

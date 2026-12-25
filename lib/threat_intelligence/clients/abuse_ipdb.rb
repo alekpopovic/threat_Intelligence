@@ -21,7 +21,7 @@ module ThreatIntelligence
       private
 
       def api_key_configured?
-        !ThreatIntelligence.config.abuseipdb_api_key.nil?
+        !ThreatIntelligence.config.abuseipdb_api_key.to_s.strip.empty?
       end
 
       def parse_response(response)

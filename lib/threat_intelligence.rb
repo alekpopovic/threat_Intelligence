@@ -2,6 +2,7 @@
 
 require "base64"
 require "concurrent"
+require "digest/sha2"
 require "ipaddr"
 require "json"
 require "logger"

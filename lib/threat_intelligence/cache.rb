@@ -3,10 +3,12 @@
 module ThreatIntelligence
   class Cache
     def initialize
+      return if ThreatIntelligence.config.redis_url.to_s.strip.empty?
+
       @redis = Redis.new(url: ThreatIntelligence.config.redis_url)
       @ttl = ThreatIntelligence.config.cache_ttl
     rescue StandardError => e
-      ThreatIntelligence.logger.warn("Redis connection failed: #{e.message}. Operating without cache.")
+      ThreatIntelligence.logger.warn("Redis connection failed: #{e.class}. Operating without cache.")
       @redis = nil
     end
 
@@ -14,9 +16,9 @@ module ThreatIntelligence
       return unless @redis
 
       value = @redis.get(key)
-      JSON.parse(value) if value
+      JSON.parse(value, symbolize_names: true) if value
     rescue StandardError => e
-      ThreatIntelligence.logger.error("Cache get error: #{e.message}")
+      ThreatIntelligence.logger.error("Cache get error: #{e.class}")
       nil
     end
 
@@ -25,7 +27,7 @@ module ThreatIntelligence
 
       @redis.setex(key, @ttl, value.to_json)
     rescue StandardError => e
-      ThreatIntelligence.logger.error("Cache set error: #{e.message}")
+      ThreatIntelligence.logger.error("Cache set error: #{e.class}")
     end
 
     def delete(key)
@@ -33,7 +35,7 @@ module ThreatIntelligence
 
       @redis.del(key)
     rescue StandardError => e
-      ThreatIntelligence.logger.error("Cache delete error: #{e.message}")
+      ThreatIntelligence.logger.error("Cache delete error: #{e.class}")
     end
   end
 end

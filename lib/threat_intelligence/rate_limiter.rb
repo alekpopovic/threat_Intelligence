@@ -2,24 +2,28 @@
 
 module ThreatIntelligence
   class RateLimiter
-    def initialize(max_requests_per_minute)
-      @max_requests = max_requests_per_minute
-      @requests = Concurrent::Array.new
+    def initialize(limit, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, sleeper: Kernel)
+      raise ArgumentError, "Expected a positive request limit" unless limit.is_a?(Integer) && limit.positive?
+
+      @limit = limit
+      @clock = clock
+      @sleeper = sleeper
+      @requests = []
       @mutex = Mutex.new
     end
 
     def wait_if_needed
-      @mutex.synchronize do
-        now = Time.now
-        @requests.reject! { |timestamp| now - timestamp > 60 }
-
-        if @requests.size >= @max_requests
-          sleep_time = 60 - (now - @requests.first)
-          sleep(sleep_time) if sleep_time.positive?
-          @requests.clear
+      loop do
+        delay = @mutex.synchronize do
+          now = @clock.call
+          @requests.shift while @requests.first && @requests.first <= now - 60
+          if @requests.size < @limit
+            @requests << now
+            return
+          end
+          @requests.first + 60 - now
         end
-
-        @requests << now
+        @sleeper.sleep(delay)
       end
     end
   end

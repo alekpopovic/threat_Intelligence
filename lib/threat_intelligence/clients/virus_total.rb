@@ -33,7 +33,7 @@ module ThreatIntelligence
         return { error: "API key not configured" } unless api_key_configured?
 
         url_id = Base64.urlsafe_encode64(url).tr("=", "")
-        fetch_with_cache("vt:url:#{url_id}") do
+        fetch_with_cache("vt:url:#{Digest::SHA256.hexdigest(url)}") do
           uri = URI("#{BASE_URL}/urls/#{url_id}")
           headers = { "x-apikey" => ThreatIntelligence.config.virustotal_api_key }
 
@@ -45,7 +45,7 @@ module ThreatIntelligence
       private
 
       def api_key_configured?
-        !ThreatIntelligence.config.virustotal_api_key.nil?
+        !ThreatIntelligence.config.virustotal_api_key.to_s.strip.empty?
       end
 
       def parse_domain_response(response)

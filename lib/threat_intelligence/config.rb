@@ -17,7 +17,7 @@ module ThreatIntelligence
       @abuseipdb_api_key = ENV["ABUSEIPDB_API_KEY"]
       @urlscan_api_key = ENV["URLSCAN_API_KEY"]
       @shodan_api_key = ENV["SHODAN_API_KEY"]
-      @redis_url = ENV["REDIS_URL"] || "redis://localhost:6379/0"
+      @redis_url = ENV["REDIS_URL"]
       @cache_ttl = 3600 # 1 hour
       @timeout = 10
       @rate_limit_per_minute = 60
@@ -37,7 +37,7 @@ module ThreatIntelligence
     end
 
     def logger
-      @logger ||= Logger.new($stdout).tap do |log|
+      @logger ||= Logger.new($stderr).tap do |log|
         log.level = config.log_level
       end
     end

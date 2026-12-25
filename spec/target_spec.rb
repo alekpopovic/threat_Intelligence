@@ -21,3 +21,11 @@ RSpec.describe(ThreatIntelligence::Service) do
     expect(classifier.classify("https://bit.ly/path")[:classification]).to(eq("suspicious"))
   end
 end
+
+RSpec.describe("Bulk processing") do
+  it "retains input order and errors" do
+    results = ThreatIntelligence::Service.new.bulk_analyze(["invalid", "::1"])
+    expect(results.first).to(have_key(:error))
+    expect(results.last[:ip]).to(eq("::1"))
+  end
+end
