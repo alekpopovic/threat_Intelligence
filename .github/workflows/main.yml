@@ -20,7 +20,7 @@ jobs:
           - '4.1.0'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Set up Ruby
@@ -28,13 +28,45 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
+      # setup-ruby can resolve a newly released version to its last preview.
+      - name: Check for a preview build
+        if: matrix.ruby == '4.1.0'
+        id: version
+        run: ruby -e 'puts "preview=#{RUBY_PATCHLEVEL.negative?}"' >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        if: steps.version.outputs.preview == 'true'
+        id: stable
+        with:
+          path: ~/ruby-stable
+          key: ruby-4.1.0-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: Build stable Ruby when only previews are available
+        if: steps.version.outputs.preview == 'true' && steps.stable.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 'https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.xz?download=1' -o ruby.tar.xz
+          echo '8376efd7f7bc01d7ab3af91da06f84eac2116092a06f1d01123eef4c0aba0236  ruby.tar.xz' | sha256sum -c -
+          tar xf ruby.tar.xz
+          cd ruby-4.1.0
+          ./configure --prefix="$HOME/ruby-stable" --disable-install-doc --disable-yjit --disable-zjit optflags=-O1
+          make -j"$(nproc)"
+          make install
+      - name: Use stable Ruby
+        if: steps.version.outputs.preview == 'true'
+        run: |
+          echo "$HOME/ruby-stable/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/ruby-stable/bin:$PATH"
+          bundle config set --local path vendor/stable
+          bundle install
+      - name: Verify stable release
+        if: matrix.ruby == '4.1.0'
+        run: ruby -e 'puts RUBY_DESCRIPTION; abort unless RUBY_VERSION == "4.1.0" && RUBY_PATCHLEVEL >= 0'
       - name: Run the default task
         run: bundle exec rake
 
   package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: ruby/setup-ruby@v1
