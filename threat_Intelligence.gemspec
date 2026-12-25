@@ -31,6 +31,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency("addressable", "~> 2.8")
   spec.add_dependency("connection_pool", ">= 2.5", "< 4")
   spec.add_dependency("csv", "~> 3.3")
+  spec.add_dependency("erb", ">= 4", "< 8")
   spec.add_dependency("public_suffix", ">= 5", "< 9")
   spec.add_dependency("base64", ">= 0.1", "< 1")
   spec.add_dependency("logger", "~> 1.5")

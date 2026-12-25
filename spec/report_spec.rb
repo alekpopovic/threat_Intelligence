@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+RSpec.describe(ThreatIntelligence::ReportGenerator) do
+  subject(:generator) { described_class.new }
+
+  let(:rows) do
+    config = ThreatIntelligence::Config.new
+    config.offline = true
+    ThreatIntelligence::Service.new(config: config).bulk_analyze(["::1", "AS1", "a" * 32, "example.org", "https://example.org"])
+  end
+
+  it "writes machine readable formats" do
+    expect(CSV.parse(generator.generate(rows, format: :csv), headers: true).size).to(eq(5))
+    expect(generator.generate(rows, format: :jsonl).lines.size).to(eq(5))
+    expect(YAML.safe_load(generator.generate(rows, format: :yaml))["total_analyzed"]).to(eq(5))
+    objects = JSON.parse(generator.generate(rows, format: :stix))["objects"]
+    expect(objects.map { |o| o["type"] }).to(eq(%w[ipv6-addr autonomous-system file domain-name url]))
+  end
+
+  it "escapes untrusted output and rejects unsupported formats" do
+    expect(generator.generate({ error: "<script>" }, format: :html)).not_to(include("<script>"))
+    expect(generator.generate({ error: "=SUM(A1)" }, format: :csv)).to(include("'=SUM"))
+    expect { generator.generate(rows, format: :xml) }.to(raise_error(ArgumentError))
+  end
+
+  it "reports recommendations at every level" do
+    %w[high critical medium low].each do |level|
+      report = generator.generate({ reputation: { risk_level: level } })
+      expect(JSON.parse(report)["recommendations"]).not_to(be_empty)
+    end
+  end
+end

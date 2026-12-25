@@ -2,7 +2,22 @@
 
 module ThreatIntelligence
   class ReportGenerator
-    def generate(analysis_result)
+    FORMATS = %w[json jsonl csv yaml html stix].freeze
+
+    def generate(analysis_result, format: :json)
+      rows = analysis_result.is_a?(Array) ? analysis_result : [analysis_result]
+      case format.to_s
+      when "jsonl" then return rows.map(&:to_json).join("\n")
+      when "csv" then return csv(rows)
+      when "stix" then return stix(rows)
+      when "yaml" then return YAML.dump(JSON.parse(generate(analysis_result)))
+      when "html"
+        body = ERB::Util.html_escape(generate(analysis_result))
+        return "<!doctype html><meta charset=utf-8><title>Threat Intelligence</title><h1>Threat Intelligence</h1><pre>#{body}</pre>"
+      when "json" then nil
+      else raise ArgumentError, "Unsupported format"
+      end
+
       case analysis_result
       when Hash
         generate_single_report(analysis_result)
@@ -39,6 +54,39 @@ module ThreatIntelligence
     end
 
     private
+
+    def csv(rows)
+      CSV.generate do |out|
+        fields = [:target, :status, :risk_level, :reputation_score, :confidence, :message]
+        out << fields
+        rows.each do |row|
+          out << generate_summary(row).values_at(*fields).map do |cell|
+            cell.is_a?(String) && cell.match?(/\A\s*[=+@-]/) ? "'#{cell}" : cell
+          end
+        end
+      end
+    end
+
+    def stix(rows)
+      objects = rows.filter_map do |row|
+        type, properties = if row[:url]
+          ["url", { value: row[:url] }]
+        elsif row[:ip]
+          [row[:ip].include?(":") ? "ipv6-addr" : "ipv4-addr", { value: row[:ip] }]
+        elsif row[:domain]
+          ["domain-name", { value: row[:domain] }]
+        elsif row[:hash]
+          algorithm = { 32 => "MD5", 40 => "SHA-1", 64 => "SHA-256" }.fetch(row[:hash].size)
+          ["file", { hashes: { algorithm => row[:hash] } }]
+        elsif row[:asn]
+          ["autonomous-system", { number: row[:asn].to_i }]
+        else
+          next
+        end
+        properties.merge(type: type, spec_version: "2.1", id: "#{type}--#{SecureRandom.uuid}")
+      end
+      JSON.pretty_generate(type: "bundle", id: "bundle--#{SecureRandom.uuid}", objects: objects)
+    end
 
     def generate_summary(result)
       return { status: "error", message: result[:error] } if result[:error]
