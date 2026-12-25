@@ -23,7 +23,7 @@ module ThreatIntelligence
     end
 
     def generate_bulk_report(results)
-      {
+      format_report({
         generated_at: Time.now.iso8601,
         total_analyzed: results.size,
         summary: {
@@ -31,9 +31,11 @@ module ThreatIntelligence
           high: count_by_risk(results, "high"),
           medium: count_by_risk(results, "medium"),
           low: count_by_risk(results, "low"),
+          unknown: results.count { |item| !item[:error] && [nil, "unknown"].include?(item.dig(:reputation, :risk_level)) },
+          errors: results.count { |item| item[:error] },
         },
         results: results,
-      }
+      })
     end
 
     private
@@ -48,7 +50,7 @@ module ThreatIntelligence
         risk_level: risk_level,
         reputation_score: score,
         target: result[:domain] || result[:ip] || result[:url],
-        threat_detected: ["high", "critical"].include?(risk_level),
+        threat_detected: risk_level == "unknown" ? nil : ["high", "critical"].include?(risk_level),
       }
     end
 
@@ -60,7 +62,7 @@ module ThreatIntelligence
 
       case risk_level
       when "critical"
-        recommendations << "BLOCK: Immediate action required - high threat detected"
+        recommendations << "Review critical findings before blocking"
         recommendations << "Add to blocklist and monitor related infrastructure"
       when "high"
         recommendations << "ALERT: Suspicious activity detected - proceed with caution"
@@ -68,7 +70,7 @@ module ThreatIntelligence
       when "medium"
         recommendations << "MONITOR: Elevated risk level - increased monitoring suggested"
       when "low"
-        recommendations << "ALLOW: Low risk detected - normal monitoring sufficient"
+        recommendations << "Low estimated risk. Review individual detections."
       end
 
       recommendations

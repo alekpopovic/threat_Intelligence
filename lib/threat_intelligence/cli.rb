@@ -12,6 +12,8 @@ module ThreatIntelligence
         command = args.shift
 
         case command
+        when "help", "-h", "--help"
+          print_usage
         when "check"
           handle_check(args)
         when "bulk"
@@ -19,15 +21,15 @@ module ThreatIntelligence
         when "config"
           handle_config
         else
-          puts "Unknown command: #{command}"
+          warn "Unknown command: #{command}"
           print_usage
           exit(1)
         end
       end
 
       def handle_check(args)
-        if args.empty?
-          puts "Error: No target specified"
+        unless args.length == 1
+          warn "Error: Expected one target"
           exit(1)
         end
 
@@ -37,11 +39,12 @@ module ThreatIntelligence
 
         report = ReportGenerator.new.generate(result)
         puts report
+        exit(1) if result[:error]
       end
 
       def handle_bulk(args)
         if args.empty?
-          puts "Error: No targets specified"
+          warn "Error: No targets specified"
           exit(1)
         end
 
@@ -50,17 +53,16 @@ module ThreatIntelligence
 
         report = ReportGenerator.new.generate(results)
         puts report
+        exit(1) if results.any? { |item| item[:error] }
       end
 
       def handle_config
         config = ThreatIntelligence.config
 
         puts "Current Configuration:"
-        puts "  VirusTotal API Key: #{config.virustotal_api_key ? "[SET]" : "[NOT SET]"}"
-        puts "  AbuseIPDB API Key: #{config.abuseipdb_api_key ? "[SET]" : "[NOT SET]"}"
-        puts "  URLScan API Key: #{config.urlscan_api_key ? "[SET]" : "[NOT SET]"}"
-        puts "  Shodan API Key: #{config.shodan_api_key ? "[SET]" : "[NOT SET]"}"
-        puts "  Redis URL: #{config.redis_url}"
+        puts "  VirusTotal API Key: #{!config.virustotal_api_key.to_s.strip.empty? ? "[SET]" : "[NOT SET]"}"
+        puts "  AbuseIPDB API Key: #{!config.abuseipdb_api_key.to_s.strip.empty? ? "[SET]" : "[NOT SET]"}"
+        puts "  Redis: #{config.redis_url.to_s.strip.empty? ? "[DISABLED]" : "[SET]"}"
         puts "  Cache TTL: #{config.cache_ttl} seconds"
         puts "  Timeout: #{config.timeout} seconds"
         puts "  Rate Limit: #{config.rate_limit_per_minute} requests/minute"
@@ -84,9 +86,7 @@ module ThreatIntelligence
           Environment Variables:
             VIRUSTOTAL_API_KEY    - VirusTotal API key
             ABUSEIPDB_API_KEY     - AbuseIPDB API key
-            URLSCAN_API_KEY       - URLScan.io API key
-            SHODAN_API_KEY        - Shodan API key
-            REDIS_URL             - Redis connection URL (default: redis://localhost:6379/0)
+            REDIS_URL             - Redis connection URL (optional)
         USAGE
       end
     end
