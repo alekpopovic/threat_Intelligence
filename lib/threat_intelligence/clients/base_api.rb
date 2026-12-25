@@ -3,10 +3,11 @@
 module ThreatIntelligence
   module Clients
     class BaseAPI
-      def initialize
-        @cache = Cache.new
-        @rate_limiter = RateLimiter.new(ThreatIntelligence.config.rate_limit_per_minute)
-        @timeout = ThreatIntelligence.config.timeout
+      def initialize(config: ThreatIntelligence.config)
+        @config = config.validate!
+        @cache = Cache.new(config: config)
+        @rate_limiter = RateLimiter.new(@config.rate_limit_per_minute)
+        @timeout = @config.timeout
       end
 
       private

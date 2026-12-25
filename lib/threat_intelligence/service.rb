@@ -2,15 +2,24 @@
 
 module ThreatIntelligence
   class Service
-    def initialize
-      @vt = Clients::VirusTotal.new
+    def initialize(config: ThreatIntelligence.config)
+      @config = config.validate!
+      @vt = Clients::VirusTotal.new(config: config)
       @domain_checker = Checkers::DomainReputation.new(vt_client: @vt)
-      @ip_checker = Checkers::IPReputation.new(vt_client: @vt)
+      @ip_checker = Checkers::IPReputation.new(vt_client: @vt, abuse_client: Clients::AbuseIPDB.new(config: config))
       @url_classifier = URLClassifier.new
     end
 
     def analyze(target)
       target = target.to_s.strip
+      return { error: "Invalid input" } if target.bytesize > @config.max_input_bytes || !target.valid_encoding? || target.match?(/[[:cntrl:]]/)
+      if Target.ip(target) || Target.domain?(target)
+        target = target.downcase
+        if @config.offline || Target.private_host?(target, @config)
+          key = Target.ip(target) ? :ip : :domain
+          return { key => target, is_private: Target.private_host?(target, @config), reputation: Reputation.summarize }
+        end
+      end
       return @ip_checker.check(target) if Target.ip(target)
       return analyze_url(target) if target.match?(%r{\Ahttps?://}i)
       return @domain_checker.check(target) if Target.domain?(target)
@@ -24,14 +33,15 @@ module ThreatIntelligence
 
       host = uri.hostname.downcase
       address = Target.ip(host)
-      local = address && Target.local?(address)
-      vt = local ? {} : @vt.analyze_url(url)
+      local = @config.offline || Target.private_host?(host, @config)
+      uri.fragment = nil
+      vt = local || (uri.query && !@config.share_query) ? {} : @vt.analyze_url(uri.to_s)
       {
-        url: url,
+        url: Target.redact(uri),
         timestamp: Time.now.iso8601,
         classification: @url_classifier.classify(url),
         reputation: Reputation.summarize(vt[:reputation_score]),
-        domain_reputation: address ? nil : @domain_checker.check(host),
+        domain_reputation: local || address ? nil : @domain_checker.check(host),
         virustotal: vt,
       }
     end

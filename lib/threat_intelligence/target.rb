@@ -23,6 +23,20 @@ module ThreatIntelligence
           labels.all? { |label| LABEL.match?(label) }
       end
 
+      def private_host?(host, config)
+        addr = ip(host)
+        return local?(addr) if addr
+
+        config.internal_suffixes.any? { |suffix| host == suffix || host.end_with?(".#{suffix}") }
+      end
+
+      def redact(uri)
+        clean = uri.dup
+        clean.query = nil
+        clean.fragment = nil
+        clean.to_s
+      end
+
       def url(value)
         uri = URI.parse(value)
         return unless uri.is_a?(URI::HTTP) && uri.hostname && !uri.userinfo && (1..65535).cover?(uri.port)

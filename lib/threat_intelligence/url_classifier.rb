@@ -13,11 +13,11 @@ module ThreatIntelligence
       signals["URL shortener"] = 25 if host.match?(/(?:\A|\.)(?:bit\.ly|tinyurl\.com|goo\.gl)\z/)
       signals["Long URL"] = 15 if url.length > 100
       signals["Multiple subdomains"] = 10 if host.count(".") > 4
-      signals["Suspicious keywords"] = 25 if url.match?(/\b(phish|phishing|hack|crack|virus|malware|trojan)\b/i)
+      signals["Suspicious keywords"] = 25 if "#{host}#{uri.path}".match?(/\b(phish|phishing|hack|crack|virus|malware|trojan)\b/i)
       signals["Non-standard port"] = 10 unless [80, 443].include?(uri.port)
       score = [signals.values.sum, 100].min
       {
-        url: url,
+        url: Target.redact(uri),
         classification: score >= 25 ? "suspicious" : "no_strong_indicators",
         risk_score: score,
         indicators: signals.keys,

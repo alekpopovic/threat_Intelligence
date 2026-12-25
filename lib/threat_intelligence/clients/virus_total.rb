@@ -10,7 +10,7 @@ module ThreatIntelligence
 
         fetch_with_cache("vt:domain:#{domain}") do
           uri = URI("#{BASE_URL}/domains/#{domain}")
-          headers = { "x-apikey" => ThreatIntelligence.config.virustotal_api_key }
+          headers = { "x-apikey" => @config.virustotal_api_key }
 
           result = make_request(uri, headers)
           parse_domain_response(result)
@@ -22,7 +22,7 @@ module ThreatIntelligence
 
         fetch_with_cache("vt:ip:#{ip}") do
           uri = URI("#{BASE_URL}/ip_addresses/#{ip}")
-          headers = { "x-apikey" => ThreatIntelligence.config.virustotal_api_key }
+          headers = { "x-apikey" => @config.virustotal_api_key }
 
           result = make_request(uri, headers)
           parse_ip_response(result)
@@ -35,7 +35,7 @@ module ThreatIntelligence
         url_id = Base64.urlsafe_encode64(url).tr("=", "")
         fetch_with_cache("vt:url:#{Digest::SHA256.hexdigest(url)}") do
           uri = URI("#{BASE_URL}/urls/#{url_id}")
-          headers = { "x-apikey" => ThreatIntelligence.config.virustotal_api_key }
+          headers = { "x-apikey" => @config.virustotal_api_key }
 
           result = make_request(uri, headers)
           parse_url_response(result)
@@ -45,7 +45,7 @@ module ThreatIntelligence
       private
 
       def api_key_configured?
-        !ThreatIntelligence.config.virustotal_api_key.to_s.strip.empty?
+        !@config.virustotal_api_key.to_s.strip.empty?
       end
 
       def parse_domain_response(response)
