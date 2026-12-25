@@ -41,3 +41,32 @@ RSpec.describe(ThreatIntelligence::RateLimiter) do
     expect(now).to(eq(75))
   end
 end
+
+RSpec.describe("Provider evidence") do
+  before do
+    allow(ThreatIntelligence.config).to(receive(:virustotal_api_key).and_return("test"))
+    allow(ThreatIntelligence.config).to(receive(:abuseipdb_api_key).and_return("test"))
+    allow(ThreatIntelligence.config).to(receive(:redis_url).and_return(nil))
+  end
+
+  it "excludes inconclusive scans from the reputation score" do
+    client = ThreatIntelligence::Clients::VirusTotal.new
+    stats = { "undetected" => 98, "malicious" => 1, "harmless" => 1 }
+    payload = { "data" => { "attributes" => { "last_analysis_stats" => stats } } }
+    allow(client).to(receive(:make_request).and_return(payload))
+    expect(client.analyze_url("https://example.org")[:reputation_score]).to(eq(50))
+    stats.delete("malicious")
+    stats.delete("harmless")
+    expect(client.analyze_domain("example.org")[:reputation_score]).to(be_nil)
+  end
+
+  it "rejects malformed counts and confidence outside the supported range" do
+    vt = ThreatIntelligence::Clients::VirusTotal.new
+    abuse = ThreatIntelligence::Clients::AbuseIPDB.new
+    payload = { "data" => { "attributes" => { "last_analysis_stats" => { "harmless" => -1 } } } }
+    allow(vt).to(receive(:make_request).and_return(payload))
+    allow(abuse).to(receive(:make_request).and_return({ "data" => { "abuseConfidenceScore" => 101 } }))
+    expect(vt.analyze_ip("8.8.8.8")).to(have_key(:error))
+    expect(abuse.check_ip("8.8.8.8")).to(have_key(:error))
+  end
+end

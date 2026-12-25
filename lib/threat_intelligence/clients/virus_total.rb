@@ -49,57 +49,43 @@ module ThreatIntelligence
       end
 
       def parse_domain_response(response)
-        data = response.dig("data", "attributes") || {}
-        stats = data.dig("last_analysis_stats") || {}
-
-        {
-          reputation_score: calculate_reputation_score(stats),
-          malicious: stats["malicious"] || 0,
-          suspicious: stats["suspicious"] || 0,
-          harmless: stats["harmless"] || 0,
-          categories: data["categories"] || {},
-          creation_date: data["creation_date"],
-          last_analysis_date: data["last_analysis_date"],
-        }
+        parse_response(response, :categories, :creation_date, :last_analysis_date)
       end
 
       def parse_ip_response(response)
-        data = response.dig("data", "attributes") || {}
-        stats = data.dig("last_analysis_stats") || {}
-
-        {
-          reputation_score: calculate_reputation_score(stats),
-          malicious: stats["malicious"] || 0,
-          suspicious: stats["suspicious"] || 0,
-          harmless: stats["harmless"] || 0,
-          country: data["country"],
-          asn: data["asn"],
-          network: data["network"],
-        }
+        parse_response(response, :country, :asn, :network)
       end
 
       def parse_url_response(response)
-        data = response.dig("data", "attributes") || {}
-        stats = data.dig("last_analysis_stats") || {}
+        parse_response(response, :categories, :last_analysis_date)
+      end
 
-        {
+      def parse_response(response, *fields)
+        data = response.dig("data", "attributes")
+        raise APIError, "Invalid VirusTotal attributes" unless data.is_a?(Hash)
+
+        stats = data.fetch("last_analysis_stats", {})
+        unless stats.is_a?(Hash) && stats.values.all? { |n| n.is_a?(Integer) && n >= 0 }
+          raise APIError, "Invalid VirusTotal counts"
+        end
+
+        result = {
           reputation_score: calculate_reputation_score(stats),
-          malicious: stats["malicious"] || 0,
-          suspicious: stats["suspicious"] || 0,
-          harmless: stats["harmless"] || 0,
-          categories: data["categories"] || {},
-          last_analysis_date: data["last_analysis_date"],
+          malicious: stats.fetch("malicious", 0),
+          suspicious: stats.fetch("suspicious", 0),
+          harmless: stats.fetch("harmless", 0),
         }
+        fields.each { |key| result[key] = data[key.to_s] }
+        result
       end
 
       def calculate_reputation_score(stats)
-        total = stats.values.sum
+        malicious = stats.fetch("malicious", 0)
+        suspicious = stats.fetch("suspicious", 0)
+        total = malicious + suspicious + stats.fetch("harmless", 0)
         return if total.zero?
 
-        malicious = stats["malicious"] || 0
-        suspicious = stats["suspicious"] || 0
-
-        100 - ((malicious + suspicious * 0.5) / total * 100).round(2)
+        (100 - (malicious + suspicious * 0.5) / total * 100).round(2)
       end
     end
   end

@@ -12,6 +12,7 @@ module ThreatIntelligence
       private
 
       def fetch_with_cache(cache_key)
+        cache_key = "threat_intelligence:v2:#{cache_key}"
         cached = @cache.get(cache_key)
         return cached if cached.is_a?(Hash)
 

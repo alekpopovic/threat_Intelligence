@@ -25,10 +25,14 @@ module ThreatIntelligence
       end
 
       def parse_response(response)
-        data = response["data"] || {}
+        data = response["data"]
+        confidence = data["abuseConfidenceScore"]
+        unless confidence.is_a?(Integer) && (0..100).cover?(confidence)
+          raise APIError, "Invalid AbuseIPDB confidence"
+        end
 
         {
-          abuse_confidence_score: data["abuseConfidenceScore"],
+          abuse_confidence_score: confidence,
           country_code: data["countryCode"],
           usage_type: data["usageType"],
           isp: data["isp"],
