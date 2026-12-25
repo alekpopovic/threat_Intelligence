@@ -2,6 +2,10 @@ inherit_gem:
   rubocop-shopify: rubocop.yml
 
 AllCops:
-  TargetRubyVersion: 3.4
+  TargetRubyVersion: 3.2
   NewCops: enable
   SuggestExtensions: false
+
+Naming/FileName:
+  Exclude:
+    - compat/threat_Intelligence.rb

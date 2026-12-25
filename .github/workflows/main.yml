@@ -14,7 +14,9 @@ jobs:
     strategy:
       matrix:
         ruby:
-          - '3.4.6'
+          - '3.3'
+          - '3.4'
+          - '4.0'
 
     steps:
       - uses: actions/checkout@v4
@@ -27,3 +29,17 @@ jobs:
           bundler-cache: true
       - name: Run the default task
         run: bundle exec rake
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+      - run: |
+          gem build threat_Intelligence.gemspec
+          gem install ./threat_Intelligence-*.gem --no-document
+          ruby -rthreat_Intelligence -e 'ThreatIntelligence::Service.new'
