@@ -3,11 +3,20 @@
 module ThreatIntelligence
   module Clients
     class BaseAPI
-      def initialize(config: ThreatIntelligence.config)
+      def initialize(config: ThreatIntelligence.config, provider: nil)
         @config = config.validate!
         @cache = Cache.new(config: config)
-        @rate_limiter = RateLimiter.new(@config.rate_limit_per_minute)
-        @timeout = @config.timeout
+        @provider = provider || self.class.name.split("::").last.downcase.to_sym
+        options = config.provider_options.fetch(@provider, {})
+        @rate_limiter = RateLimiter.new(options.fetch(:limit, config.rate_limit_per_minute))
+        @timeout = options.fetch(:timeout, config.timeout)
+        @pool = ConnectionPool.new(size: 5, timeout: @timeout) { {} }
+        @failures = Concurrent::AtomicFixnum.new
+        @unavailable_until = Concurrent::AtomicReference.new(0)
+      end
+
+      def close
+        @pool.shutdown { |hosts| hosts.each_value { |http| http.finish if http.started? } }
       end
 
       private
@@ -25,42 +34,100 @@ module ThreatIntelligence
       end
 
       def make_request(uri, headers = {})
-        @rate_limiter.wait_if_needed
+        data = request_json(uri, headers)
+        raise APIError, "Invalid response data" unless data["data"].is_a?(Hash)
 
-        http = Net::HTTP.new(uri.host, uri.port)
-        http.use_ssl = uri.scheme == "https"
-        http.open_timeout = @timeout
-        http.read_timeout = @timeout
+        data
+      end
 
-        request = Net::HTTP::Get.new(uri.request_uri)
-        headers.each { |key, value| request[key] = value }
+      def request_json(uri, headers = {}, body: nil)
+        raise APIError, "Offline" if @config.offline
+        raise APIError, "Provider temporarily unavailable" if @unavailable_until.get > monotonic
 
-        response = http.request(request)
+        attempts = 0
+        begin
+          @rate_limiter.wait_if_needed
+          code, retry_after, content = exchange(uri, headers, body)
+          case code
+          when 429 then raise RateLimitError, "Rate limit exceeded"
+          when 401, 403 then raise AuthenticationError, "Authentication failed: #{code}"
+          when 500..599 then raise TemporaryError, "Provider unavailable"
+          when 200..299
+            data = JSON.parse(content)
+            raise APIError, "Invalid response" unless data.is_a?(Hash)
 
-        case response.code.to_i
-        when 200..299
-          data = JSON.parse(response.body.to_s)
-          raise APIError, "Invalid response data" unless data.is_a?(Hash) && data["data"].is_a?(Hash)
+            @failures.value = 0
+            data
+          else raise APIError, "API request failed: #{code}"
+          end
+        rescue TemporaryError, Timeout::Error, SocketError, SystemCallError, IOError => e
+          delay = retry_delay(retry_after, attempts)
+          if attempts < @config.retries && delay <= @timeout
+            attempts += 1
+            sleep(delay)
+            retry
+          end
+          @unavailable_until.set(monotonic + [delay, 30].max) if @failures.increment >= 3 || retry_after
+          raise if e.is_a?(RateLimitError)
 
-          data
-        when 429
-          raise RateLimitError, "Rate limit exceeded"
-        when 401, 403
-          raise AuthenticationError, "Authentication failed: #{response.code}"
-        else
-          raise APIError, "API request failed: #{response.code}"
+          raise APIError, "Request failed: #{e.class}"
         end
       rescue JSON::ParserError
         raise APIError, "Invalid JSON response"
-      rescue Timeout::Error
-        raise APIError, "Request timeout"
-      rescue SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError => e
-        raise APIError, "Request failed: #{e.class}"
+      rescue OpenSSL::SSL::SSLError, Net::HTTPBadResponse
+        raise APIError, "Invalid transport response"
+      end
+
+      def monotonic
+        Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      end
+
+      def retry_delay(header, attempts)
+        return 0.1 * (2**attempts) unless header
+        return header.to_i if header.match?(/\A\d+\z/)
+
+        [Time.httpdate(header) - Time.now, 0].max
+      rescue ArgumentError
+        1
+      end
+
+      def exchange(uri, headers, body)
+        raise APIError, "HTTPS required" unless uri.is_a?(URI::HTTPS) && !uri.userinfo
+
+        request = (body ? Net::HTTP::Post : Net::HTTP::Get).new(uri.request_uri, headers)
+        request.body = body if body
+        @pool.with do |hosts|
+          key = [uri.hostname, uri.port]
+          http = hosts[key] ||= connection(uri)
+          content = +""
+          response = http.request(request) do |res|
+            res.read_body do |chunk|
+              raise APIError, "Response too large" if content.bytesize + chunk.bytesize > @config.max_response_bytes
+
+              content << chunk
+            end
+          end
+          [response.code.to_i, response["retry-after"], content]
+        rescue StandardError
+          hosts.delete(key)
+          http.finish if http&.started?
+          raise
+        end
+      end
+
+      def connection(uri)
+        http = Net::HTTP.new(uri.hostname, uri.port)
+        http.use_ssl = true
+        http.max_retries = 0
+        http.open_timeout = http.read_timeout = http.write_timeout = @timeout
+        http.start
+        http
       end
     end
 
     class APIError < StandardError; end
-    class RateLimitError < APIError; end
+    class TemporaryError < APIError; end
+    class RateLimitError < TemporaryError; end
     class AuthenticationError < APIError; end
   end
 end

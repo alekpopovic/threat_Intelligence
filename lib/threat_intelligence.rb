@@ -2,6 +2,7 @@
 
 require "base64"
 require "concurrent"
+require "connection_pool"
 require "digest/sha2"
 require "ipaddr"
 require "json"

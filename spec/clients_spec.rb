@@ -10,9 +10,7 @@ RSpec.describe(ThreatIntelligence::Clients::VirusTotal) do
 
   { 429 => "RateLimitError", 403 => "AuthenticationError", 500 => "APIError", 200 => "APIError" }.each do |status, type|
     it "keeps the error type for HTTP #{status} and hides response bodies" do
-      http = Net::HTTP.new("example.org")
-      allow(Net::HTTP).to(receive(:new).and_return(http))
-      allow(http).to(receive(:request).and_return(double(code: status.to_s, body: "secret")))
+      stub_request(:get, "https://www.virustotal.com/api/v3/domains/example.org").to_return(status: status, body: "secret")
       result = client.analyze_domain("example.org")
       expect(result[:error_type]).to(eq(type))
       expect(result[:error]).not_to(include("secret"))
