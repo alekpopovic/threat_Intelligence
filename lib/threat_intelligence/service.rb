@@ -2,8 +2,9 @@
 
 module ThreatIntelligence
   class Service
-    def initialize(config: ThreatIntelligence.config)
+    def initialize(config: ThreatIntelligence.config, registry: Registry.new)
       @config = config.validate!
+      @registry = registry
       @engine = ScoringEngine.new(config)
       @vt = Clients::VirusTotal.new(config: config)
       @domain_checker = Checkers::DomainReputation.new(vt_client: @vt, config: config)
@@ -17,6 +18,7 @@ module ThreatIntelligence
     end
 
     def close
+      @registry.close
       @vt.close
       @abuse.close
     end
@@ -25,6 +27,7 @@ module ThreatIntelligence
       return Result.new(data.merge(status: "failed")) if data[:error]
 
       sources = data.slice(:virustotal, :abuseipdb).reject { |_, evidence| evidence.empty? }
+      sources.merge!(data.delete(:additional) || {})
       reputation = data[:reputation].merge(@engine.evaluate(sources))
       if data[:policy]
         score = data[:policy] == "block" ? 0 : 100
@@ -38,7 +41,19 @@ module ThreatIntelligence
       target = target.to_s.strip
       return { error: "Invalid input" } if target.bytesize > @config.max_input_bytes || !target.valid_encoding? || target.match?(/[[:cntrl:]]/)
       return analyze_url(target) if target.match?(%r{\Ahttps?://}i)
-      target = Target.normalize(target) unless Target.ip(target)
+      if target.match?(/\A(?:[a-f0-9]{32}|[a-f0-9]{40}|[a-f0-9]{64})\z/i)
+        return indicator(:hash, target.downcase)
+      end
+      if target.match?(/\AAS[1-9]\d{0,9}\z/i) && target[2..].to_i <= 4_294_967_295
+        return indicator(:asn, target[2..])
+      end
+      if target.match?(/\A[^@\s\/]{1,64}@[^@\s\/]+\z/)
+        domain = Target.normalize(target.split("@").last)
+        return { error: "Invalid sender domain" } unless Target.domain?(domain)
+
+        return dispatch(domain).merge(indicator_type: "sender_domain")
+      end
+      target = Target.ip(target)&.to_s || Target.normalize(target)
       return listed(target) if listed?(target)
       if Target.ip(target) || Target.domain?(target)
         target = target.downcase
@@ -47,8 +62,12 @@ module ThreatIntelligence
           return { key => target, is_private: Target.private_host?(target, @config), reputation: Reputation.summarize }
         end
       end
-      return @ip_checker.check(target) if Target.ip(target)
-      return @domain_checker.check(target) if Target.domain?(target)
+      return @ip_checker.check(target).merge(additional: @registry.query(:ip, target)) if Target.ip(target)
+      if Target.domain?(target)
+        result = @domain_checker.check(target)
+        result[:additional] = @registry.query(:domain, target)
+        return result
+      end
 
       { error: "Unable to determine target type" }
     end
@@ -62,15 +81,24 @@ module ThreatIntelligence
       return listed(host).merge(url: Target.redact(uri)) if listed?(host)
       local = @config.offline || Target.private_host?(host, @config)
       uri.fragment = nil
-      vt = local || (uri.query && !@config.share_query) ? {} : @vt.analyze_url(uri.to_s)
+      skip = local || (uri.query && !@config.share_query)
+      vt = skip ? {} : @vt.analyze_url(uri.to_s)
       {
         url: Target.redact(uri),
+        additional: skip ? {} : @registry.query(:url, uri.to_s),
         timestamp: Time.now.iso8601,
         classification: @url_classifier.classify(url),
         reputation: Reputation.summarize(vt[:reputation_score]),
-        domain_reputation: local || address ? nil : @domain_checker.check(host),
+        domain_reputation: local || address ? nil : dispatch(host),
         virustotal: vt,
       }
+    end
+
+    def indicator(type, value)
+      result = { type => value, reputation: {}, timestamp: Time.now.iso8601 }
+      return result if @config.offline
+
+      result.merge(virustotal: @vt.indicator(type, value), additional: @registry.query(type, value))
     end
 
     def listed?(host)

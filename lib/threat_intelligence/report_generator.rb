@@ -52,7 +52,7 @@ module ThreatIntelligence
         confidence: result.dig(:reputation, :confidence),
         conflicting_evidence: result.dig(:reputation, :conflicting_evidence),
         reputation_score: score,
-        target: result[:domain] || result[:ip] || result[:url],
+        target: result[:url] || result[:domain] || result[:ip] || result[:hash] || result[:asn],
         threat_detected: threat_detected(result, risk_level),
       }
     end

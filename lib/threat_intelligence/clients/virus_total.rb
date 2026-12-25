@@ -42,6 +42,17 @@ module ThreatIntelligence
         end
       end
 
+      def indicator(type, value)
+        return { error: "API key not configured" } unless api_key_configured?
+
+        path = { hash: "files", asn: "autonomous_systems" }.fetch(type)
+        fetch_with_cache("vt:#{type}:#{value}") do
+          uri = URI("#{BASE_URL}/#{path}/#{value}")
+          response = make_request(uri, { "x-apikey" => @config.virustotal_api_key })
+          parse_response(response, :last_analysis_date, :country, :as_owner)
+        end
+      end
+
       private
 
       def api_key_configured?
