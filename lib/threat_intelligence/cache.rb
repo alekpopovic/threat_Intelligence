@@ -3,40 +3,70 @@
 module ThreatIntelligence
   class Cache
     def initialize(config: ThreatIntelligence.config)
-      @config = config.validate!
-      return if @config.redis_url.to_s.strip.empty?
+      @ttl = config.cache_ttl
+      @mutex = Mutex.new
+      @memory = {}
+      @store = config.cache_store
+      @disabled = @store == :null || config.offline
+      return if @disabled || @store || config.redis_url.to_s.empty?
 
-      @redis = Redis.new(url: @config.redis_url)
-      @ttl = @config.cache_ttl
-    rescue StandardError => e
-      ThreatIntelligence.logger.warn("Redis connection failed: #{e.class}. Operating without cache.")
-      @redis = nil
+      @redis = Redis.new(url: config.redis_url)
     end
 
     def get(key)
-      return unless @redis
+      return if @disabled
+      return @store.read(key) if external?
 
-      value = @redis.get(key)
-      JSON.parse(value, symbolize_names: true) if value
+      if @redis
+        value = @redis.get(key)
+        return JSON.parse(value, symbolize_names: true) if value
+      end
+      @mutex.synchronize do
+        expires_at, value = @memory[key]
+        return unless value
+        return JSON.parse(value, symbolize_names: true) if expires_at > now
+
+        @memory.delete(key)
+        nil
+      end
     rescue StandardError => e
-      ThreatIntelligence.logger.error("Cache get error: #{e.class}")
+      ThreatIntelligence.logger.warn("Cache read failed: #{e.class}")
       nil
     end
 
-    def set(key, value)
-      return unless @redis
+    def set(key, value, ttl: @ttl)
+      return if @disabled || ttl <= 0
+      return @store.write(key, value, expires_in: ttl) if external?
+      return @redis.setex(key, ttl, value.to_json) if @redis
 
-      @redis.setex(key, @ttl, value.to_json)
+      @mutex.synchronize do
+        @memory.shift if @memory.size >= 1024
+        @memory[key] = [now + ttl, value.to_json]
+      end
     rescue StandardError => e
-      ThreatIntelligence.logger.error("Cache set error: #{e.class}")
+      ThreatIntelligence.logger.warn("Cache write failed: #{e.class}")
     end
 
     def delete(key)
-      return unless @redis
+      return if @disabled
+      return @store.delete(key) if external?
+      return @redis.del(key) if @redis
 
-      @redis.del(key)
-    rescue StandardError => e
-      ThreatIntelligence.logger.error("Cache delete error: #{e.class}")
+      @mutex.synchronize { @memory.delete(key) }
+    end
+
+    def close
+      @redis&.close
+    end
+
+    private
+
+    def external?
+      @store && @store != :memory
+    end
+
+    def now
+      Process.clock_gettime(Process::CLOCK_MONOTONIC)
     end
   end
 end

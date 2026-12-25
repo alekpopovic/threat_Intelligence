@@ -118,16 +118,23 @@ module ThreatIntelligence
     end
 
     def bulk_analyze(targets, max_concurrency: 5)
-      unless max_concurrency.is_a?(Integer) && max_concurrency.positive?
-        raise ArgumentError, "Expected positive concurrency"
+      each_result(targets, max_concurrency: max_concurrency).to_a
+    end
+
+    def each_result(targets, max_concurrency: 5)
+      return enum_for(__method__, targets, max_concurrency: max_concurrency) unless block_given?
+
+      unless max_concurrency.is_a?(Integer) && (1..64).cover?(max_concurrency)
+        raise ArgumentError, "Expected concurrency between 1 and 64"
       end
 
       pool = Concurrent::FixedThreadPool.new(max_concurrency)
-      promises = targets.map do |target|
-        Concurrent::Promise.execute(executor: pool) { analyze(target) }
+      targets.each_slice(max_concurrency) do |batch|
+        tasks = batch.uniq.to_h do |value|
+          [value, Concurrent::Promise.execute(executor: pool) { analyze(value) }]
+        end
+        batch.each { |value| yield tasks.fetch(value).value!.dup }
       end
-
-      promises.map(&:value!)
     ensure
       pool&.shutdown
       pool&.wait_for_termination

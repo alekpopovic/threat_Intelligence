@@ -8,7 +8,13 @@ module ThreatIntelligence
         @cache = Cache.new(config: config)
         @provider = provider || self.class.name.split("::").last.downcase.to_sym
         options = config.provider_options.fetch(@provider, {})
-        @rate_limiter = RateLimiter.new(options.fetch(:limit, config.rate_limit_per_minute))
+        @locks = Array.new(64) { Mutex.new }
+        limit = options.fetch(:limit, config.rate_limit_per_minute)
+        @rate_limiter = if config.distributed && !config.offline
+          DistributedLimiter.new(config.redis_url, @provider, limit)
+        else
+          RateLimiter.new(limit)
+        end
         @timeout = options.fetch(:timeout, config.timeout)
         @pool = ConnectionPool.new(size: 5, timeout: @timeout) { {} }
         @failures = Concurrent::AtomicFixnum.new
@@ -16,19 +22,26 @@ module ThreatIntelligence
       end
 
       def close
+        @cache.close
+        @rate_limiter.close if @rate_limiter.respond_to?(:close)
         @pool.shutdown { |hosts| hosts.each_value { |http| http.finish if http.started? } }
       end
 
       private
 
       def fetch_with_cache(cache_key)
-        cache_key = "threat_intelligence:v2:#{cache_key}"
-        cached = @cache.get(cache_key)
-        return cached if cached.is_a?(Hash)
+        return {} if @config.offline
 
-        result = yield
-        @cache.set(cache_key, result) if result
-        result
+        cache_key = "threat_intelligence:v3:#{Digest::SHA256.hexdigest(cache_key)}"
+        @locks[cache_key.hash % @locks.size].synchronize do
+          cached = @cache.get(cache_key)
+          return cached if cached.is_a?(Hash)
+
+          result = yield
+          ttl = result.delete(:cache_duration) || @config.cache_ttl
+          @cache.set(cache_key, result, ttl: ttl) unless result[:error]
+          result
+        end
       rescue APIError => e
         { error: e.message, error_type: e.class.name.split("::").last }
       end

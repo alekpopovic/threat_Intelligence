@@ -69,7 +69,8 @@ module ThreatIntelligence
         uri = URI("https://safebrowsing.googleapis.com/v5/urls:search")
         uri.query = URI.encode_www_form(urls: value)
         response = request_json(uri, { "X-Goog-Api-Key" => @key })
-        match(Array(response["threats"]).any?)
+        duration = response.fetch("cacheDuration", "0s").delete_suffix("s").to_f.floor
+        match(Array(response["threats"]).any?).merge(cache_duration: duration)
       end
 
       def otx(type, value)

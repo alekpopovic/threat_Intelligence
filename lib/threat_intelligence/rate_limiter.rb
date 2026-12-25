@@ -28,3 +28,41 @@ module ThreatIntelligence
     end
   end
 end
+
+module ThreatIntelligence
+  class DistributedLimiter
+    # Redis time keeps the moving window consistent across application hosts.
+    RESERVE = <<~LUA
+      local ts = redis.call('TIME')
+      local now = ts[1] * 1000 + math.floor(ts[2] / 1000)
+      redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - 60000)
+      if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[1]) then
+        return tonumber(redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')[2]) + 60000 - now
+      end
+      redis.call('ZADD', KEYS[1], now, ARGV[2])
+      redis.call('PEXPIRE', KEYS[1], 60000)
+      return 0
+    LUA
+
+    def initialize(url, provider, limit)
+      @redis = Redis.new(url: url)
+      @key = "threat_intelligence:quota:#{provider}"
+      @limit = limit
+    end
+
+    def wait_if_needed
+      loop do
+        delay = @redis.eval(RESERVE, keys: [@key], argv: [@limit, SecureRandom.uuid])
+        return if delay.zero?
+
+        sleep(delay / 1000.0)
+      end
+    rescue Redis::BaseError
+      raise Clients::APIError, "Quota store unavailable"
+    end
+
+    def close
+      @redis.close
+    end
+  end
+end

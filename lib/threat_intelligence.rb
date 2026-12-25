@@ -12,6 +12,7 @@ require "logger"
 require "net/http"
 require "redis"
 require "resolv"
+require "securerandom"
 require "time"
 require "uri"
 
