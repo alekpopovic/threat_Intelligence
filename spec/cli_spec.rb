@@ -17,3 +17,24 @@ RSpec.describe(ThreatIntelligence::CLI) do
     expect { described_class.run(["config"]) }.not_to(output(/secret/).to_stdout)
   end
 end
+
+RSpec.describe("CLI input and formats") do
+  it "reads CSV, preserves input order and refuses to overwrite existing files" do
+    require "tmpdir"
+    Dir.mktmpdir do |dir|
+      input = File.join(dir, "items.csv")
+      output = File.join(dir, "results.jsonl")
+      File.write(input, "target\n::1\nAS123\n")
+      args = ["bulk", "--offline", "--file", input, "--output", output]
+      ThreatIntelligence::CLI.run(args.dup)
+      expect(File.readlines(output).map { |line| JSON.parse(line)["asn"] }).to(eq([nil, "123"]))
+      expect { ThreatIntelligence::CLI.run(args) }.to(raise_error(SystemExit))
+    end
+  end
+
+  it "lists capabilities and diagnostic information" do
+    %w[help providers doctor version].each do |cmd|
+      expect { ThreatIntelligence::CLI.run([cmd]) }.to(output(/\S/).to_stdout)
+    end
+  end
+end

@@ -24,6 +24,13 @@ module ThreatIntelligence
       @max_response_bytes = 2_000_000
       @retries = 1
       @provider_options = {}
+      Clients::Feed::TYPES.each_key do |name|
+        key = ENV["#{name.upcase}_API_KEY"]
+        next if key.to_s.strip.empty?
+
+        @provider_options[name] = { key: key, enabled: true }
+      end
+      @provider_options[:misp][:endpoint] = ENV["MISP_ENDPOINT"] if @provider_options[:misp]
       @allowlist = []
       @blocklist = []
       @brands = []
