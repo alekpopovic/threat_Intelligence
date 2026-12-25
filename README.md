@@ -1,101 +1,129 @@
 # ThreatIntelligence
 
-A Ruby library and command-line tool for checking IP addresses, domains and HTTP(S) URLs. It combines VirusTotal and AbuseIPDB lookups with DNS records and local URL heuristics. Each provider's result is available for review.
+Ruby library and CLI for defensive reputation checks. Analyze IP addresses, domains, HTTP(S) URLs, MD5, SHA-1 and SHA-256 file identifiers, sender domains and autonomous system numbers. No file uploads or target page downloads are required.
 
 ## Installation
 
-The gem supports Ruby 3.2 or newer. Development uses Ruby 4.1.0 and Bundler 4.1.4. To install from Git, add this to your Gemfile and run `bundle install`.
+Runtime support starts at Ruby 3.2. The checkout selects Ruby 4.1.0 and Bundler 4.1.4. Install from Git in your Gemfile or build locally.
 
 ```ruby
 gem "threat_Intelligence", git: "https://github.com/alekpopovic/threat_Intelligence.git",
   require: "threat_intelligence"
 ```
 
-To install from a local checkout, run the following commands.
-
 ```sh
 gem build threat_Intelligence.gemspec
-gem install ./threat_Intelligence-*.gem
-threat_intelligence --help
+gem install ./threat_Intelligence-1.0.0.gem
+threat_intelligence check https://example.org --offline
 ```
 
-The package retains its original mixed-case name. Both `require "threat_intelligence"` and the legacy `require "threat_Intelligence"` work in the installed gem.
+The installed gem retains the legacy `require "threat_Intelligence"`. Use lowercase `require "threat_intelligence"` for new applications.
 
-## Configuration and privacy
+## Privacy defaults
 
-| Environment variable | Purpose |
-| --- | --- |
-| `VIRUSTOTAL_API_KEY` | Enable lookups of IP addresses, domains and URLs |
-| `ABUSEIPDB_API_KEY` | Enable IP report lookups for the past 90 days |
-| `REDIS_URL` | Enable Redis caching for successful provider responses |
+- Use `--offline` or `config.offline = true` to skip DNS, external providers and Redis. Public domains otherwise generate DNS queries even without credentials.
+- The service skips lookups for local IP literals, selected special-purpose ranges and configured internal suffixes. A hostname pointing at private infrastructure can still be shared. Add internal suffixes before running checks.
+- Reports omit URL queries and fragments. URLs with userinfo are rejected. By default, when a URL has a query, only its public host can be checked externally. Setting `share_query = true` allows providers to receive the query. Paths remain visible. Keep credentials out of inputs, command arguments, files and job queues.
+- Sender lookups use only the domain. A file digest can still identify confidential material. See [security guidance](SECURITY.md).
 
-All three are optional. Configure credentials through your environment or secret manager. The `config` command reports whether credentials are set.
-
-Domain checks make DNS queries even without API keys. URL checks can send the full URL, including query parameters, to VirusTotal. Reports also contain the input URL. Avoid confidential targets and URLs containing tokens. Literal private, loopback, link-local and unspecified IPs skip provider lookups. Hostnames can still refer to internal infrastructure.
-
-To inspect a URL locally without network access, use the classifier directly.
-
-```ruby
-require "threat_intelligence"
-
-result = ThreatIntelligence::URLClassifier.new.classify("https://example.org/blog/antivirus")
-puts result[:classification] # no_strong_indicators
-```
-
-## Command line
+## CLI
 
 ```sh
+threat_intelligence version
+threat_intelligence providers
 threat_intelligence config
-threat_intelligence check ::1
-threat_intelligence check https://example.org/path
-threat_intelligence bulk example.org 8.8.8.8
+threat_intelligence doctor
+threat_intelligence cache stats
+threat_intelligence check AS123 --offline --verbose
+threat_intelligence bulk ::1 example.org --offline --format yaml
+printf '%s\n' ::1 example.org | threat_intelligence bulk --file - --offline --format jsonl
+threat_intelligence bulk --file indicators.csv --concurrency 4 --output new-report.jsonl
 ```
 
-Both analysis commands print JSON. Invalid targets produce exit status 1. A bulk report preserves input order and includes errors in its summary. A missing key, timeout or failed lookup appears in the provider's result and can leave the overall rating unknown. Check provider errors even when the process returns 0.
+Use one target per line or a CSV file with a `target` header. Output files must be new. JSON is the default. Use `--format` or the output extension to select JSON, JSONL, CSV, YAML, HTML or STIX. JSONL streams individual results in order. Other formats accumulate the batch in memory. CSV contains summary fields. STIX exports an [observable bundle](https://docs.oasis-open.org/cti/stix/v2.1/cs03/stix-v2.1-cs03.html) without verdicts and skips invalid rows. The collector has no STIX import or TAXII client.
+
+Exit 1 indicates invalid input, options or file errors. Exit 2 indicates a failed lookup without usable evidence. Success, partial and unknown results exit 0. Check the status and risk fields before acting. Diagnostics show configured sources. Doctor checks configured Redis connectivity. Cache stats counts shared v3 Redis entries. Neither command calls external intelligence providers.
 
 ## Ruby API
 
 ```ruby
 require "threat_intelligence"
 
-ThreatIntelligence.configure do |config|
-  config.timeout = 10
-  config.cache_ttl = 3600
-  config.rate_limit_per_minute = 60
-end
+config = ThreatIntelligence::Config.new
+config.offline = true
+config.brands = ["example"]
+config.internal_suffixes << "intranet.example.org"
+config.blocklist = ["blocked.example.org"]
+config.allowlist = ["trusted.example.org"]
+config.signal_weights = { "Mixed scripts" => 40 }
+config.thresholds = [20, 50, 80]
+config.min_sources = 1
+config.max_age = 30 * 86_400
+config.provider_options[:virustotal] = { weight: 2, timeout: 8, limit: 4 }
 
-service = ThreatIntelligence::Service.new
-result = service.analyze("example.org")
-p result[:reputation]
-results = service.bulk_analyze(["::1", "example.org"], max_concurrency: 5)
-puts ThreatIntelligence::ReportGenerator.new.generate(results)
+result = ThreatIntelligence.analyze("https://examp1e.org", config: config)
+p [result.risk_level, result.risk_score, result.confidence]
+p [result.malicious?, result.suspicious?, result.indicators, result.providers]
+puts result.to_json
+
+service = ThreatIntelligence::Service.new(config: config)
+begin
+  rows = service.bulk_analyze(["::1", "AS123"], max_concurrency: 2)
+  puts ThreatIntelligence::ReportGenerator.new.generate(rows, format: :csv)
+  service.each_result(["example.org", "::1"]) { |row| p row[:status] }
+ensure
+  service.close
+end
 ```
 
-Configure before constructing the service. Timeouts and cache TTL are in seconds. Set the request limit to suit your provider plans. Each service instance tracks a separate rolling minute per provider. Reuse a service across requests. Multiple processes do not share quotas.
+For global defaults use `ThreatIntelligence.configure { |config| ... }`. Configure before construction. Reuse the service for connection pooling, local rate limiting and caching. Avoid changing settings during concurrent calls. Use `ThreatIntelligence::URLClassifier.new.classify(url)` for local URL heuristics.
 
-## Reading the results
+## Provider configuration
 
-A higher reputation score means lower estimated risk. VirusTotal contributes the percentage of conclusive votes that are harmless, with half credit for suspicious votes. Inconclusive votes are excluded. AbuseIPDB contributes 100 minus its abuse confidence score. IP checks average available provider scores. Domain and URL checks use the VirusTotal score for that specific target.
+Set API keys through a secret manager. Supplying a key enables the corresponding provider. Each integration requires the user's own access and permitted use. Review the provider's current terms, commercial licensing and quotas before enabling it. The automated suite uses synthetic fixtures.
 
-| Score | Risk level |
+| Environment variable | Evidence |
 | --- | --- |
-| 80 through 100 | low |
-| 50 to below 80 | medium |
-| 20 to below 50 | high |
-| Below 20 | critical |
-| No usable score | unknown |
+| `VIRUSTOTAL_API_KEY` | [VirusTotal](https://docs.virustotal.com/reference/overview) analysis votes, file and ASN context |
+| `ABUSEIPDB_API_KEY` | [AbuseIPDB](https://docs.abuseipdb.com/) IP reports over 90 days |
+| `URLHAUS_API_KEY` | [URLhaus](https://urlhaus-api.abuse.ch/) online URL matches |
+| `PHISHTANK_API_KEY` | [PhishTank](https://phishtank.org/api_info.php) verified, valid URL matches |
+| `SAFE_BROWSING_API_KEY` | [Google Safe Browsing v5](https://developers.google.com/safe-browsing/reference/rest/v5/urls/search) URL matches with response-specific cache duration |
+| `THREATFOX_API_KEY` | [ThreatFox](https://threatfox.abuse.ch/api/) exact domain and URL matches |
+| `MALWAREBAZAAR_API_KEY` | [MalwareBazaar](https://bazaar.abuse.ch/api/) digest matches |
+| `GREYNOISE_API_KEY` | [GreyNoise Community](https://docs.greynoise.io/reference/getcommunityip) IP classification |
+| `OTX_API_KEY` | [OTX](https://otx.alienvault.com/api) pulse counts |
+| `MISP_API_KEY` and `MISP_ENDPOINT` | [MISP](https://www.misp-project.org/openapi/) HTTPS instance base URL for attribute counts |
+| `SPAMHAUS_API_KEY` | [Spamhaus DQS](https://docs.spamhaus.com/datasets/docs/source/70-access-methods/data-query-service/040-dqs-queries.html) ZEN and DBL queries. The DNS resolver sees the DQS key. |
 
-The local URL classifier uses a separate scale. A higher score means more warning signs. At 25 points it reports `suspicious`. Individual indicators, domain reputation and provider errors remain visible independently. Review these details before making a blocking decision.
+Additional feeds can also be enabled with `config.provider_options[:urlhaus] = { enabled: true, key: secret }`. Use lowercase environment prefixes as symbols. For a custom extension, pass a registry to the service. It replaces optional feeds, keeping VirusTotal and AbuseIPDB. Register a client with `registry.register(:custom, types: [:ip], client: client)`. Implement `lookup(type, value)` returning a hash containing `:reputation_score` from 0 to 100, optional Unix `:last_analysis_date`, or `:error`. Extension results are included in output. Never return credentials.
+
+## Interpretation
+
+Reputation increases with safer evidence. Risk score is 100 minus reputation. The default levels are critical below 20, high from 20, medium from 50 and low from 80. No usable evidence gives unknown and a null score. The service averages available scores by weight. VirusTotal gives full credit for harmless votes and half for suspicious votes, excluding inconclusive votes. AbuseIPDB contributes 100 minus abuse confidence. Positive threat-list matches contribute zero reputation. Absence from a list supplies no score. MISP and OTX counts are contextual.
+
+Evidence with a timestamp older than the configured maximum is excluded. Undated evidence is accepted. Confidence is the percentage of sources supplying usable scores, with a denominator at least as large as the minimum source requirement. A spread of 50 or more points halves confidence and flags disagreement. This is a coverage heuristic. Review the evidence before blocking. CLI summaries can report an indeterminate detection during disagreement.
+
+An exact normalized host or IP policy skips lookups, with block taking precedence. Local URL indicators use a separate 0–100 scale, flagging suspicious input at 25 points. Brand matching uses a limited character mapping and one-edit comparisons. Domain reputation, URL reputation and heuristic signals remain separate.
+
+## Operations
+
+- Defaults include a 10-second HTTP timeout, one retry, 60 requests per rolling minute per client, a 4,096-byte input limit and a 2,000,000-byte response limit. Review provider quotas. Each batch accepts 1–64 workers. Identical inputs share work within a batch.
+- The default in-process cache holds up to 1,024 entries per client for 3,600 seconds. Use `REDIS_URL` for shared caching, `cache_store = :null` to disable, or a Rails-compatible cache object. For Safe Browsing keep caching enabled. Set `distributed = true` with Redis for shared per-provider quotas. Coalescing and circuit breakers are local.
+- Use `config.observer = ThreatIntelligence::Metrics.new(io: $stderr)` for structured events. Supply `tracer:` for OpenTelemetry event spans and `notifications:` for ActiveSupport. Serve `config.observer.prometheus` through an authenticated metrics endpoint in your application.
+- For Rails see the [initializer](examples/rails_initializer.rb). ActiveModel supports `validates_with ThreatIntelligence::ReputationValidator, attributes: [:target], reject_unknown: true`. Use `ThreatIntelligence::AnalysisJob.perform_later(target)` and subscribe to `threat_intelligence.analysis`. With Sidekiq installed, require `threat_intelligence/sidekiq` and call `ThreatIntelligence::AnalysisWorker.perform_async(target)`. The worker emits status through the configured observer. Neither adapter stores results permanently.
 
 ## Development
 
 ```sh
-ruby -v
 bundle install
 bundle exec rake
-bundle exec exe/threat_intelligence check ::1
+bundle exec steep check -j 2
+bundle exec bundle-audit check --update
+bundle exec ruby examples/offline.rb
+bundle exec ruby benchmark/analysis.rb
 ```
 
-The default task runs RSpec and RuboCop. Tests use simulated provider responses and require no live API keys or Redis server. CI also builds and installs the gem on Ruby 3.2.
+CI runs tests with at least 90% line coverage, linting, an isolated Redis check, advisory checks, and Steep checks for the public API example and registry. To exercise Redis locally set `TI_TEST_REDIS` to a dedicated test instance. RSpec uses WebMock and replay-only VCR. Rails and Sidekiq adapters require their respective gems.
 
-See the [changelog](CHANGELOG.md), [code of conduct](CODE_OF_CONDUCT.md) and [MIT license](LICENSE.txt).
+See [changes](CHANGELOG.md), [conduct](CODE_OF_CONDUCT.md) and the [MIT license](LICENSE.txt).
