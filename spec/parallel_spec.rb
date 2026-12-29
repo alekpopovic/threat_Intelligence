@@ -23,3 +23,20 @@ RSpec.describe("Provider parallelism") do
     expect(row[:reputation][:providers_available]).to(eq(2))
   end
 end
+
+RSpec.describe("Parallel deadlines") do
+  it "preserves the fast provider even when the first one times out" do
+    config = ThreatIntelligence::Config.new
+    config.virustotal_api_key = nil
+    config.provider_concurrency = 2
+    config.analysis_timeout = 0.2
+    registry = ThreatIntelligence::Registry.new
+    slow = double
+    allow(slow).to(receive(:lookup) { sleep(2) })
+    registry.register(:slow, types: [:hash], client: slow)
+    registry.register(:fast, types: [:hash], client: double(lookup: { reputation_score: 90 }))
+    row = ThreatIntelligence.analyze("a" * 32, config: config, registry: registry)
+    expect(row.providers[:slow]).to(include(error_type: "DeadlineExceeded"))
+    expect(row.risk_score).to(eq(10))
+  end
+end

@@ -44,3 +44,33 @@ RSpec.describe("URL lookup identity") do
     client&.close
   end
 end
+
+RSpec.describe("HTTP identity contracts") do
+  let(:config) do
+    ThreatIntelligence::Config.new.tap do |c|
+      c.virustotal_api_key = c.abuseipdb_api_key = "fixture"
+      c.cache_store = :memory
+    end
+  end
+
+  it "accepts an alternate file hash only when the requested digest matches" do
+    client = ThreatIntelligence::Clients::VirusTotal.new(config: config)
+    attrs = { md5: "a" * 32, last_analysis_stats: { malicious: 1 } }
+    payload = { data: { id: "b" * 64, attributes: attrs } }
+    stub_request(:get, %r{/files/}).to_return(body: payload.to_json)
+    expect(client.indicator(:hash, "a" * 32)).to(include(reputation_score: 0))
+    expect(client.indicator(:hash, "c" * 32)).to(include(error_type: "InvalidResponseError"))
+  ensure
+    client&.close
+  end
+
+  it "rejects a mismatched address before scoring" do
+    client = ThreatIntelligence::Clients::AbuseIPDB.new(config: config)
+    payload = { data: { ipAddress: "8.8.8.8", abuseConfidenceScore: 100 } }
+    stub_request(:get, %r{/api/v2/check}).to_return(body: payload.to_json)
+    expect(client.check_ip("1.1.1.1")).to(include(error_type: "InvalidResponseError"))
+    expect(client.check_ip("8.8.8.8")).to(include(abuse_confidence_score: 100))
+  ensure
+    client&.close
+  end
+end

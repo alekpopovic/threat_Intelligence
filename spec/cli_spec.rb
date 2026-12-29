@@ -59,3 +59,23 @@ RSpec.describe("CLI automation") do
     expect { ThreatIntelligence::CLI.run(["cache", "clear"]) }.to(raise_error(SystemExit))
   end
 end
+
+RSpec.describe("Administrative CLI") do
+  it "removes only v4 evidence and preserves unrelated keys and quota windows" do
+    config = ThreatIntelligence::Config.new
+    config.redis_url = "redis://localhost"
+    allow(ThreatIntelligence).to(receive(:config).and_return(config))
+    cache_key = "threat_intelligence:v4:#{"a" * 64}"
+    redis = double(close: nil, ping: "PONG")
+    allow(Redis).to(receive(:new).and_return(redis))
+    allow(redis).to(receive(:scan_each).with(match: "threat_intelligence:v4:*").and_return([cache_key, "threat_intelligence:v4:metadata"]))
+    expect(redis).to(receive(:del).with(cache_key).once.and_return(1))
+    expect { ThreatIntelligence::CLI.run(["cache", "stats"]) }.to(output(/redis_alive/).to_stdout)
+    expect { ThreatIntelligence::CLI.run(["cache", "clear", "--yes"]) }.to(output(/"deleted":1/).to_stdout)
+  end
+
+  it "validates configuration and benchmarks offline" do
+    expect { ThreatIntelligence::CLI.run(["config", "validate"]) }.to(output(/version/).to_stdout)
+    expect { ThreatIntelligence::CLI.run(["benchmark"]) }.to(output(/rows_per_second/).to_stdout)
+  end
+end
