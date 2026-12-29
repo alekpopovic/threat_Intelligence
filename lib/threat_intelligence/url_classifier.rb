@@ -29,7 +29,8 @@ module ThreatIntelligence
       unicode = Addressable::IDNA.to_unicode(label).unicode_normalize(:nfkc).downcase
       signals["Mixed scripts"] = 35 if unicode.match?(/\p{Latin}/) && unicode.match?(/[\p{Cyrillic}\p{Greek}]/)
       skeleton = unicode.tr("аеорсхуіο", "aeopcxyio")
-      if @config.brands.any? { |brand| imitates?(unicode, skeleton, brand.downcase) }
+      brands = @config.brands.map(&:downcase)
+      if !brands.include?(unicode) && brands.any? { |brand| imitates?(unicode, skeleton, brand) }
         signals["Similar to protected brand"] = 35
       end
       signals["High entropy label"] = 15 if label.length >= 16 && entropy(label) >= 3.7

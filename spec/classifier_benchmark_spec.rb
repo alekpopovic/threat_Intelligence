@@ -34,3 +34,14 @@ RSpec.describe(URLsV3) do
     expect(described_class.brands & URLsV2.brands).to(be_empty)
   end
 end
+
+RSpec.describe(ThreatIntelligence::URLClassifier) do
+  let(:config) { ThreatIntelligence::Config.new }
+  let(:classifier) { described_class.new(config: config) }
+
+  it "keeps exact brand ownership independent of list order without hiding other signals" do
+    config.brands = %w[amber ember]
+    expect(classifier.classify("https://ember.test/")[:risk_score]).to eq(0)
+    expect(classifier.classify("https://ember.test/malware")[:risk_score]).to eq(25)
+  end
+end
