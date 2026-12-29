@@ -42,3 +42,22 @@ RSpec.describe("Scoring coverage") do
     expect(engine.evaluate(sources)).to(include(overall_score: 90, confidence: 50, status: "partial"))
   end
 end
+
+RSpec.describe("Evidence status codes") do
+  it "distinguishes missing evidence, failed calls and context" do
+    engine = ThreatIntelligence::ScoringEngine.new(ThreatIntelligence::Config.new)
+    rep = engine.evaluate(a: { reputation_score: 50 }, b: { matched: false }, c: { error: "failure" },
+      d: { reputation_score: 10, last_analysis_date: 1 }, otx: { pulse_count: 0 }, e: {})
+    expect(rep[:provider_statuses]).to(eq(a: "scored", b: "unmatched", c: "failed", d: "expired",
+      otx: "contextual", e: "inconclusive"))
+  end
+
+  it "exposes status codes for real and skipped lookups" do
+    config = ThreatIntelligence::Config.new
+    config.virustotal_api_key = nil
+    config.provider_options = {}
+    expect(ThreatIntelligence.analyze("AS1", config: config).providers.dig(:virustotal, :status)).to(eq("disabled"))
+    expect(ThreatIntelligence.analyze("::1", config: config).dig(:reputation, :provider_statuses))
+      .to(eq(virustotal: "skipped", abuseipdb: "skipped"))
+  end
+end

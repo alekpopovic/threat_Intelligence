@@ -73,6 +73,7 @@ module ThreatIntelligence
   class Registry
     @entries: Hash[Symbol, [Array[Symbol], _Provider]]
     def register: (Symbol, types: Array[Symbol], client: _Provider) -> self
+    def names_for: (Symbol) -> Array[Symbol]
     def query: (Symbol, String) -> Hash[Symbol, data]
     def close: () -> void
   end

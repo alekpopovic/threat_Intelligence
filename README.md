@@ -127,3 +127,7 @@ bundle exec ruby benchmark/analysis.rb
 CI runs tests with at least 90% line coverage, linting, an isolated Redis check, advisory checks, and Steep checks for the public API example and registry. To exercise Redis locally set `TI_TEST_REDIS` to a dedicated test instance. RSpec uses WebMock and replay-only VCR. Rails and Sidekiq adapters require their respective gems.
 
 See [changes](CHANGELOG.md), [conduct](CODE_OF_CONDUCT.md) and the [MIT license](LICENSE.txt).
+
+### Provider status codes
+
+Read `result.dig(:reputation, :provider_statuses)` for per-source outcomes. A source may be `disabled` (missing key), `skipped` (local policy, offline or privacy), `failed`, `expired`, `contextual`, `unmatched` (negative list lookup), `inconclusive` (no usable votes), or `scored`. Skipped lookups do not add evidence to `result.providers`. Optional feeds that were never enabled are absent. The checked count excludes disabled and skipped sources. A failed contextual lookup makes a successful result partial without reducing scoring coverage.

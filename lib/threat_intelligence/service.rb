@@ -36,6 +36,17 @@ module ThreatIntelligence
       sources = data.slice(:virustotal, :abuseipdb).reject { |_, evidence| evidence.empty? }
       sources.merge!(data.delete(:additional) || {})
       reputation = data[:reputation].merge(@engine.evaluate(sources))
+      statuses = reputation.fetch(:provider_statuses)
+      sources.each do |name, evidence|
+        sources[name] = evidence.merge(status: statuses.fetch(name))
+        data[name] = sources[name] if [:virustotal, :abuseipdb].include?(name)
+      end
+      if sources.empty?
+        type = [:url, :ip, :domain, :hash, :asn].find { |key| data.key?(key) }
+        statuses[:virustotal] = "skipped"
+        statuses[:abuseipdb] = "skipped" if type == :ip
+        @registry.names_for(type).each { |name| statuses[name] = "skipped" } if @registry.respond_to?(:names_for)
+      end
       if data[:policy]
         score = data[:policy] == "block" ? 0 : 100
         reputation.merge!(Reputation.summarize(score), risk_score: 100 - score, reasons: ["Local policy"], status: "success")

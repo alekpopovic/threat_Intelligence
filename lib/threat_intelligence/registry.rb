@@ -14,6 +14,10 @@ module ThreatIntelligence
       self
     end
 
+    def names_for(type)
+      @entries.keys.select { |name| @entries.fetch(name).first.include?(type) }
+    end
+
     def query(type, value)
       # @type var results: Hash[Symbol, data]
       results = {}
