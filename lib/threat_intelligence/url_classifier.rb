@@ -17,26 +17,32 @@ module ThreatIntelligence
       signals["URL shortener"] = 25 if host.match?(/(?:\A|\.)(?:bit\.ly|tinyurl\.com|goo\.gl)\z/)
       signals["Long URL"] = 15 if url.length > 100
       signals["Multiple subdomains"] = 10 if host.count(".") > 4
-      signals["Suspicious keywords"] = 25 if "#{host}#{uri.path}".match?(/\b(phish|phishing|hack|crack|virus|malware|trojan)\b/i)
+      keyword = /\b(phish|phishing|hack|crack|virus|malware|trojan)\b/i
+      if host.match?(keyword) || uri.path.match?(keyword)
+        educational = !host.match?(keyword) && uri.path.match?(%r{\A/(?:articles|library|docs|education)/}i)
+        signals["Suspicious keywords"] = educational ? 10 : 25
+      end
       signals["Non-standard port"] = 10 unless [80, 443].include?(uri.port)
       registered = PublicSuffix.domain(host) unless Target.ip(host)
       label = (registered || host).split(".").first
       unicode = Addressable::IDNA.to_unicode(label)
       signals["Mixed scripts"] = 35 if unicode.match?(/\p{Latin}/) && unicode.match?(/[\p{Cyrillic}\p{Greek}]/)
       skeleton = unicode.tr("аеорсхуіο", "aeopcxyio")
-      if @config.brands.any? { |brand| brand != unicode && similar?(skeleton, brand) }
+      if @config.brands.any? { |brand| imitates?(unicode, skeleton, brand.downcase) }
         signals["Similar to protected brand"] = 35
       end
       signals["High entropy label"] = 15 if label.length >= 16 && entropy(label) >= 3.7
       if uri.query && URI.decode_www_form(uri.query).any? { |k, v| k.match?(/\A(next|redirect|return_url)\z/i) && v.match?(%r{\Ahttps?://}i) }
         signals["External redirect parameter"] = 15
       end
-      score = [signals.sum { |key, weight| @config.signal_weights.fetch(key, weight) }, 100].min
+      signals.each { |key, weight| signals[key] = @config.signal_weights.fetch(key, weight) }
+      score = [signals.values.sum, 100].min
       {
         url: Target.redact(uri, hide_path: @config.redact_paths),
         classification: score >= 25 ? "suspicious" : "no_strong_indicators",
         risk_score: score,
         indicators: signals.keys,
+        signal_weights: signals,
         domain: host,
         registered_domain: registered,
         protocol: uri.scheme,
@@ -53,9 +59,23 @@ module ThreatIntelligence
       end
     end
 
+    def imitates?(label, skeleton, brand)
+      return false if label == brand
+      return true if similar?(skeleton, brand)
+
+      terms = skeleton.split("-")
+      terms.include?(brand) && (terms & %w[support login secure verify account]).any?
+    end
+
     def similar?(a, b)
       return false if (a.length - b.length).abs > 1
-      return a.chars.zip(b.chars).count { |left, right| left != right } <= 1 if a.size == b.size
+      if a.size == b.size
+        changed = a.size.times.select { |i| a[i] != b[i] }
+        return true if changed.size <= 1
+
+        i, j = changed
+        return changed.size == 2 && j == i + 1 && a[i] == b[j] && a[j] == b[i]
+      end
 
       short, long = [a, b].sort_by(&:length)
       long.size.times.any? { |i| long[0...i] + long[(i + 1)..] == short }

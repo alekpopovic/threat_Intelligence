@@ -25,3 +25,18 @@ RSpec.describe(ThreatIntelligence::URLClassifier) do
     expect(service.analyze("EXAMPLE.NET.").risk_level).to(eq("low"))
   end
 end
+
+RSpec.describe("Heuristic explanations") do
+  it "distinguishes articles from brand imitations" do
+    config = ThreatIntelligence::Config.new
+    config.brands = ["Beacon"]
+    classifier = ThreatIntelligence::URLClassifier.new(config: config)
+    %w[beacon-support beaocn login-beacon].each do |label|
+      result = classifier.classify("https://#{label}.example")
+      expect(result[:classification]).to(eq("suspicious"))
+      expect(result[:signal_weights].values.sum).to(eq(result[:risk_score]))
+    end
+    expect(classifier.classify("https://beacon.example/docs/virus")[:risk_score]).to(eq(10))
+    expect(classifier.classify("https://virus.example/docs/virus")[:risk_score]).to(eq(25))
+  end
+end
