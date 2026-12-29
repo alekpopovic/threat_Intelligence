@@ -71,7 +71,11 @@ module ThreatIntelligence
       return true if similar?(skeleton, brand)
 
       terms = skeleton.split("-")
-      terms.include?(brand) && (terms & %w[support login secure verify account billing portal signin password]).any?
+      actions = %w[support login secure verify account billing portal signin password recovery reset]
+      return true if terms.include?(brand) && (terms & actions).any?
+
+      actions.include?(skeleton.delete_prefix(brand)) && skeleton.start_with?(brand) ||
+        (skeleton.end_with?(brand) && actions.include?(skeleton.delete_suffix(brand)))
     end
 
     def similar?(a, b)

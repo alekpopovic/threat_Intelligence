@@ -53,3 +53,15 @@ RSpec.describe("Educational context") do
     expect(classifier.classify("https://virus.test/tutorials/virus")[:risk_score]).to eq(25)
   end
 end
+
+RSpec.describe("Brand actions") do
+  it "checks whole actions on either side without matching unrelated fragments" do
+    config = ThreatIntelligence::Config.new
+    config.brands = ["orbit"]
+    classifier = ThreatIntelligence::URLClassifier.new(config: config)
+    %w[orbit-recovery resetorbit orbitaccount].each do |label|
+      expect(classifier.classify("https://#{label}.test")[:risk_score]).to eq(35)
+    end
+    expect(classifier.classify("https://orbitfest.test")[:risk_score]).to eq(0)
+  end
+end
