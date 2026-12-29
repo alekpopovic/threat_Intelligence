@@ -148,3 +148,15 @@ RSpec.describe("Source groups") do
     expect { config.validate! }.to raise_error(ArgumentError)
   end
 end
+
+RSpec.describe("Conflict escalation") do
+  it "identifies opposing sources at the configured boundary" do
+    config = ThreatIntelligence::Config.new
+    config.conflict_threshold = 25
+    rep = ThreatIntelligence::ScoringEngine.new(config.validate!).evaluate(a: { reputation_score: 25 },
+      b: { reputation_score: 50 }, c: { reputation_score: 30 })
+    expect(rep).to include(spread: 25, conflicting_evidence: true, conflict_sources: [:a, :b])
+    config.conflict_threshold = 51
+    expect { config.validate! }.to raise_error(ArgumentError)
+  end
+end

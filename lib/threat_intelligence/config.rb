@@ -2,6 +2,7 @@
 
 module ThreatIntelligence
   class Config
+    attr_accessor :conflict_threshold
     attr_accessor :offline, :internal_suffixes, :max_input_bytes, :max_response_bytes, :retries,
       :provider_options, :allowlist, :blocklist, :thresholds, :min_sources, :max_age,
       :brands, :signal_weights, :cache_store, :observer, :distributed
@@ -25,6 +26,7 @@ module ThreatIntelligence
       :log_level
 
     def initialize
+      @conflict_threshold = 50
       @offline = false
       @local_feeds = []
       @storage = :memory
@@ -116,6 +118,9 @@ module ThreatIntelligence
     end
 
     def validate!
+      unless conflict_threshold.is_a?(Integer) && conflict_threshold.between?(1, 50)
+        raise ArgumentError, "Invalid conflict threshold"
+      end
       unless redis_namespace.is_a?(String) && redis_namespace.match?(/\A[a-zA-Z0-9_-]{1,64}\z/)
         raise ArgumentError, "Invalid Redis namespace"
       end

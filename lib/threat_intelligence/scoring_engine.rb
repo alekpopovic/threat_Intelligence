@@ -47,7 +47,9 @@ module ThreatIntelligence
       end
       count = groups.size
       eligible_count = eligible.keys.map(&group).uniq.size
-      conflict = scores.size > 1 && scores.values.max - scores.values.min >= 50
+      spread = scores.empty? ? 0 : scores.values.max - scores.values.min
+      conflict = spread >= @config.conflict_threshold
+      conflict_sources = conflict ? scores.select { |_, n| [scores.values.min, scores.values.max].include?(n) }.keys : []
       reasons << "Providers disagree" if conflict
       coverage = 100 * count.fdiv([eligible_count, @config.min_sources].max)
       quality = (100 * freshness.sum / freshness.size).round unless freshness.empty?
@@ -78,7 +80,7 @@ module ThreatIntelligence
         end
         entry
       end
-      { explanation: explanation, overall_score: score, risk_level: level, risk_score: score && (100 - score).round(2),
+      { conflict_sources: conflict_sources, spread: spread, explanation: explanation, overall_score: score, risk_level: level, risk_score: score && (100 - score).round(2),
         coverage: coverage.round, evidence_quality: quality, dated_sources: freshness.size,
         status: status, confidence: confidence.round, conflicting_evidence: conflict,
         provider_statuses: statuses, providers_checked: statuses.values.count { |v| !%w[disabled skipped].include?(v) },
