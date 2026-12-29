@@ -92,3 +92,15 @@ RSpec.describe("Independent evidence metrics") do
     expect(engine.evaluate(a: { reputation_score: 0 })[:evidence_quality]).to(be_nil)
   end
 end
+
+RSpec.describe("Age weighting") do
+  it "halves the weight after one period while preserving default behavior" do
+    allow(Time).to(receive(:now).and_return(Time.at(1000)))
+    config = ThreatIntelligence::Config.new
+    engine = ThreatIntelligence::ScoringEngine.new(config)
+    sources = { old: { reputation_score: 0, last_analysis_date: 900 }, recent: { reputation_score: 90, last_analysis_date: 1000 } }
+    expect(engine.evaluate(sources)[:overall_score]).to(eq(45))
+    config.evidence_half_life = 100
+    expect(engine.evaluate(sources)[:overall_score]).to(eq(60))
+  end
+end

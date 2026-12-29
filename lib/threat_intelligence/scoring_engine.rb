@@ -23,6 +23,10 @@ module ThreatIntelligence
         freshness << 1.0 - evidence.age.fdiv(@config.max_age) if evidence.age
         scores[name] = value
         weights[name] = @config.provider_options.fetch(name, {}).fetch(:weight, 1.0)
+        if evidence.age && @config.evidence_half_life
+          periods = evidence.age.fdiv(@config.evidence_half_life)
+          weights[name] *= 0.5**[periods, 40].min
+        end
         reasons << "#{name} reputation #{value}"
       end
       eligible = statuses.reject do |name, status|

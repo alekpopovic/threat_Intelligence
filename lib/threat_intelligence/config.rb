@@ -15,6 +15,7 @@ module ThreatIntelligence
       :local_feeds,
       :timeout,
       :analysis_timeout,
+      :evidence_half_life,
       :provider_concurrency,
       :rate_limit_per_minute,
       :log_level
@@ -75,6 +76,9 @@ module ThreatIntelligence
     end
 
     def validate!
+      unless evidence_half_life.nil? || (evidence_half_life.is_a?(Integer) && evidence_half_life.positive?)
+        raise ArgumentError, "Invalid half-life"
+      end
       raise ArgumentError, "Invalid local feeds" unless local_feeds.is_a?(Array) && local_feeds.all? { |path| path.is_a?(String) && !path.empty? }
       raise ArgumentError, "Invalid provider concurrency" unless provider_concurrency.is_a?(Integer) && (1..32).cover?(provider_concurrency)
       [cache_capacity, cache_ttl, rate_limit_per_minute, max_input_bytes, max_response_bytes, min_sources, max_age].each do |n|
