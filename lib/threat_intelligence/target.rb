@@ -99,9 +99,10 @@ module ThreatIntelligence
         end
         uri = URI.parse(value)
         return unless uri.is_a?(URI::HTTP) && uri.hostname && !uri.userinfo && (1..65535).cover?(uri.port)
-        return unless domain?(uri.hostname) || ip(uri.hostname)
+        host = policy_host(uri.hostname)
+        return unless domain?(host) || ip(host)
 
-        uri.host = uri.host.downcase
+        uri.hostname = host
         uri.normalize
       rescue URI::Error, ArgumentError, Addressable::URI::InvalidURIError
         nil
