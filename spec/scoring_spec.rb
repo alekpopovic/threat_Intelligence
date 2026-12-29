@@ -73,3 +73,13 @@ RSpec.describe("Score explanation") do
     expect(rows.last).to(eq(provider: :otx, status: "contextual"))
   end
 end
+
+RSpec.describe("Evidence timestamps") do
+  it "rejects future and malformed dates" do
+    engine = ThreatIntelligence::ScoringEngine.new(ThreatIntelligence::Config.new)
+    [Time.now.to_i + 3600, false, -1, "123"].each do |date|
+      rep = engine.evaluate(test: { reputation_score: 100, last_analysis_date: date })
+      expect(rep).to(include(status: "failed", overall_score: nil, confidence: 0))
+    end
+  end
+end

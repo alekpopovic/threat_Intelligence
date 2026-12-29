@@ -68,13 +68,14 @@ module ThreatIntelligence
     def evidence_status(name, data, value, now)
       return data[:status] if %w[disabled skipped].include?(data[:status])
       return "failed" if data[:error] || data[:status] == "failed"
+      date = data[:last_analysis_date]
+      return "failed" unless date.nil? || (date.is_a?(Integer) && date.between?(0, now))
+
       return "contextual" if [:otx, :misp].include?(name) || data[:status] == "contextual"
       return "unmatched" if data[:matched] == false
       return "inconclusive" if value.nil?
       return "failed" unless value.is_a?(Numeric) && value.real? && (0..100).cover?(value)
 
-      date = data[:last_analysis_date]
-      return "failed" if date && !date.is_a?(Integer)
       return "expired" if date && now - date > @config.max_age
 
       "scored"
