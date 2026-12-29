@@ -4,11 +4,11 @@ module ThreatIntelligence
   class HostList
     def initialize(values)
       @exact = Set.new
-      @ranges = Set.new
+      @ranges = NetworkIndex.new
       values.each do |entry|
         value = entry.strip
         if value.include?("/")
-          @ranges << Target.network(value)
+          @ranges.add(Target.network(value))
         else
           host = Target.policy_host(value)
           raise ArgumentError, "Invalid policy entry" unless Target.ip(host) || Target.domain?(host) || Target::LABEL.match?(host)
@@ -23,7 +23,7 @@ module ThreatIntelligence
       return false if @ranges.empty?
 
       address = Target.ip(host)
-      !!address && @ranges.any? { |range| range.include?(address) }
+      @ranges.matches(address).any?
     end
   end
 end

@@ -9,7 +9,8 @@ module ThreatIntelligence
       @entries = {}
       paths.each_with_index { |path, index| import(path, index) }
       @size = @entries.size
-      @ranges = @entries.select { |(type, _), _| type == :cidr }
+      @ranges = NetworkIndex.new
+      @entries.each { |(type, key), records| @ranges.add(key, records) if type == :cidr }
     end
 
     def lookup(type, value)
@@ -17,7 +18,7 @@ module ThreatIntelligence
       if type == :ip && !@ranges.empty?
         ip = Target.ip(value)
         entries = Set.new(entries || [])
-        @ranges.each { |(_, range), records| entries.merge(records) if ip && range.include?(ip) }
+        @ranges.matches(ip).each { |records| entries.merge(records) }
       end
       return unless entries
 

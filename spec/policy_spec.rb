@@ -48,3 +48,14 @@ RSpec.describe("Network policies") do
     end
   end
 end
+
+RSpec.describe(ThreatIntelligence::NetworkIndex) do
+  it "keeps overlapping prefixes and separates address families" do
+    index = described_class.new
+    %w[0.0.0.0/0 192.0.2.0/24 192.0.2.1/32 ::/0].each do |cidr|
+      index.add(IPAddr.new(cidr), cidr)
+    end
+    expect(index.matches(IPAddr.new("192.0.2.1")).size).to(eq(3))
+    expect(index.matches(IPAddr.new("::1"))).to(eq(["::/0"]))
+  end
+end
