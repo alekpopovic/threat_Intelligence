@@ -40,6 +40,7 @@ module ThreatIntelligence
     attr_accessor signal_weights: Hash[String, Integer]
     attr_accessor cache_store: untyped
     attr_accessor observer: untyped
+    def enabled?: (Symbol) -> bool
     def validate!: () -> self
   end
 

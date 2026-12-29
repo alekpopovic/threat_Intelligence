@@ -52,6 +52,18 @@ module ThreatIntelligence
       @log_level = Logger::INFO
     end
 
+    def enabled?(name)
+      options = provider_options.fetch(name, {})
+      return false if options[:enabled] == false
+
+      key = case name
+      when :virustotal then virustotal_api_key
+      when :abuseipdb then abuseipdb_api_key
+      else options[:key] if options[:enabled]
+      end
+      !key.to_s.strip.empty?
+    end
+
     def inspect
       "#<ThreatIntelligence::Config offline=#{offline}>"
     end

@@ -38,10 +38,7 @@ module ThreatIntelligence
       end
 
       def providers(config)
-        result = { virustotal: !config.virustotal_api_key.to_s.strip.empty?,
-                   abuseipdb: !config.abuseipdb_api_key.to_s.strip.empty? }
-        Clients::Feed::TYPES.each_key { |name| result[name] = !!config.provider_options.dig(name, :enabled) }
-        result
+        ([:virustotal, :abuseipdb] + Clients::Feed::TYPES.keys).to_h { |name| [name, config.enabled?(name)] }
       end
 
       def diagnostics(config, command)

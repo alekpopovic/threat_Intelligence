@@ -40,7 +40,7 @@ module ThreatIntelligence
 
       def lookup(type, value)
         raise ArgumentError, "Unsupported indicator type" unless TYPES.fetch(@provider).include?(type)
-        return { error: "API key not configured", status: "disabled" } if @key.to_s.strip.empty?
+        return { error: "Provider disabled or missing key", status: "disabled" } unless @config.enabled?(@provider)
         return {} if @config.offline
 
         digest = Digest::SHA256.hexdigest([@key, @options[:endpoint], value].to_json)
