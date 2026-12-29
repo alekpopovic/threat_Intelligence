@@ -40,3 +40,12 @@ RSpec.describe("Heuristic explanations") do
     expect(classifier.classify("https://virus.example/docs/virus")[:risk_score]).to(eq(25))
   end
 end
+
+RSpec.describe("Context signals") do
+  it "distinguishes same-host redirects and decodes keyword paths" do
+    classifier = ThreatIntelligence::URLClassifier.new
+    expect(classifier.classify("https://example.org/?next=https://example.org/index")[:indicators]).to(be_empty)
+    expect(classifier.classify("https://example.org/%76irus")[:risk_score]).to(eq(25))
+    expect(classifier.classify("https://example.org/help/virus")[:risk_score]).to(eq(10))
+  end
+end

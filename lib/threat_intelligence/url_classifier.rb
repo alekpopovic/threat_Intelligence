@@ -18,21 +18,22 @@ module ThreatIntelligence
       signals["Long URL"] = 15 if url.length > 100
       signals["Multiple subdomains"] = 10 if host.count(".") > 4
       keyword = /\b(phish|phishing|hack|crack|virus|malware|trojan)\b/i
-      if host.match?(keyword) || uri.path.match?(keyword)
-        educational = !host.match?(keyword) && uri.path.match?(%r{\A/(?:articles|library|docs|education)/}i)
+      path = URI::DEFAULT_PARSER.unescape(uri.path).scrub
+      if host.match?(keyword) || path.match?(keyword)
+        educational = !host.match?(keyword) && path.match?(%r{\A/(?:articles|library|docs|education|help|reference|guides|learn)/}i)
         signals["Suspicious keywords"] = educational ? 10 : 25
       end
       signals["Non-standard port"] = 10 unless [80, 443].include?(uri.port)
       registered = PublicSuffix.domain(host) unless Target.ip(host)
       label = (registered || host).split(".").first
-      unicode = Addressable::IDNA.to_unicode(label)
+      unicode = Addressable::IDNA.to_unicode(label).unicode_normalize(:nfkc).downcase
       signals["Mixed scripts"] = 35 if unicode.match?(/\p{Latin}/) && unicode.match?(/[\p{Cyrillic}\p{Greek}]/)
       skeleton = unicode.tr("аеорсхуіο", "aeopcxyio")
       if @config.brands.any? { |brand| imitates?(unicode, skeleton, brand.downcase) }
         signals["Similar to protected brand"] = 35
       end
       signals["High entropy label"] = 15 if label.length >= 16 && entropy(label) >= 3.7
-      if uri.query && URI.decode_www_form(uri.query).any? { |k, v| k.match?(/\A(next|redirect|return_url)\z/i) && v.match?(%r{\Ahttps?://}i) }
+      if uri.query && URI.decode_www_form(uri.query).any? { |k, v| k.match?(/\A(next|redirect|return_url)\z/i) && external_redirect?(host, v) }
         signals["External redirect parameter"] = 15
       end
       signals.each { |key, weight| signals[key] = @config.signal_weights.fetch(key, weight) }
@@ -52,6 +53,11 @@ module ThreatIntelligence
 
     private
 
+    def external_redirect?(host, value)
+      destination = Target.url(value)
+      destination && destination.hostname != host
+    end
+
     def entropy(label)
       label.chars.tally.values.sum do |count|
         p = count.fdiv(label.length)
@@ -64,7 +70,7 @@ module ThreatIntelligence
       return true if similar?(skeleton, brand)
 
       terms = skeleton.split("-")
-      terms.include?(brand) && (terms & %w[support login secure verify account]).any?
+      terms.include?(brand) && (terms & %w[support login secure verify account billing portal signin password]).any?
     end
 
     def similar?(a, b)
