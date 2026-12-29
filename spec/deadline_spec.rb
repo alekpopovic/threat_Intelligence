@@ -37,6 +37,15 @@ RSpec.describe(ThreatIntelligence::Deadline) do
     expect(result.dig(:dns_info, :error_type)).to(eq("DeadlineExceeded"))
   end
 
+  it "distinguishes a provider timeout from exhaustion of the analysis budget" do
+    [nil, 10].each do |budget|
+      deadline = described_class.new(budget)
+      result = deadline.call { raise Timeout::Error, "SECRET" }
+      expect(result).to(eq(error: "Provider timed out", error_type: "ProviderTimeout"))
+      expect(deadline.call { :available }).to(eq(:available))
+    end
+  end
+
   it "rejects nonpositive budgets" do
     config.analysis_timeout = 0
     expect { config.validate! }.to(raise_error(ArgumentError))

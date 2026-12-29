@@ -11,17 +11,24 @@ module ThreatIntelligence
     end
 
     def call(&block)
-      return yield unless @expires
+      return invoke(&block) unless @expires
 
       remaining = @expires - @clock.call
       return failure if remaining <= 0
 
-      Timeout.timeout(remaining, &block)
+      Timeout.timeout(remaining) { invoke(&block) }
     rescue Timeout::Error
       failure
     end
 
     private
+
+    # Provider timeouts can occur independently of the outer analysis timer.
+    def invoke
+      yield
+    rescue Timeout::Error
+      { error: "Provider timed out", error_type: "ProviderTimeout" }
+    end
 
     def failure
       { error: "Analysis deadline exceeded", error_type: "DeadlineExceeded" }
