@@ -25,3 +25,12 @@ RSpec.describe(URLsV2) do
     expect(rows.map { |row| row["label"] }.tally).to(eq("ordinary" => 1440, "suspicious" => 960))
   end
 end
+
+RSpec.describe(URLsV3) do
+  it "keeps the holdout distinct from development scenarios" do
+    samples = described_class.rows
+    expect(samples.map { |r| r["url"] }.uniq.size).to(eq(10_000))
+    expect(samples.map { |r| r["label"] }.tally).to(eq("ordinary" => 5000, "suspicious" => 5000))
+    expect(described_class.brands & URLsV2.brands).to(be_empty)
+  end
+end

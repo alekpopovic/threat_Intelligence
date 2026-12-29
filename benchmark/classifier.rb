@@ -2,15 +2,17 @@
 
 require "threat_intelligence"
 require_relative "urls_v2"
+require_relative "urls_v3"
 
 module ClassifierBenchmark
   class << self
     def run(version = "v1")
       config = ThreatIntelligence::Config.new
       config.offline = true
-      config.brands = version == "v2" ? URLsV2.brands : ["orbit", "nova"]
+      dataset = { "v1" => nil, "v2" => URLsV2, "v3" => URLsV3 }.fetch(version)
+      config.brands = dataset ? dataset.brands : ["orbit", "nova"]
       classifier = ThreatIntelligence::URLClassifier.new(config: config)
-      rows = version == "v2" ? URLsV2.rows : CSV.read(File.join(__dir__, "urls_v1.csv"), headers: true)
+      rows = dataset ? dataset.rows : CSV.read(File.join(__dir__, "urls_v1.csv"), headers: true)
       outcomes = rows.map do |row|
         actual = classifier.classify(row["url"])[:classification]
         raise "Invalid fixture" unless %w[suspicious no_strong_indicators].include?(actual)
