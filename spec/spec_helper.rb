@@ -2,8 +2,9 @@
 
 require "simplecov"
 SimpleCov.start do
+  enable_coverage :branch
   cover "lib/**/*.rb"
-  minimum_coverage 90 if ENV["CI"]
+  minimum_coverage line: 95, branch: 90 if ENV["CI"]
 end
 require "webmock/rspec"
 require "vcr"

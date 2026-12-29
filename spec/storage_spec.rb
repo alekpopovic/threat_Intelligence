@@ -1,0 +1,51 @@
+# frozen_string_literal: true
+
+require "tmpdir"
+
+RSpec.describe(ThreatIntelligence::SQLiteFeed) do
+  it "keeps a consistent snapshot through failed and successful replacements" do
+    Dir.mktmpdir do |dir|
+      config = ThreatIntelligence::Config.new
+      config.offline = true
+      config.storage = :sqlite
+      config.database_path = File.join(dir, "snapshot.db")
+      input = File.join(dir, "items.csv")
+      config.local_feeds = [input]
+      File.write(input, "type,value\ncidr,192.0.2.0/24\ncidr,2001:db8::/32\n")
+      ThreatIntelligence.with_service(config: config) do |service|
+        expect(service.analyze("192.0.2.4")).to(be_malicious)
+        File.write(input, "type,value\nunknown,invalid\n")
+        expect { service.reload_local_feeds! }.to(raise_error(ArgumentError))
+        expect(service.analyze("2001:db8::1")).to(be_malicious)
+        File.write(input, "type,value\ndomain,example.test\n")
+        expect(service.reload_local_feeds!).to(eq(1))
+        expect(service.analyze("192.0.2.4")).not_to(be_malicious)
+      end
+      config.local_feeds = []
+      expect(ThreatIntelligence.analyze("example.test", config: config)).to(be_malicious)
+      expect { described_class.new(":memory:", ["unknown.extension"]) }.to(raise_error(ArgumentError))
+    end
+  end
+
+  it "rejects invalid IP input without querying ranges and tolerates repeated close" do
+    store = described_class.new(":memory:", [])
+    expect(store.lookup(:ip, "invalid")).to(be_nil)
+    2.times { store.close }
+  end
+end
+
+RSpec.describe("Storage failures") do
+  it "tolerates cache write failures and forwards deletes" do
+    config = ThreatIntelligence::Config.new
+    store = double(read: nil)
+    config.cache_store = store
+    allow(store).to(receive(:write).and_raise(IOError))
+    expect(store).to(receive(:delete).with("key"))
+    expect(ThreatIntelligence.logger).to(receive(:warn))
+    cache = ThreatIntelligence::Cache.new(config: config)
+    cache.set("key", {})
+    cache.delete("key")
+    config.cache_store = :null
+    expect(ThreatIntelligence::Cache.new(config: config).delete("key")).to(be_nil)
+  end
+end

@@ -40,3 +40,19 @@ RSpec.describe("Prometheus histograms") do
     expect(text).not_to(include("private.example"))
   end
 end
+
+RSpec.describe("Observer isolation") do
+  it "preserves evidence when an observer raises during client and service events" do
+    config = ThreatIntelligence::Config.new
+    config.virustotal_api_key = "fixture"
+    config.provider_options = {}
+    config.cache_store = :memory
+    config.observer = ->(_event) { raise IOError }
+    allow(ThreatIntelligence.logger).to(receive(:warn))
+    stub_request(:get, %r{/files/}).to_return(body: '{"data":{"attributes":{"last_analysis_stats":{"harmless":1}}}}')
+    result = ThreatIntelligence.analyze("a" * 64, config: config)
+    expect(result.risk_score).to(eq(0))
+    expect(result.evidence_quality).to(be_nil)
+    expect(ThreatIntelligence.logger).to(have_received(:warn).at_least(:twice))
+  end
+end
