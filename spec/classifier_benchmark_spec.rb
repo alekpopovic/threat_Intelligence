@@ -45,3 +45,11 @@ RSpec.describe(ThreatIntelligence::URLClassifier) do
     expect(classifier.classify("https://ember.test/malware")[:risk_score]).to eq(25)
   end
 end
+
+RSpec.describe("Educational context") do
+  it "discounts decoded tutorial paths but keeps hostname evidence" do
+    classifier = ThreatIntelligence::URLClassifier.new
+    expect(classifier.classify("https://example.test/tutorials/%76irus")[:risk_score]).to eq(10)
+    expect(classifier.classify("https://virus.test/tutorials/virus")[:risk_score]).to eq(25)
+  end
+end
