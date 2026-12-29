@@ -65,6 +65,7 @@ module ThreatIntelligence
   end
 
   class Config
+    attr_accessor conflict_threshold: Integer
     attr_accessor provider_queue_size: Integer
     attr_accessor scoring_profile: Symbol
     attr_accessor evidence_half_life: Integer?
@@ -170,6 +171,8 @@ module ThreatIntelligence
   end
 
   class ScoringEngine
+    VERSION: String
+    def compare: (Hash[Symbol, data], ?profiles: Array[Symbol]) -> Hash[Symbol, data]
     def initialize: (Config) -> void
     def evaluate: (Hash[Symbol, data]) -> data
   end

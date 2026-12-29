@@ -169,3 +169,12 @@ RSpec.describe("Scoring metadata") do
     expect(result).to include(scoring_version: "1.3", thresholds: [20, 50, 80], profile: :balanced)
   end
 end
+
+RSpec.describe("Profile comparison") do
+  it "reuses the same evidence without altering the current profile" do
+    config = ThreatIntelligence::Config.new
+    rows = ThreatIntelligence::ScoringEngine.new(config).compare({ a: { reputation_score: 85 } })
+    expect(rows.transform_values { |row| row[:risk_level] }).to eq(balanced: "low", strict: "unknown", conservative: "unknown")
+    expect(config.scoring_profile).to eq(:balanced)
+  end
+end

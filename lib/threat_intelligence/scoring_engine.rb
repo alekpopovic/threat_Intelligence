@@ -8,13 +8,27 @@ module ThreatIntelligence
       @config = config
     end
 
+    def compare(providers, profiles: Config::PROFILES.keys)
+      now = Time.now.to_i
+      profiles.to_h do |name|
+        config = @config.dup
+        config.scoring_profile = name
+        [name, self.class.new(config.validate!).evaluate_at(providers, now)]
+      end
+    end
+
     def evaluate(providers)
+      evaluate_at(providers, Time.now.to_i)
+    end
+
+    protected
+
+    def evaluate_at(providers, now)
       reasons = []
       scores = {}
       weights = {}
       statuses = {}
       freshness = []
-      now = Time.now.to_i
       providers.each do |name, data|
         evidence = Evidence.new(name, data, now: now, max_age: @config.max_age)
         value = evidence.score
