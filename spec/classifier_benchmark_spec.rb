@@ -65,3 +65,12 @@ RSpec.describe("Brand actions") do
     expect(classifier.classify("https://orbitfest.test")[:risk_score]).to eq(0)
   end
 end
+
+RSpec.describe(URLsV4) do
+  it "uses new brands and 50,000 unique samples with equal cohorts" do
+    expect(described_class.brands & (URLsV2.brands + URLsV3.brands)).to be_empty
+    rows = described_class.rows
+    expect(rows.map { |r| r.fetch("url") }.uniq.size).to eq(50_000)
+    expect(rows.count { |r| r.fetch("label") == "ordinary" }).to eq(25_000)
+  end
+end
