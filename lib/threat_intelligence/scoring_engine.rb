@@ -70,40 +70,4 @@ module ThreatIntelligence
       "scored"
     end
   end
-
-  class Result < Hash
-    def initialize(attributes)
-      super()
-      merge!(attributes)
-    end
-
-    def risk_level
-      dig(:reputation, :risk_level) || "unknown"
-    end
-
-    def risk_score
-      dig(:reputation, :risk_score)
-    end
-
-    def confidence
-      dig(:reputation, :confidence) || 0
-    end
-
-    def providers
-      self[:providers] || {}
-    end
-
-    def indicators
-      dig(:classification, :indicators) || []
-    end
-
-    def malicious?
-      %w[critical high].include?(risk_level)
-    end
-
-    def suspicious?
-      malicious? || risk_level == "medium" || !!dig(:reputation, :conflicting_evidence) ||
-        dig(:classification, :classification) == "suspicious"
-    end
-  end
 end

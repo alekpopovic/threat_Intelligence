@@ -101,6 +101,7 @@ module ThreatIntelligence
 
       {
         risk_level: risk_level,
+        verdict: Result.new(result).verdict,
         status: result[:status],
         confidence: result.dig(:reputation, :confidence),
         conflicting_evidence: result.dig(:reputation, :conflicting_evidence),
@@ -111,8 +112,8 @@ module ThreatIntelligence
     end
 
     def threat_detected(result, level)
-      return true if %w[critical high].include?(level)
       return if level == "unknown" || result.dig(:reputation, :conflicting_evidence)
+      return true if %w[critical high].include?(level)
 
       false
     end
