@@ -139,27 +139,21 @@ module ThreatIntelligence
     def generate_summary(result)
       return { status: "error", message: result[:error], verdict: :unknown, requires_review: true } if result[:error]
 
+      decision = Decision.new(result)
       risk_level = result.dig(:reputation, :risk_level) || "unknown"
       score = result.dig(:reputation, :overall_score)
 
       {
         risk_level: risk_level,
-        verdict: Result.new(result).verdict,
-        requires_review: Result.new(result).requires_review?,
+        verdict: decision.verdict,
+        requires_review: decision.requires_review?,
         status: result[:status],
         confidence: result.dig(:reputation, :confidence),
         conflicting_evidence: result.dig(:reputation, :conflicting_evidence),
         reputation_score: score,
         target: result[:url] || result[:domain] || result[:ip] || result[:hash] || result[:asn],
-        threat_detected: threat_detected(result, risk_level),
+        threat_detected: decision.threat_detected,
       }
-    end
-
-    def threat_detected(result, level)
-      return if level == "unknown" || result.dig(:reputation, :conflicting_evidence)
-      return true if %w[critical high].include?(level)
-
-      false
     end
 
     def generate_recommendations(result)

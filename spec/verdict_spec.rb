@@ -25,3 +25,12 @@ RSpec.describe(ThreatIntelligence::Result) do
     expect(partial.requires_review?).to(be(true))
   end
 end
+
+RSpec.describe(ThreatIntelligence::Decision) do
+  it "prioritizes explicit policy and flags ambiguous evidence" do
+    decision = described_class.new(policy: "block", reputation: { risk_level: "critical" })
+    expect(decision.threat_detected).to(be(true))
+    expect(decision.requires_review?).to(be(false))
+    expect(described_class.new(reputation: { conflicting_evidence: true }).threat_detected).to(be_nil)
+  end
+end

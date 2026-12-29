@@ -32,27 +32,19 @@ module ThreatIntelligence
     end
 
     def verdict
-      return :inconclusive if dig(:reputation, :conflicting_evidence)
-      return :malicious if malicious?
-      return :suspicious if suspicious?
-      return :low_risk if risk_level == "low"
-
-      :unknown
+      Decision.new(self).verdict
     end
 
     def requires_review?
-      return false if self[:policy]
-
-      self[:status] != "success" || [:unknown, :inconclusive, :suspicious].include?(verdict)
+      Decision.new(self).requires_review?
     end
 
     def malicious?
-      !dig(:reputation, :conflicting_evidence) && %w[critical high].include?(risk_level)
+      verdict == :malicious
     end
 
     def suspicious?
-      malicious? || risk_level == "medium" || !!dig(:reputation, :conflicting_evidence) ||
-        dig(:classification, :classification) == "suspicious"
+      [:malicious, :suspicious, :inconclusive].include?(verdict)
     end
   end
 end
