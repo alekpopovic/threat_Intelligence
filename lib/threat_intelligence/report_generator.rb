@@ -38,17 +38,22 @@ module ThreatIntelligence
     end
 
     def generate_bulk_report(results)
+      summary = %w[critical high medium low unknown errors].to_h { |key| [key, 0] }
+      results.each do |row|
+        level = row.dig(:reputation, :risk_level)
+        bucket = if row[:error] || row[:status] == "failed"
+          "errors"
+        elsif %w[critical high medium low].include?(level)
+          level
+        else
+          "unknown"
+        end
+        summary[bucket] += 1
+      end
       format_report({
         generated_at: Time.now.iso8601,
         total_analyzed: results.size,
-        summary: {
-          critical: count_by_risk(results, "critical"),
-          high: count_by_risk(results, "high"),
-          medium: count_by_risk(results, "medium"),
-          low: count_by_risk(results, "low"),
-          unknown: results.count { |item| !item[:error] && [nil, "unknown"].include?(item.dig(:reputation, :risk_level)) },
-          errors: results.count { |item| item[:error] },
-        },
+        summary: summary,
         results: results,
       })
     end
@@ -133,10 +138,6 @@ module ThreatIntelligence
       end
 
       recommendations
-    end
-
-    def count_by_risk(results, risk_level)
-      results.count { |r| r.dig(:reputation, :risk_level) == risk_level }
     end
 
     def format_report(report)

@@ -30,3 +30,13 @@ RSpec.describe(ThreatIntelligence::ReportGenerator) do
     end
   end
 end
+
+RSpec.describe("Bulk summary") do
+  it "counts failed lookups separately from unknown results exactly once" do
+    rows = [{ status: "failed", reputation: { risk_level: "unknown" } }, { error: "Invalid" },
+            { status: "unknown" }, { status: "partial", reputation: { risk_level: "high" } }]
+    summary = JSON.parse(ThreatIntelligence::ReportGenerator.new.generate(rows)).fetch("summary")
+    expect(summary).to(include("errors" => 2, "unknown" => 1, "high" => 1))
+    expect(summary.values.sum).to(eq(rows.size))
+  end
+end
