@@ -20,7 +20,8 @@ The items below are proposed work in priority order. Check each box once its acc
 The automated suite uses synthetic responses. Start with VirusTotal and AbuseIPDB, then cover each optional [feed](lib/threat_intelligence/clients/feed.rb).
 
 - [x] Add fixtures for matches, no matches, missing fields, unexpected field types, authentication errors and rate limits.
-- [ ] Add an opt-in live test suite using authorized credentials and provider-approved test indicators. Record the last verification date and outcome for each adapter. Keep ordinary CI offline.
+- [x] Add the opt-in live test runner in `spec/integration/live.rb`. Keep ordinary CI offline.
+- [ ] Run authorized provider-approved live fixtures and record results per adapter. No live verification has been performed.
 
 **Acceptance test** — A malformed response produces a provider error. An empty blocklist result contributes no score. Neither case can independently yield a low-risk verdict. Live tests leave no secrets in fixtures, logs or CI artifacts.
 
@@ -61,5 +62,5 @@ Local Ruby 4.1.0 sample from [the bulk benchmark](benchmark/bulk.rb), 200 rows w
 
 - [x] Evaluate the [URL classifier](lib/threat_intelligence/url_classifier.rb) on a versioned, labeled dataset. Report false positives and missed threats separately for international domains, brand lookalikes and ordinary search URLs.
 - [x] Compare proposed scoring changes with 1.0.0 on the same inputs. Document changed verdicts and threshold choices in the [changelog](CHANGELOG.md).
-- [ ] Test the installed gem with supported Ruby versions, validate exported STIX bundles independently, and exercise Rails and Sidekiq adapters in CI.
-- [ ] Run the [development checks](README.md#development), review dependency advisories and include migration examples for any changed JSON fields or CLI exit codes.
+- [x] Test the installed gem with supported Ruby versions, validate exported STIX bundles independently, and exercise Rails and Sidekiq adapters in CI.
+- [x] Run the [development checks](README.md#development), review dependency advisories and include migration examples for any changed JSON fields or CLI exit codes.

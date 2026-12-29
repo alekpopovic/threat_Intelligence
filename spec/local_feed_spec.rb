@@ -27,3 +27,16 @@ RSpec.describe(ThreatIntelligence::LocalFeed) do
     end
   end
 end
+
+RSpec.describe("Feed migration") do
+  it "round-trips ASN evidence and its expiry across import and export" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "data.jsonl")
+      File.write(path, { type: "asn", value: "AS123", expires_at: "2099-01-01T00:00:00Z" }.to_json)
+      feed = ThreatIntelligence::LocalFeed.new([path])
+      File.open(path, "w") { |io| feed.write_jsonl(io) }
+      expect(ThreatIntelligence::LocalFeed.new([path]).lookup(:asn, "123")).to(include(reputation_score: 0))
+      expect(JSON.parse(File.read(path))["expires_at"]).to(eq("2099-01-01T00:00:00Z"))
+    end
+  end
+end

@@ -13,7 +13,7 @@ gem "threat_Intelligence", git: "https://github.com/alekpopovic/threat_Intellige
 
 ```sh
 gem build threat_Intelligence.gemspec
-gem install ./threat_Intelligence-1.0.0.gem
+gem install ./threat_Intelligence-1.1.0.gem
 threat_intelligence check https://example.org --offline
 ```
 
@@ -42,7 +42,7 @@ threat_intelligence bulk --file indicators.csv --concurrency 4 --output new-repo
 
 Use one target per line or a CSV file with a `target` header. Output files must be new. JSON is the default. Use `--format` or the output extension to select JSON, JSONL, CSV, YAML, HTML or STIX. Bulk JSON, CSV and JSONL stream in input order. Other formats accumulate the batch in memory. CSV contains summary fields. STIX exports an [observable bundle](https://docs.oasis-open.org/cti/stix/v2.1/cs03/stix-v2.1-cs03.html) without verdicts and skips invalid rows. The collector has no STIX import or TAXII client.
 
-Exit 1 indicates invalid input, options or file errors. Exit 2 indicates a failed lookup without usable evidence. Success, partial and unknown results exit 0. Check the status and risk fields before acting. Diagnostics show configured sources. Doctor checks configured Redis connectivity. Cache stats counts shared v4 Redis entries. Neither command calls external intelligence providers.
+Exit 1 indicates invalid input, options or file errors. Exit 2 indicates a failed lookup without usable evidence. By default, success, partial and unknown results exit 0. With `--fail-on high`, high or critical rows cause exit 3 unless an input or lookup error takes precedence. Check the status and risk fields before acting. Diagnostics show configured sources. Doctor checks configured Redis connectivity. Cache stats counts shared v4 Redis entries. Neither command calls external intelligence providers.
 
 ## Ruby API
 
@@ -78,9 +78,54 @@ end
 
 For global defaults use `ThreatIntelligence.configure { |config| ... }`. Configure before construction. Reuse the service for connection pooling, local rate limiting and caching. Avoid changing settings during concurrent calls. Use `ThreatIntelligence::URLClassifier.new.classify(url)` for local URL heuristics.
 
+## Decision API and reuse
+
+```ruby
+config = ThreatIntelligence::Config.new
+config.offline = true
+config.provider_concurrency = 4
+config.cache_capacity = 2048
+config.provider_options[:virustotal] = { enabled: false, cache_ttl: 900 }
+config.blocklist = ["192.0.2.0/24", "2001:db8::/32"]
+ThreatIntelligence.with_service(config: config) do |service|
+  service.each_result(["192.0.2.5", "example.org"]) do |row|
+    p [row[:status], row.verdict, row.requires_review?, row.explanation]
+  end
+end
+```
+
+`with_service` reuses client connections, rate limits and caches within the block and closes them on return or exception. Each standalone `analyze` builds a fresh service. Provider concurrency defaults to 1. Set 2–32 to share a bounded provider pool across the service, independently of bulk workers. Adapter implementations must be thread-safe. Memory caches evict least recently used entries per client. An API-mandated duration takes precedence over provider and global TTL settings.
+
+`status` describes execution. `verdict` returns a symbol. Conflicts give `:inconclusive`, high and critical risk give `:malicious`, medium risk or a local URL warning gives `:suspicious`, and remaining rows give `:low_risk` or `:unknown`. Local policy overrides evidence. Review is requested for incomplete execution and ambiguous or suspicious verdicts, except explicit policy decisions. A negative review flag alone cannot establish safety. Use the verdict as well. Ruby helpers are methods. Single JSON reports include verdict and review in `summary`. Bulk JSON and JSONL preserve the underlying result hashes. Weighted source contributions in `reputation.explanation` sum to the reputation before rounding. A null contribution indicates that the minimum source count was unmet.
+
+## Local indicators and automation
+
+Create a trusted local file such as `local.csv` with the following contents.
+
+```csv
+type,value,source,reputation_score
+domain,example.test,ops,10
+cidr,192.0.2.0/24,ops,0
+```
+
+```sh
+threat_intelligence config validate
+threat_intelligence providers --status
+threat_intelligence feeds import local.csv --output normalized.jsonl
+threat_intelligence check example.test --offline --feed normalized.jsonl --explain
+threat_intelligence bulk example.test 192.0.2.3 --offline --feed local.csv --progress --format csv
+threat_intelligence benchmark
+```
+
+Set `config.local_feeds = ["local.csv"]` or repeat `--feed PATH`. CSV headers, JSON arrays and JSONL objects share the same schema. Required fields are `type` and `value`. Types are `domain`, `ip`, `cidr`, `url`, `hash` and `asn`. Optional fields are an identifier `source`, an integer `reputation_score` from 0 to 100 (default 0), and `expires_at` as an ISO 8601 timestamp. Use a timezone. Include no query or fragment in feed URLs. Local matching uses the normalized path before report redaction, ignoring query and fragment. URL and domain lookups are separate. Use a host policy to apply a domain rule to every URL on that host.
+
+The service loads files into memory on construction. Rebuild it after changes. Files are deduplicated and active matches contribute the lowest reputation as one `local_feed` source. Unmatched and expired entries contribute nothing. Import without `--output` validates and counts unique indicators only. Exported JSONL also retains expiry information. Explicit block rules take precedence over allow rules, then feeds. CIDR prefixes must use network addresses with zero host bits. Local feeds can be combined with remote sources. Use `--offline` to prevent remote disclosure.
+
+`--timeout 15` sets the per-input deadline. `--provider-concurrency 4` controls provider workers. `--explain` and `--progress` write diagnostics to stderr. Use `--fail-on low|medium|high|critical` for a numeric risk-level threshold. Unknown risk does not trigger this flag. Check the JSON separately for conflicts. Streaming output may be incomplete after an input or output error. `cache clear --yes` deletes all v4 evidence keys across applications in the selected Redis database. Quota keys are preserved. Use only with a dedicated database.
+
 ## Provider configuration
 
-Set API keys through a secret manager. Supplying a key enables the corresponding provider. Each integration requires the user's own access and permitted use. Review the provider's current terms, commercial licensing and quotas before enabling it. The automated suite uses synthetic fixtures.
+Set API keys through a secret manager. Supplying a key via the documented environment variable enables the corresponding provider. Explicit `enabled: false` overrides a key. The legacy Shodan and URLScan configuration fields have no adapter. Each integration requires the user's own access and permitted use. Review the provider's current terms, commercial licensing and quotas before enabling it. The automated suite uses synthetic fixtures.
 
 | Environment variable | Evidence |
 | --- | --- |
@@ -104,7 +149,7 @@ Reputation increases with safer evidence. Risk score is 100 minus reputation. Th
 
 Evidence with a timestamp older than the configured maximum is excluded. Undated evidence is accepted. Confidence is the percentage of eligible scoring sources supplying usable scores, with a denominator at least as large as the minimum source requirement. Disabled sources (including missing keys), skipped lookups and contextual OTX/MISP counts are excluded. Failed, expired and unmatched scoring sources reduce coverage. A spread of 50 or more points halves confidence and flags disagreement. This is a coverage heuristic. Review the evidence before blocking. CLI summaries can report an indeterminate detection during disagreement.
 
-An exact normalized host or IP policy skips lookups, with block taking precedence. Local URL indicators use a separate 0–100 scale, flagging suspicious input at 25 points. Brand matching uses a limited character mapping and one-edit comparisons. Domain reputation, URL reputation and heuristic signals remain separate.
+An exact normalized host, IP or CIDR policy skips lookups, with block taking precedence. Local URL indicators use a separate 0–100 scale, flagging suspicious input at 25 points. Brand matching uses a limited character mapping, one-edit comparisons, adjacent swaps and common account-related affixes. Domain reputation, URL reputation and heuristic signals remain separate.
 
 ## Operations
 
@@ -146,13 +191,15 @@ A rejected worker promise produces a sanitized `WorkerError` row (CLI exit 2). I
 
 Run `bundle exec ruby benchmark/classifier.rb` for counts and rates by group. Undefined rates are null. The 48 manually labeled synthetic examples in `benchmark/urls_v1.csv` use reserved domains and documentation addresses. Labels describe expected heuristic warnings for mixed scripts, imitation of fictional brands orbit and nova, IP literals and suspicious path terms. Ordinary educational pages and searches should stay unflagged. These fixtures measure regressions, not accuracy on production traffic or verified malicious sites. Add a new version when changing labels.
 
-| Group | False alarms / ordinary | Missed / suspicious |
+| Group | v1 false alarms / ordinary | v1 missed / suspicious |
 | --- | ---: | ---: |
 | International | 0 / 6 | 0 / 6 |
-| Brand | 0 / 6 | 2 / 6 |
-| Search and educational | 2 / 12 | — |
+| Brand | 0 / 6 | 0 / 6 |
+| Search and educational | 0 / 12 | — |
 | Address and path | 0 / 6 | 0 / 6 |
 
-Initial v1 precision, recall and F1 are each 0.8889. The classifier misses a transposition and a brand with a suffix, and flags two educational paths. No thresholds changed.
+The 48 original fixtures informed the rules. Run `bundle exec ruby benchmark/classifier.rb v2` for 2,400 separate synthetic cases generated from 96 fictional brands and five scenario templates per cohort. Precision, recall and F1 are each 0.80. There are 192 false alarms among 1,440 ordinary URLs and 192 misses among 960 suspicious URLs. All errors are concentrated in educational paths and brand suffixes. Template repetition limits generalization.
+
+### Authorized provider checks
 
 Live contract smoke checks are excluded from RSpec and CI. Supply one authorized provider key and a provider-approved, non-sensitive test value using environment variables `TI_PROVIDER`, `TI_TYPE` and `TI_APPROVED_INDICATOR`. Run `TI_LIVE=1 bundle exec ruby spec/integration/live.rb`. The output records provider, UTC timestamp and success only. Keep the result in a private verification log. No live verification is implied by passing offline CI.
