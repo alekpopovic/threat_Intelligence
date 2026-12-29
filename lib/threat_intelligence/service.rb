@@ -121,14 +121,16 @@ module ThreatIntelligence
 
       address = Target.ip(uri.hostname)
       host = address&.to_s || uri.hostname.downcase
-      return listed(host).merge(url: Target.redact(uri, hide_path: @config.redact_paths)) if listed?(host)
+      visible = Target.redact(uri, hide_path: @config.redact_paths)
+      redacted = visible != uri.to_s
+      return listed(host).merge(url: visible, url_redacted: redacted) if listed?(host)
       local = @config.offline || Target.private_host?(host, @config)
       uri.fragment = nil
       skip = local || (uri.query && !@config.share_query) || (!@config.share_path && uri.path != "/")
       evidence = skip ? {} : collect(:url, uri.to_s, deadline, virustotal: -> { @vt.analyze_url(uri.to_s) })
       vt = evidence.delete(:virustotal) || {}
       {
-        url: Target.redact(uri, hide_path: @config.redact_paths),
+        url: visible, url_redacted: redacted,
         local_value: Target.redact(uri),
         additional: evidence,
         timestamp: Time.now.iso8601,

@@ -70,3 +70,16 @@ RSpec.describe("STIX 2.1 identifiers") do
     expect(ids).to(eq(["domain-name--3500c14b-9bde-5393-b4e5-b260aea7e058"]))
   end
 end
+
+RSpec.describe("Redacted STIX evidence") do
+  it "omits incomplete URLs instead of substituting a root URL" do
+    config = ThreatIntelligence::Config.new
+    config.offline = config.redact_paths = true
+    rows = ThreatIntelligence.with_service(config: config) do |s|
+      s.bulk_analyze(["https://example.org/private", "https://example.org/?x=1", "https://other.test/"])
+    end
+    expect(rows.map { |row| row[:url_redacted] }).to(eq([true, true, false]))
+    bundle = JSON.parse(ThreatIntelligence::ReportGenerator.new.generate(rows, format: :stix))
+    expect(bundle["objects"].map { |o| o["value"] }).to(eq(["https://other.test/"]))
+  end
+end

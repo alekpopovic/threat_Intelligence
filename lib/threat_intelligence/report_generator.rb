@@ -115,6 +115,8 @@ module ThreatIntelligence
 
     def stix(rows)
       objects = rows.filter_map do |row|
+        next if row[:url_redacted]
+
         type, properties = if row[:url]
           ["url", { value: row[:url] }]
         elsif row[:ip]
