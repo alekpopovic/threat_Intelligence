@@ -141,3 +141,16 @@ Set `config.analysis_timeout = 15` to share 15 seconds across provider calls, ca
 - Use `AnalysisJob.enqueue_host(target)` or `AnalysisWorker.enqueue_host(target)` under `ThreatIntelligence` for host-only jobs. These discard sender names, URL paths, queries and fragments before serialization and perform a host lookup only. Direct `perform_later` and `perform_async` calls enqueue the original argument. Run `ruby -Ilib spec/integration/jobs.rb` with ActiveJob, ActiveModel and Sidekiq 8.1 installed to inspect fake queues.
 
 A rejected worker promise produces a sanitized `WorkerError` row (CLI exit 2). Input and output errors still use exit 1. To measure ordered streaming with repeated targets, simulated delays and failures, run `for w in 1 5 20; do bundle exec ruby benchmark/bulk.rb "$w" 200; done`. Peak process memory is reported on Linux.
+
+### Classifier regression data
+
+Run `bundle exec ruby benchmark/classifier.rb` for counts and rates by group. Undefined rates are null. The 48 manually labeled synthetic examples in `benchmark/urls_v1.csv` use reserved domains and documentation addresses. Labels describe expected heuristic warnings for mixed scripts, imitation of fictional brands orbit and nova, IP literals and suspicious path terms. Ordinary educational pages and searches should stay unflagged. These fixtures measure regressions, not accuracy on production traffic or verified malicious sites. Add a new version when changing labels.
+
+| Group | False alarms / ordinary | Missed / suspicious |
+| --- | ---: | ---: |
+| International | 0 / 6 | 0 / 6 |
+| Brand | 0 / 6 | 2 / 6 |
+| Search and educational | 2 / 12 | — |
+| Address and path | 0 / 6 | 0 / 6 |
+
+Initial v1 precision, recall and F1 are each 0.8889. The classifier misses a transposition and a brand with a suffix, and flags two educational paths. No thresholds changed.
