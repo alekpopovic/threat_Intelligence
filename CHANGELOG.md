@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+- Read provider outcomes from `result.dig(:reputation, :provider_statuses)`. Disabled and contextual sources no longer dilute confidence. One valid VirusTotal score of 90 plus OTX now yields success at 100% coverage instead of partial at 50%. Risk thresholds are unchanged.
+- Bulk summaries count failed rows under errors. Worker failures emit a sanitized row and CLI exit 2. Duplicates have independent nested data.
+- Set `analysis_timeout` for a shared deadline, `redact_paths` to hide paths in output and `share_path = false` to skip non-root URL lookups. Use `enqueue_host` for host-only jobs.
+- Separate the nine optional feed adapters and validate response shapes before caching. The v4 cache starts cold. Old v3 keys expire under their existing TTL.
+- Add synthetic classifier regression data and bulk benchmarks.
+
 ## [1.0.0] - 2026-12-25
 
 - Add opt-in provider adapters, indicator formats and weighted reputation with conflict reporting.

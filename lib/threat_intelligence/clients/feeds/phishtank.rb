@@ -1,0 +1,25 @@
+# frozen_string_literal: true
+
+module ThreatIntelligence
+  module Clients
+    module Feeds
+      module PhishTank
+        private
+
+        def fetch_evidence(_type, value)
+          result = post("https://checkurl.phishtank.com/checkurl/", { "User-Agent" => "threat-intelligence-ruby/#{VERSION}" },
+            { url: value, app_key: @key, format: "json" }, form: true)["results"]
+          raise APIError, "Invalid PhishTank response" unless result.is_a?(Hash)
+          return match(false) if result["in_database"] == false
+
+          flags = result.values_at("verified", "valid")
+          unless result["in_database"] == true && flags.all? { |v| [true, false, "y", "n"].include?(v) }
+            raise APIError, "Invalid PhishTank flags"
+          end
+
+          match(flags.all? { |v| [true, "y"].include?(v) })
+        end
+      end
+    end
+  end
+end
