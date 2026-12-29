@@ -148,12 +148,27 @@ module ThreatIntelligence
         end
         batch.each do |value|
           result = tasks.fetch(value).value!
-          yield result.dup
+          yield copy_result(result)
         end
       end
     ensure
       pool&.shutdown
       pool&.wait_for_termination
+    end
+
+    private
+
+    def copy_result(value)
+      case value
+      when Hash
+        value.dup.transform_values! { |item| copy_result(item) }
+      when Array
+        value.map { |item| copy_result(item) }
+      when String
+        value.dup
+      else
+        value
+      end
     end
   end
 end
