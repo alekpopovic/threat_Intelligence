@@ -15,6 +15,14 @@ module ThreatIntelligence
       dig(:reputation, :risk_score)
     end
 
+    def coverage
+      dig(:reputation, :coverage) || 0
+    end
+
+    def evidence_quality
+      dig(:reputation, :evidence_quality)
+    end
+
     def confidence
       dig(:reputation, :confidence) || 0
     end

@@ -11,6 +11,7 @@ module ThreatIntelligence
       scores = {}
       weights = {}
       statuses = {}
+      freshness = []
       now = Time.now.to_i
       providers.each do |name, data|
         evidence = Evidence.new(name, data, now: now, max_age: @config.max_age)
@@ -19,6 +20,7 @@ module ThreatIntelligence
         reasons << "#{name} evidence expired" if statuses[name] == "expired"
         next unless statuses[name] == "scored"
 
+        freshness << 1.0 - evidence.age.fdiv(@config.max_age) if evidence.age
         scores[name] = value
         weights[name] = @config.provider_options.fetch(name, {}).fetch(:weight, 1.0)
         reasons << "#{name} reputation #{value}"
@@ -29,7 +31,9 @@ module ThreatIntelligence
       count = scores.size
       conflict = count > 1 && scores.values.max - scores.values.min >= 50
       reasons << "Providers disagree" if conflict
-      confidence = count.fdiv([eligible.size, @config.min_sources].max) * (conflict ? 50 : 100)
+      coverage = 100 * count.fdiv([eligible.size, @config.min_sources].max)
+      quality = (100 * freshness.sum / freshness.size).round unless freshness.empty?
+      confidence = conflict ? coverage / 2 : coverage
       score = nil
       level = "unknown"
       if count >= @config.min_sources
@@ -57,6 +61,7 @@ module ThreatIntelligence
         entry
       end
       { explanation: explanation, overall_score: score, risk_level: level, risk_score: score && (100 - score).round(2),
+        coverage: coverage.round, evidence_quality: quality, dated_sources: freshness.size,
         status: status, confidence: confidence.round, conflicting_evidence: conflict,
         provider_statuses: statuses, providers_checked: statuses.values.count { |v| !%w[disabled skipped].include?(v) },
         providers_eligible: eligible.size, providers_available: count, reasons: reasons }

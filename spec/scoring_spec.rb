@@ -83,3 +83,12 @@ RSpec.describe("Evidence timestamps") do
     end
   end
 end
+
+RSpec.describe("Independent evidence metrics") do
+  it "distinguishes coverage, disagreement and freshness of dated evidence" do
+    engine = ThreatIntelligence::ScoringEngine.new(ThreatIntelligence::Config.new)
+    rep = engine.evaluate(a: { reputation_score: 0 }, b: { reputation_score: 100, last_analysis_date: Time.now.to_i })
+    expect(rep).to(include(coverage: 100, confidence: 50, evidence_quality: 100, dated_sources: 1))
+    expect(engine.evaluate(a: { reputation_score: 0 })[:evidence_quality]).to(be_nil)
+  end
+end
