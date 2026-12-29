@@ -40,7 +40,7 @@ printf '%s\n' ::1 example.org | threat_intelligence bulk --file - --offline --fo
 threat_intelligence bulk --file indicators.csv --concurrency 4 --output new-report.jsonl
 ```
 
-Use one target per line or a CSV file with a `target` header. Output files must be new. JSON is the default. Use `--format` or the output extension to select JSON, JSONL, CSV, YAML, HTML or STIX. JSONL streams individual results in order. Other formats accumulate the batch in memory. CSV contains summary fields. STIX exports an [observable bundle](https://docs.oasis-open.org/cti/stix/v2.1/cs03/stix-v2.1-cs03.html) without verdicts and skips invalid rows. The collector has no STIX import or TAXII client.
+Use one target per line or a CSV file with a `target` header. Output files must be new. JSON is the default. Use `--format` or the output extension to select JSON, JSONL, CSV, YAML, HTML or STIX. Bulk JSON, CSV and JSONL stream in input order. Other formats accumulate the batch in memory. CSV contains summary fields. STIX exports an [observable bundle](https://docs.oasis-open.org/cti/stix/v2.1/cs03/stix-v2.1-cs03.html) without verdicts and skips invalid rows. The collector has no STIX import or TAXII client.
 
 Exit 1 indicates invalid input, options or file errors. Exit 2 indicates a failed lookup without usable evidence. Success, partial and unknown results exit 0. Check the status and risk fields before acting. Diagnostics show configured sources. Doctor checks configured Redis connectivity. Cache stats counts shared v4 Redis entries. Neither command calls external intelligence providers.
 

@@ -96,25 +96,26 @@ module ThreatIntelligence
       end
 
       def emit(stream, io, command, format, verbose)
-        rows = []
+        generator = ReportGenerator.new
         code = 0
         count = 0
-        stream.each do |result|
+        checked = stream.lazy.map do |result|
           count += 1
           code = 2 if result[:status] == "failed" && code.zero?
           code = 1 if result[:error] && result[:error_type] != "WorkerError"
           warn "Result #{count} | #{result[:status]} | #{result.risk_level}" if verbose
-          if format == "jsonl"
-            io.puts(result.to_json)
-          else
-            rows << result
-          end
+          result
+        end
+        if command == "bulk" && %w[json csv jsonl].include?(format)
+          generator.stream(checked, io, format: format)
+        else
+          rows = checked.to_a
+          raise ArgumentError if rows.empty?
+
+          io.puts(generator.generate(command == "check" ? rows.first : rows, format: format))
         end
         raise ArgumentError if count.zero?
 
-        unless format == "jsonl"
-          io.puts(ReportGenerator.new.generate(command == "check" ? rows.first : rows, format: format))
-        end
         code
       end
     end

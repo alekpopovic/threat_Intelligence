@@ -38,37 +38,65 @@ module ThreatIntelligence
     end
 
     def generate_bulk_report(results)
-      summary = %w[critical high medium low unknown errors].to_h { |key| [key, 0] }
-      results.each do |row|
-        level = row.dig(:reputation, :risk_level)
-        bucket = if row[:error] || row[:status] == "failed"
-          "errors"
-        elsif %w[critical high medium low].include?(level)
-          level
-        else
-          "unknown"
+      summary = empty_summary
+      results.each { |row| count_row(summary, row) }
+      format_report(generated_at: Time.now.iso8601, total_analyzed: results.size, summary: summary, results: results)
+    end
+
+    def stream(rows, io, format:)
+      case format.to_s
+      when "csv"
+        io << CSV.generate_line(CSV_FIELDS)
+        rows.each { |row| io << CSV.generate_line(csv_row(row)) }
+      when "json"
+        summary = empty_summary
+        count = 0
+        io << '{"results":['
+        rows.each do |row|
+          io << "," if count.positive?
+          io << row.to_json
+          count_row(summary, row)
+          count += 1
         end
-        summary[bucket] += 1
+        metadata = JSON.generate(generated_at: Time.now.iso8601, total_analyzed: count, summary: summary)
+        io << "]," << metadata.delete_prefix("{") << "\n"
+      when "jsonl"
+        rows.each { |row| io.puts(row.to_json) }
+      else
+        raise ArgumentError, "Unsupported stream format"
       end
-      format_report({
-        generated_at: Time.now.iso8601,
-        total_analyzed: results.size,
-        summary: summary,
-        results: results,
-      })
     end
 
     private
 
+    CSV_FIELDS = [:target, :status, :risk_level, :reputation_score, :confidence, :message].freeze
+
+    def empty_summary
+      %w[critical high medium low unknown errors].to_h { |key| [key, 0] }
+    end
+
+    def count_row(summary, row)
+      level = row.dig(:reputation, :risk_level)
+      bucket = if row[:error] || row[:status] == "failed"
+        "errors"
+      elsif %w[critical high medium low].include?(level)
+        level
+      else
+        "unknown"
+      end
+      summary[bucket] += 1
+    end
+
+    def csv_row(row)
+      generate_summary(row).values_at(*CSV_FIELDS).map do |cell|
+        cell.is_a?(String) && cell.match?(/\A\s*[=+@-]/) ? "'#{cell}" : cell
+      end
+    end
+
     def csv(rows)
       CSV.generate do |out|
-        fields = [:target, :status, :risk_level, :reputation_score, :confidence, :message]
-        out << fields
-        rows.each do |row|
-          out << generate_summary(row).values_at(*fields).map do |cell|
-            cell.is_a?(String) && cell.match?(/\A\s*[=+@-]/) ? "'#{cell}" : cell
-          end
-        end
+        out << CSV_FIELDS
+        rows.each { |row| out << csv_row(row) }
       end
     end
 

@@ -40,3 +40,25 @@ RSpec.describe("Bulk summary") do
     expect(summary.values.sum).to(eq(rows.size))
   end
 end
+
+RSpec.describe("Streaming report parity") do
+  it "writes each row before requesting the next" do
+    generator = ThreatIntelligence::ReportGenerator.new
+    rows = [{ ip: "127.0.0.1", status: "unknown" }, { error: "invalid" }]
+    %w[json csv jsonl].each do |format|
+      io = StringIO.new
+      input = Enumerator.new do |out|
+        out << rows.first
+        expect(io.string).to(include("127.0.0.1"))
+        out << rows.last
+      end
+      generator.stream(input, io, format: format)
+      expected = generator.generate(rows, format: format)
+      if format == "json"
+        expect(JSON.parse(io.string).except("generated_at")).to(eq(JSON.parse(expected).except("generated_at")))
+      else
+        expect(io.string.strip).to(eq(expected.strip))
+      end
+    end
+  end
+end

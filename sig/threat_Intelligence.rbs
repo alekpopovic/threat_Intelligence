@@ -114,6 +114,7 @@ module ThreatIntelligence
     def generate: (data | Array[data], ?format: String | Symbol) -> String
     def generate_single_report: (data) -> String
     def generate_bulk_report: (Array[data]) -> String
+    def stream: (Enumerable[data], untyped, format: String | Symbol) -> untyped
   end
 
   class CLI
