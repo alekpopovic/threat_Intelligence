@@ -9,7 +9,7 @@ module ThreatIntelligence
   class ReputationValidator < ActiveModel::EachValidator
     def validate_each(record, attribute, value)
       result = ThreatIntelligence.analyze(value)
-      if result.malicious? || result[:error] || (options[:reject_unknown] && result.risk_level == "unknown")
+      if result.malicious? || result[:error] || (options[:reject_unknown] && [:unknown, :inconclusive].include?(result.verdict))
         record.errors.add(attribute, options.fetch(:message, :invalid))
       end
     end

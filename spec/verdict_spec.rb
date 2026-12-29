@@ -10,6 +10,8 @@ RSpec.describe(ThreatIntelligence::Result) do
       .to(eq([:low_risk, :suspicious, :malicious, :malicious, :unknown]))
     result = row("high", conflict: true)
     expect(result.verdict).to(eq(:inconclusive))
+    expect(result).not_to(be_malicious)
+    expect(result).to(be_suspicious)
     report = JSON.parse(ThreatIntelligence::ReportGenerator.new.generate(result))
     expect(report["summary"]).to(include("status" => "success", "verdict" => "inconclusive", "threat_detected" => nil))
   end

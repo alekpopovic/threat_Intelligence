@@ -47,7 +47,7 @@ module ThreatIntelligence
     end
 
     def malicious?
-      %w[critical high].include?(risk_level)
+      !dig(:reputation, :conflicting_evidence) && %w[critical high].include?(risk_level)
     end
 
     def suspicious?
