@@ -94,7 +94,7 @@ module ThreatIntelligence
     end
 
     def generate_summary(result)
-      return { status: "error", message: result[:error] } if result[:error]
+      return { status: "error", message: result[:error], verdict: :unknown, requires_review: true } if result[:error]
 
       risk_level = result.dig(:reputation, :risk_level) || "unknown"
       score = result.dig(:reputation, :overall_score)
@@ -102,6 +102,7 @@ module ThreatIntelligence
       {
         risk_level: risk_level,
         verdict: Result.new(result).verdict,
+        requires_review: Result.new(result).requires_review?,
         status: result[:status],
         confidence: result.dig(:reputation, :confidence),
         conflicting_evidence: result.dig(:reputation, :conflicting_evidence),

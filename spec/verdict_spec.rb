@@ -13,4 +13,13 @@ RSpec.describe(ThreatIntelligence::Result) do
     report = JSON.parse(ThreatIntelligence::ReportGenerator.new.generate(result))
     expect(report["summary"]).to(include("status" => "success", "verdict" => "inconclusive", "threat_detected" => nil))
   end
+
+  it "requests review of ambiguous or partial results" do
+    expect(row("low").requires_review?).to(be(false))
+    expect(row("high", conflict: true).requires_review?).to(be(true))
+    expect(row("unknown").requires_review?).to(be(true))
+    partial = row("low")
+    partial[:status] = "partial"
+    expect(partial.requires_review?).to(be(true))
+  end
 end

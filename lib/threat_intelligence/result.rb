@@ -36,6 +36,12 @@ module ThreatIntelligence
       :unknown
     end
 
+    def requires_review?
+      return false if self[:policy]
+
+      self[:status] != "success" || [:unknown, :inconclusive, :suspicious].include?(verdict)
+    end
+
     def malicious?
       %w[critical high].include?(risk_level)
     end
