@@ -40,3 +40,24 @@ RSpec.describe("Feed migration") do
     end
   end
 end
+
+RSpec.describe("Atomic reload") do
+  it "retains the old snapshot on a failed import" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "feed.csv")
+      File.write(path, "type,value\ndomain,first.test\n")
+      config = ThreatIntelligence::Config.new
+      config.local_feeds = [path]
+      config.offline = true
+      ThreatIntelligence.with_service(config: config) do |s|
+        File.write(path, "type,value\ninvalid,abc\n")
+        expect { s.reload_local_feeds! }.to(raise_error(ArgumentError))
+        expect(s.analyze("first.test")).to(be_malicious)
+        File.write(path, "type,value\ndomain,second.test\n")
+        expect(s.reload_local_feeds!).to(eq(1))
+        expect(s.analyze("first.test")).not_to(be_malicious)
+        expect(s.analyze("second.test")).to(be_malicious)
+      end
+    end
+  end
+end

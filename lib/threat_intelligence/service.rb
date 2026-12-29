@@ -18,11 +18,12 @@ module ThreatIntelligence
           @registry.register(name, types: types, client: Clients::Feed.new(config: config, provider: name))
         end
       end
-      @local_feed = if config.storage == :sqlite
-        SQLiteFeed.new(config.database_path, config.local_feeds)
-      else
-        LocalFeed.new(config.local_feeds)
-      end
+      @reload_lock = Mutex.new
+      @local_feed = Concurrent::AtomicReference.new(if config.storage == :sqlite
+                      SQLiteFeed.new(config.database_path, config.local_feeds)
+                    else
+                      LocalFeed.new(config.local_feeds)
+      end)
       @engine = ScoringEngine.new(config)
       @vt = Clients::VirusTotal.new(config: config)
       @domain_checker = Checkers::DomainReputation.new(vt_client: @vt, config: config)
@@ -35,10 +36,23 @@ module ThreatIntelligence
       finalize(dispatch(target, Deadline.new(@config.analysis_timeout)))
     end
 
+    def reload_local_feeds!(paths = @config.local_feeds)
+      raise ArgumentError, "Expected local feed files" unless paths.is_a?(Array) && !paths.empty?
+
+      @reload_lock.synchronize do
+        current = @local_feed.get
+        return current.replace(paths) if current.is_a?(SQLiteFeed)
+
+        snapshot = LocalFeed.new(paths)
+        @local_feed.set(snapshot)
+        snapshot.size
+      end
+    end
+
     def close
       @executor&.shutdown
       @executor&.wait_for_termination
-      @local_feed.close if @local_feed.respond_to?(:close)
+      @local_feed.get.close if @local_feed.get.respond_to?(:close)
       @registry.close
       @vt.close
       @abuse.close
@@ -53,7 +67,7 @@ module ThreatIntelligence
       skipped = sources.empty?
       type = [:url, :ip, :domain, :hash, :asn].find { |key| data.key?(key) }
       candidate = data.delete(:local_value) || data[type]
-      local = @local_feed.lookup(type, candidate) unless data[:policy]
+      local = @local_feed.get.lookup(type, candidate) unless data[:policy]
       sources[:local_feed] = local if local
       reputation = data[:reputation].merge(@engine.evaluate(sources))
       statuses = reputation.fetch(:provider_statuses)

@@ -17,6 +17,7 @@ Dir.mktmpdir do |dir|
         raise "Missing indicator" unless service.analyze(value).malicious?
       end
       raise "Unexpected match" if service.analyze("other.test").malicious?
+      raise "Reload failed" unless service.reload_local_feeds!([path]) == 3
     end
     config.local_feeds = []
   end
