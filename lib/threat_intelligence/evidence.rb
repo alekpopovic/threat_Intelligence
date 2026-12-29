@@ -36,5 +36,34 @@ module ThreatIntelligence
         end
       end
     end
+
+    attr_reader :score, :status, :age
+
+    def initialize(name, data, now: Time.now.to_i, max_age: ThreatIntelligence.config.max_age)
+      @score = data[:reputation_score]
+      abuse = data[:abuse_confidence_score]
+      @score = 100 - abuse if abuse.is_a?(Numeric)
+      @status = evidence_status(name, data, @score, now, max_age)
+      @score = nil unless @status == "scored"
+    end
+
+    private
+
+    def evidence_status(name, data, value, now, max_age)
+      return data[:status] if %w[disabled skipped].include?(data[:status])
+      return "failed" if data[:error] || data[:status] == "failed"
+      date = data[:last_analysis_date]
+      return "failed" unless date.nil? || (date.is_a?(Integer) && date.between?(0, now))
+
+      return "contextual" if [:otx, :misp].include?(name) || data[:status] == "contextual"
+      return "unmatched" if data[:matched] == false
+      return "inconclusive" if value.nil?
+      return "failed" unless value.is_a?(Numeric) && value.real? && (0..100).cover?(value)
+
+      @age = now - date if date
+      return "expired" if @age && @age > max_age
+
+      "scored"
+    end
   end
 end

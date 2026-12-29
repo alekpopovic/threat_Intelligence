@@ -14,3 +14,12 @@ RSpec.describe(ThreatIntelligence::Evidence) do
     end
   end
 end
+
+RSpec.describe("Evidence normalization") do
+  it "converts abuse confidence and strips expired scores" do
+    evidence = ThreatIntelligence::Evidence.new(:abuseipdb, { abuse_confidence_score: 80 })
+    expect(evidence.score).to(eq(20))
+    old = ThreatIntelligence::Evidence.new(:other, { last_analysis_date: 1, reputation_score: 80 }, now: 50, max_age: 40)
+    expect([old.age, old.status, old.score]).to(eq([49, "expired", nil]))
+  end
+end

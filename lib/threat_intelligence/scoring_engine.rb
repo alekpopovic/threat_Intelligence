@@ -13,10 +13,9 @@ module ThreatIntelligence
       statuses = {}
       now = Time.now.to_i
       providers.each do |name, data|
-        value = data[:reputation_score]
-        abuse = data[:abuse_confidence_score]
-        value = 100 - abuse if abuse.is_a?(Numeric)
-        statuses[name] = evidence_status(name, data, value, now)
+        evidence = Evidence.new(name, data, now: now, max_age: @config.max_age)
+        value = evidence.score
+        statuses[name] = evidence.status
         reasons << "#{name} evidence expired" if statuses[name] == "expired"
         next unless statuses[name] == "scored"
 
@@ -61,24 +60,6 @@ module ThreatIntelligence
         status: status, confidence: confidence.round, conflicting_evidence: conflict,
         provider_statuses: statuses, providers_checked: statuses.values.count { |v| !%w[disabled skipped].include?(v) },
         providers_eligible: eligible.size, providers_available: count, reasons: reasons }
-    end
-
-    private
-
-    def evidence_status(name, data, value, now)
-      return data[:status] if %w[disabled skipped].include?(data[:status])
-      return "failed" if data[:error] || data[:status] == "failed"
-      date = data[:last_analysis_date]
-      return "failed" unless date.nil? || (date.is_a?(Integer) && date.between?(0, now))
-
-      return "contextual" if [:otx, :misp].include?(name) || data[:status] == "contextual"
-      return "unmatched" if data[:matched] == false
-      return "inconclusive" if value.nil?
-      return "failed" unless value.is_a?(Numeric) && value.real? && (0..100).cover?(value)
-
-      return "expired" if date && now - date > @config.max_age
-
-      "scored"
     end
   end
 end
