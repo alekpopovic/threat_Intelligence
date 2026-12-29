@@ -2,9 +2,13 @@
 
 module ThreatIntelligence
   class Result < Hash
+    SCHEMA_VERSION = "1.0"
+    SCHEMA_PATH = File.expand_path("report-v1.json", __dir__)
+
     def initialize(attributes)
       super()
       merge!(attributes)
+      self[:schema_version] = SCHEMA_VERSION
     end
 
     def risk_level

@@ -99,6 +99,8 @@ jobs:
           ruby spec/integration/jobs.rb
           gem install sqlite3 -v "~> 2.0" --no-document
           ruby spec/integration/sqlite.rb
+          gem install json_schemer -v "~> 2.5" --no-document
+          ruby spec/integration/schema.rb
       - name: Validate STIX 2.1 export independently
         if: matrix.ruby == '3.4'
         run: |

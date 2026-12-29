@@ -31,6 +31,7 @@ module ThreatIntelligence
 
     def generate_single_report(result)
       report = {
+        schema_version: Result::SCHEMA_VERSION,
         generated_at: Time.now.iso8601,
         summary: generate_summary(result),
         details: result,
@@ -43,7 +44,7 @@ module ThreatIntelligence
     def generate_bulk_report(results)
       summary = empty_summary
       results.each { |row| count_row(summary, row) }
-      format_report(generated_at: Time.now.iso8601, total_analyzed: results.size, summary: summary, results: results)
+      format_report(schema_version: Result::SCHEMA_VERSION, generated_at: Time.now.iso8601, total_analyzed: results.size, summary: summary, results: results)
     end
 
     def stream(rows, io, format:)
@@ -61,7 +62,7 @@ module ThreatIntelligence
           count_row(summary, row)
           count += 1
         end
-        metadata = JSON.generate(generated_at: Time.now.iso8601, total_analyzed: count, summary: summary)
+        metadata = JSON.generate(schema_version: Result::SCHEMA_VERSION, generated_at: Time.now.iso8601, total_analyzed: count, summary: summary)
         io << "]," << metadata.delete_prefix("{") << "\n"
       when "jsonl"
         rows.each { |row| io.puts(row.to_json) }

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ThreatIntelligence report or JSONL record v1",
+  "type": "object",
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "generated_at": {"type": "string", "format": "date-time"}
+  },
+  "oneOf": [
+    {"$ref": "#/$defs/row"},
+    {
+      "required": ["summary", "details", "generated_at", "recommendations"],
+      "properties": {
+        "summary": {
+          "type": "object",
+          "required": ["verdict", "requires_review"],
+          "properties": {
+            "verdict": {"enum": ["unknown", "low_risk", "inconclusive", "suspicious", "malicious"]},
+            "requires_review": {"type": "boolean"}
+          }
+        },
+        "details": {"$ref": "#/$defs/row"},
+        "recommendations": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    {
+      "required": ["summary", "results", "total_analyzed", "generated_at"],
+      "properties": {
+        "total_analyzed": {"type": "integer", "minimum": 0},
+        "summary": {"type": "object", "required": ["critical","high","medium","low","unknown","errors"], "additionalProperties": {"type":"integer","minimum":0}},
+        "results": {"type":"array","items":{"$ref":"#/$defs/row"}}
+      }
+    }
+  ],
+  "$defs": {
+    "percent": {"type":"number","minimum":0,"maximum":100},
+    "row": {
+      "type": "object",
+      "required": ["schema_version","status"],
+      "anyOf": [{"required":["error"]},{"required":["reputation"]}],
+      "properties": {
+        "schema_version": {"const":"1.0"},
+        "status": {"enum":["success","unknown","failed","partial"]},
+        "error": {"type":"string"},
+        "providers": {"type":"object","additionalProperties":{"type":"object"}},
+        "domain_reputation": {"anyOf":[{"type":"null"},{"$ref":"#/$defs/row"}]},
+        "reputation": {
+          "type":"object",
+          "required":["risk_level","confidence","coverage","overall_score","risk_score"],
+          "properties":{
+            "risk_level":{"enum":["critical","high","medium","low","unknown"]},
+            "confidence":{"$ref":"#/$defs/percent"},
+            "coverage":{"$ref":"#/$defs/percent"},
+            "risk_score":{"anyOf":[{"type":"null"},{"$ref":"#/$defs/percent"}]},
+            "overall_score":{"anyOf":[{"type":"null"},{"$ref":"#/$defs/percent"}]}
+          }
+        }
+      }
+    }
+  }
+}
