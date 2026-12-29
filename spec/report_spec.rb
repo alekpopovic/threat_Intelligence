@@ -100,3 +100,15 @@ RSpec.describe("HTML reports") do
     expect(html).not_to(include("<img>"))
   end
 end
+
+RSpec.describe("Markdown reports") do
+  it "keeps arbitrary provider text in a single escaped table cell" do
+    row = { error: "bad|\n<script>[link](test)" }
+    renderer = ThreatIntelligence::ReportGenerator.new
+    text = renderer.generate(row, format: :md)
+    expect(text).to(eq(renderer.generate([row], format: :markdown)))
+    expect(text.lines.size).to(eq(5))
+    expect(text).to(include("&#124;", "&#60;script"))
+    expect(text).not_to(include("[link]"))
+  end
+end

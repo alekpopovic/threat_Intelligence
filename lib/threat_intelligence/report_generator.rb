@@ -6,7 +6,7 @@ module ThreatIntelligence
   class ReportGenerator
     include HTMLReport
 
-    FORMATS = %w[json jsonl csv yaml html stix].freeze
+    FORMATS = %w[json jsonl csv yaml html stix markdown md].freeze
 
     def generate(analysis_result, format: :json)
       rows = analysis_result.is_a?(Array) ? analysis_result : [analysis_result]
@@ -15,6 +15,7 @@ module ThreatIntelligence
       when "csv" then return csv(rows)
       when "stix" then return stix(rows)
       when "yaml" then return YAML.dump(JSON.parse(generate(analysis_result)))
+      when "md", "markdown" then return markdown(rows)
       when "html" then return html_report(rows)
       when "json" then nil
       else raise ArgumentError, "Unsupported format"
@@ -72,6 +73,22 @@ module ThreatIntelligence
     private
 
     CSV_FIELDS = [:target, :status, :risk_level, :reputation_score, :confidence, :message].freeze
+
+    def markdown(rows)
+      lines = ["# Threat Intelligence", "", "| Target | Status | Risk | Verdict | Review | Confidence | Notes |",
+               "|---|---|---|---|---|---|---|"]
+      rows.each do |row|
+        summary = generate_summary(row)
+        notes = [summary[:message], *generate_recommendations(row)].compact.join(" ")
+        cells = [summary[:target], summary[:status], summary[:risk_level], summary[:verdict],
+                 summary[:requires_review], summary[:confidence], notes]
+        fields = cells.map do |cell|
+          cell.to_s.gsub(/[[:cntrl:]]/, " ").gsub(/[^[:alnum:] .-]/) { |char| "&##{char.ord};" }
+        end
+        lines << "| #{fields.join(" | ")} |"
+      end
+      lines.join("\n") + "\n"
+    end
 
     def empty_summary
       %w[critical high medium low unknown errors].to_h { |key| [key, 0] }
