@@ -160,3 +160,12 @@ RSpec.describe("Conflict escalation") do
     expect { config.validate! }.to raise_error(ArgumentError)
   end
 end
+
+RSpec.describe("Scoring metadata") do
+  it "records effective settings independently of later configuration changes" do
+    config = ThreatIntelligence::Config.new
+    result = ThreatIntelligence::ScoringEngine.new(config).evaluate({})
+    config.thresholds[0] = 1
+    expect(result).to include(scoring_version: "1.3", thresholds: [20, 50, 80], profile: :balanced)
+  end
+end

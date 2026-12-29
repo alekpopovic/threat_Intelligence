@@ -2,6 +2,8 @@
 
 module ThreatIntelligence
   class ScoringEngine
+    VERSION = "1.3"
+
     def initialize(config)
       @config = config
     end
@@ -80,7 +82,9 @@ module ThreatIntelligence
         end
         entry
       end
-      { conflict_sources: conflict_sources, spread: spread, explanation: explanation, overall_score: score, risk_level: level, risk_score: score && (100 - score).round(2),
+      { scoring_version: VERSION, profile: @config.scoring_profile, thresholds: @config.thresholds.dup,
+        minimum_sources: @config.min_sources, conflict_threshold: @config.conflict_threshold,
+        conflict_sources: conflict_sources, spread: spread, explanation: explanation, overall_score: score, risk_level: level, risk_score: score && (100 - score).round(2),
         coverage: coverage.round, evidence_quality: quality, dated_sources: freshness.size,
         status: status, confidence: confidence.round, conflicting_evidence: conflict,
         provider_statuses: statuses, providers_checked: statuses.values.count { |v| !%w[disabled skipped].include?(v) },
