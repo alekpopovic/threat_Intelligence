@@ -104,3 +104,20 @@ RSpec.describe("Age weighting") do
     expect(engine.evaluate(sources)[:overall_score]).to(eq(60))
   end
 end
+
+RSpec.describe("Scoring profiles") do
+  it "uses different thresholds, minimums and independent custom settings" do
+    config = ThreatIntelligence::Config.new
+    engine = ThreatIntelligence::ScoringEngine.new(config)
+    scores = { a: { reputation_score: 45 }, b: { reputation_score: 45 } }
+    config.scoring_profile = :strict
+    expect(engine.evaluate(scores.slice(:a))[:risk_level]).to(eq("unknown"))
+    expect(engine.evaluate(scores)[:risk_level]).to(eq("high"))
+    config.scoring_profile = :conservative
+    expect(engine.evaluate(scores)[:risk_level]).to(eq("medium"))
+    config.scoring_profile = :custom
+    config.thresholds = [50, 60, 80]
+    expect(engine.evaluate(scores)[:risk_level]).to(eq("critical"))
+    expect { config.scoring_profile = :invalid }.to(raise_error(ArgumentError))
+  end
+end

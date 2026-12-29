@@ -44,8 +44,7 @@ module ThreatIntelligence
       @blocklist = []
       @brands = []
       @signal_weights = {}
-      @thresholds = [20, 50, 80]
-      @min_sources = 1
+      self.scoring_profile = :balanced
       @max_age = 30 * 86_400
       @virustotal_api_key = ENV["VIRUSTOTAL_API_KEY"]
       @abuseipdb_api_key = ENV["ABUSEIPDB_API_KEY"]
@@ -57,6 +56,23 @@ module ThreatIntelligence
       @timeout = 10
       @rate_limit_per_minute = 60
       @log_level = Logger::INFO
+    end
+
+    PROFILES = {
+      balanced: [1, [20, 50, 80].freeze].freeze,
+      strict: [2, [30, 60, 90].freeze].freeze,
+      conservative: [2, [10, 40, 80].freeze].freeze,
+    }.freeze
+
+    attr_reader :scoring_profile
+
+    def scoring_profile=(name)
+      unless name == :custom
+        minimum, thresholds = PROFILES.fetch(name) { raise ArgumentError, "Invalid scoring profile" }
+        @thresholds = thresholds.dup
+        @min_sources = minimum
+      end
+      @scoring_profile = name
     end
 
     def enabled?(name)
