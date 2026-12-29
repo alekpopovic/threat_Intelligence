@@ -17,6 +17,7 @@ require "net/http"
 require "redis"
 require "resolv"
 require "securerandom"
+require "set"
 require "time"
 require "uri"
 

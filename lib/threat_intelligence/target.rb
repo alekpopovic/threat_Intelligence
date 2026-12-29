@@ -26,6 +26,11 @@ module ThreatIntelligence
         ""
       end
 
+      def policy_host(value)
+        host = normalize(value.strip)
+        ip(host)&.to_s || host
+      end
+
       def domain?(value)
         labels = value.split(".", -1)
         value.bytesize <= 253 && labels.size >= 2 && labels.last.match?(/[a-z]/i) &&

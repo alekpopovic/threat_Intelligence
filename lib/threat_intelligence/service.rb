@@ -4,6 +4,8 @@ module ThreatIntelligence
   class Service
     def initialize(config: ThreatIntelligence.config, registry: nil)
       @config = config.validate!
+      @blocked = config.blocklist.map { |item| Target.policy_host(item) }.to_set
+      @allowed = config.allowlist.map { |item| Target.policy_host(item) }.to_set
       @registry = registry || Registry.new
       unless registry
         Clients::Feed::TYPES.each do |name, types|
@@ -131,11 +133,11 @@ module ThreatIntelligence
     end
 
     def listed?(host)
-      @config.blocklist.include?(host) || @config.allowlist.include?(host)
+      @blocked.include?(host) || @allowed.include?(host)
     end
 
     def listed(host)
-      blocked = @config.blocklist.include?(host)
+      blocked = @blocked.include?(host)
       { (Target.ip(host) ? :ip : :domain) => host, policy: blocked ? "block" : "allow", reputation: {} }
     end
 
