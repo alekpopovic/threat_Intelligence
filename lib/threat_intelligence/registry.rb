@@ -18,20 +18,20 @@ module ThreatIntelligence
       @entries.keys.select { |name| @entries.fetch(name).first.include?(type) }
     end
 
-    def query(type, value, deadline: Deadline.new)
-      # @type var results: Hash[Symbol, data]
-      results = {}
-      @entries.each do |name, (types, client)|
-        next unless types.include?(type)
+    def lookup(name, type, value)
+      types, client = @entries.fetch(name)
+      raise ArgumentError unless types.include?(type)
 
-        begin
-          evidence = deadline.call { client.lookup(type, value) }
-          results[name] = evidence.is_a?(Hash) ? evidence : { error: "Invalid evidence", error_type: "InvalidResponseError" }
-        rescue StandardError
-          results[name] = { error: "Provider unavailable", error_type: "ProviderUnavailable" }
-        end
-      end
-      results
+      evidence = client.lookup(type, value)
+      evidence.is_a?(Hash) ? evidence : { error: "Invalid evidence", error_type: "InvalidResponseError" }
+    rescue Timeout::Error
+      { error: "Provider timed out", error_type: "ProviderTimeout" }
+    rescue StandardError
+      { error: "Provider unavailable", error_type: "ProviderUnavailable" }
+    end
+
+    def query(type, value, deadline: Deadline.new)
+      names_for(type).to_h { |name| [name, deadline.call { lookup(name, type, value) }] }
     end
 
     def close

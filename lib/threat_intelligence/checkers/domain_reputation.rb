@@ -9,7 +9,7 @@ module ThreatIntelligence
         @url_classifier = URLClassifier.new(config: config)
       end
 
-      def check(domain, deadline: Deadline.new)
+      def check(domain, deadline: Deadline.new, vt: nil)
         domain = domain.to_s.strip.downcase
 
         return { error: "Invalid domain format" } unless Target.domain?(domain)
@@ -18,7 +18,7 @@ module ThreatIntelligence
           return { domain: domain, reputation: Reputation.summarize }
         end
 
-        vt = deadline.call { @vt_client.analyze_domain(domain) }
+        vt ||= deadline.call { @vt_client.analyze_domain(domain) }
         {
           domain: domain,
           timestamp: Time.now.iso8601,

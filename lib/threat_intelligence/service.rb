@@ -6,6 +6,7 @@ module ThreatIntelligence
       @config = config.validate!
       @blocked = config.blocklist.map { |item| Target.policy_host(item) }.to_set
       @allowed = config.allowlist.map { |item| Target.policy_host(item) }.to_set
+      @executor = Concurrent::FixedThreadPool.new(config.provider_concurrency) if config.provider_concurrency > 1
       @registry = registry || Registry.new
       unless registry
         Clients::Feed::TYPES.each do |name, types|
@@ -27,6 +28,8 @@ module ThreatIntelligence
     end
 
     def close
+      @executor&.shutdown
+      @executor&.wait_for_termination
       @registry.close
       @vt.close
       @abuse.close
@@ -88,11 +91,13 @@ module ThreatIntelligence
           return data
         end
       end
-      return @ip_checker.check(target, deadline: deadline).merge(additional: @registry.query(:ip, target, deadline: deadline)) if Target.ip(target)
+      if Target.ip(target)
+        evidence = collect(:ip, target, deadline, virustotal: -> { @vt.analyze_ip(target) }, abuseipdb: -> { @abuse.check_ip(target) })
+        return @ip_checker.check(target, vt: evidence.delete(:virustotal), abuse: evidence.delete(:abuseipdb)).merge(additional: evidence)
+      end
       if Target.domain?(target)
-        result = @domain_checker.check(target, deadline: deadline)
-        result[:additional] = @registry.query(:domain, target, deadline: deadline)
-        return result
+        evidence = collect(:domain, target, deadline, virustotal: -> { @vt.analyze_domain(target) })
+        return @domain_checker.check(target, deadline: deadline, vt: evidence.delete(:virustotal)).merge(additional: evidence)
       end
 
       { error: "Unable to determine target type" }
@@ -114,10 +119,11 @@ module ThreatIntelligence
       local = @config.offline || Target.private_host?(host, @config)
       uri.fragment = nil
       skip = local || (uri.query && !@config.share_query) || (!@config.share_path && uri.path != "/")
-      vt = skip ? {} : deadline.call { @vt.analyze_url(uri.to_s) }
+      evidence = skip ? {} : collect(:url, uri.to_s, deadline, virustotal: -> { @vt.analyze_url(uri.to_s) })
+      vt = evidence.delete(:virustotal) || {}
       {
         url: Target.redact(uri, hide_path: @config.redact_paths),
-        additional: skip ? {} : @registry.query(:url, uri.to_s, deadline: deadline),
+        additional: evidence,
         timestamp: Time.now.iso8601,
         classification: @url_classifier.classify(url),
         reputation: Reputation.summarize(vt[:reputation_score]),
@@ -130,7 +136,8 @@ module ThreatIntelligence
       result = { type => value, reputation: {}, timestamp: Time.now.iso8601 }
       return result if @config.offline
 
-      result.merge(virustotal: deadline.call { @vt.indicator(type, value) }, additional: @registry.query(type, value, deadline: deadline))
+      evidence = collect(type, value, deadline, virustotal: -> { @vt.indicator(type, value) })
+      result.merge(virustotal: evidence.delete(:virustotal), additional: evidence)
     end
 
     def listed?(host)
@@ -171,6 +178,25 @@ module ThreatIntelligence
     end
 
     private
+
+    def collect(type, value, deadline, **jobs)
+      @registry.names_for(type).each do |name|
+        jobs[name] = -> { @registry.lookup(name, type, value) }
+      end
+      return jobs.transform_values { |job| deadline.call(&job) } unless @executor
+
+      tasks = jobs.transform_values { |job| Concurrent::Future.execute(executor: @executor) { deadline.call(&job) } }
+      tasks.transform_values do |task|
+        deadline.call { task.wait } unless task.complete?
+        if task.fulfilled?
+          task.value
+        elsif task.rejected?
+          { error: "Provider unavailable", error_type: "ProviderUnavailable" }
+        else
+          { error: "Analysis deadline exceeded", error_type: "DeadlineExceeded" }
+        end
+      end
+    end
 
     def worker_result(task)
       task.value!

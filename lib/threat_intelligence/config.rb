@@ -13,11 +13,13 @@ module ThreatIntelligence
       :cache_ttl,
       :timeout,
       :analysis_timeout,
+      :provider_concurrency,
       :rate_limit_per_minute,
       :log_level
 
     def initialize
       @offline = false
+      @provider_concurrency = 1
       @share_query = false
       @share_path = true
       @redact_paths = false
@@ -69,6 +71,7 @@ module ThreatIntelligence
     end
 
     def validate!
+      raise ArgumentError, "Invalid provider concurrency" unless provider_concurrency.is_a?(Integer) && (1..32).cover?(provider_concurrency)
       [cache_ttl, rate_limit_per_minute, max_input_bytes, max_response_bytes, min_sources, max_age].each do |n|
         raise ArgumentError, "Expected positive integer" unless n.is_a?(Integer) && n.positive?
       end

@@ -8,7 +8,7 @@ module ThreatIntelligence
         @abuseipdb_client = abuse_client
       end
 
-      def check(ip, deadline: Deadline.new)
+      def check(ip, deadline: Deadline.new, vt: nil, abuse: nil)
         address = Target.ip(ip.to_s.strip)
 
         return { error: "Invalid IP address format" } unless address
@@ -17,8 +17,8 @@ module ThreatIntelligence
 
         return { ip: ip, is_private: true, reputation: Reputation.summarize } if Target.local?(address)
 
-        vt = deadline.call { @vt_client.analyze_ip(ip) }
-        abuse = deadline.call { @abuseipdb_client.check_ip(ip) }
+        vt ||= deadline.call { @vt_client.analyze_ip(ip) }
+        abuse ||= deadline.call { @abuseipdb_client.check_ip(ip) }
         confidence = abuse[:abuse_confidence_score]
         {
           ip: ip,
