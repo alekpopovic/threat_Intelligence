@@ -64,3 +64,15 @@ RSpec.describe("Transport errors") do
     end
   end
 end
+
+RSpec.describe("Retry jitter") do
+  it "spreads local retry delays and honors explicit cooldowns" do
+    client = ThreatIntelligence::Clients::VirusTotal.new
+    allow(client).to(receive(:rand).and_return(0.0, 0.5))
+    expect(client.send(:retry_delay, nil, 1)).to(eq(0.1))
+    expect(client.send(:retry_delay, nil, 1)).to(be_within(0.0001).of(0.15))
+    expect(client.send(:retry_delay, "7", 2)).to(eq(7))
+  ensure
+    client&.close
+  end
+end

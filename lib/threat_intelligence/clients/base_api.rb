@@ -100,6 +100,7 @@ module ThreatIntelligence
           delay = retry_delay(retry_after, attempts)
           if attempts < @config.retries && delay <= @timeout
             attempts += 1
+            observe(:retry, delay: delay)
             sleep(delay)
             retry
           end
@@ -128,7 +129,7 @@ module ThreatIntelligence
       end
 
       def retry_delay(header, attempts)
-        return 0.1 * (2**attempts) unless header
+        return 0.1 * (2**attempts) * (0.5 + rand * 0.5) unless header
         return header.to_i if header.match?(/\A\d+\z/)
 
         [Time.httpdate(header) - Time.now, 0].max
