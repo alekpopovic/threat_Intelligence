@@ -65,6 +65,7 @@ module ThreatIntelligence
   class LocalFeed
     def initialize: (Array[String]) -> void
     def size: () -> Integer
+    def write_jsonl: (untyped) -> untyped
     def lookup: (Symbol, String) -> data?
   end
 

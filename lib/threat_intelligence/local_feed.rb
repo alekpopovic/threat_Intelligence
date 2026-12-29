@@ -29,6 +29,17 @@ module ThreatIntelligence
         sources: active.map { |e| e[:source].dup }.uniq }
     end
 
+    def write_jsonl(io)
+      @entries.each do |(type, value), records|
+        literal = type == :cidr ? "#{value}/#{value.prefix}" : value
+        records.each do |record|
+          expiry = record[:expires_at]
+          io.puts(JSON.generate(type: type, value: literal, source: record[:source],
+            reputation_score: record[:score], expires_at: expiry && Time.at(expiry).utc.iso8601))
+        end
+      end
+    end
+
     private
 
     def import(path, index)

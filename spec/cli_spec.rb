@@ -38,3 +38,24 @@ RSpec.describe("CLI input and formats") do
     end
   end
 end
+
+RSpec.describe("CLI automation") do
+  it "imports a network, explains a result on stderr and sets the threshold exit" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "local.csv")
+      out = File.join(dir, "out.jsonl")
+      File.write(path, "type,value\ncidr,192.0.2.0/24\n")
+      expect { ThreatIntelligence::CLI.run(["feeds", "import", path, "--output", out]) }.to(output(/indicators/).to_stdout)
+      args = ["check", "192.0.2.4", "--offline", "--feed", out, "--fail-on", "high",
+              "--timeout", "1.5", "--explain", "--progress"]
+      expect do
+        expect { ThreatIntelligence::CLI.run(args) }.to(raise_error(SystemExit) { |e| expect(e.status).to(eq(3)) })
+      end.to(output(/critical/).to_stdout.and(output(/local_feed.*Completed 1/m).to_stderr))
+    end
+  end
+
+  it "refuses to clear a cache without confirmation" do
+    expect(Redis).not_to(receive(:new))
+    expect { ThreatIntelligence::CLI.run(["cache", "clear"]) }.to(raise_error(SystemExit))
+  end
+end
