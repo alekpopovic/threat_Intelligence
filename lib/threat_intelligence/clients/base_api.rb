@@ -11,7 +11,7 @@ module ThreatIntelligence
         @locks = Array.new(64) { Mutex.new }
         limit = options.fetch(:limit, config.rate_limit_per_minute)
         @rate_limiter = if config.distributed && !config.offline
-          DistributedLimiter.new(config.redis_url, @provider, limit)
+          DistributedLimiter.new(config.redis_url, @provider, limit, namespace: config.redis_namespace)
         else
           RateLimiter.new(limit)
         end
@@ -37,7 +37,7 @@ module ThreatIntelligence
         when :virustotal then @config.virustotal_api_key
         when :abuseipdb then @config.abuseipdb_api_key
         end
-        cache_key = "threat_intelligence:v4:#{Digest::SHA256.hexdigest(["verified", identity, cache_key].to_json)}"
+        cache_key = "#{@config.cache_prefix}#{Digest::SHA256.hexdigest(["verified", identity, cache_key].to_json)}"
         @locks[cache_key.hash % @locks.size].synchronize do
           cached = @cache.get(cache_key)
           observe(cached.is_a?(Hash) ? :cache_hit : :cache_miss)

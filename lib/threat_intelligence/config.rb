@@ -10,6 +10,7 @@ module ThreatIntelligence
       :urlscan_api_key,
       :shodan_api_key,
       :redis_url,
+      :redis_namespace,
       :cache_ttl,
       :cache_capacity,
       :local_feeds,
@@ -55,6 +56,7 @@ module ThreatIntelligence
       @abuseipdb_api_key = ENV["ABUSEIPDB_API_KEY"]
       @urlscan_api_key = ENV["URLSCAN_API_KEY"]
       @shodan_api_key = ENV["SHODAN_API_KEY"]
+      @redis_namespace = ENV.fetch("TI_REDIS_NAMESPACE", "threat_intelligence")
       @redis_url = ENV["REDIS_URL"]
       @cache_capacity = 1024
       @cache_ttl = 3600 # 1 hour
@@ -96,7 +98,14 @@ module ThreatIntelligence
       "#<ThreatIntelligence::Config offline=#{offline}>"
     end
 
+    def cache_prefix
+      "#{redis_namespace}:v4:"
+    end
+
     def validate!
+      unless redis_namespace.is_a?(String) && redis_namespace.match?(/\A[a-zA-Z0-9_-]{1,64}\z/)
+        raise ArgumentError, "Invalid Redis namespace"
+      end
       raise ArgumentError, "Invalid storage" unless [:memory, :sqlite].include?(storage)
       if storage == :sqlite && !(database_path.is_a?(String) && !database_path.strip.empty?)
         raise ArgumentError, "SQLite requires database_path"

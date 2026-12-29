@@ -44,9 +44,9 @@ module ThreatIntelligence
       return 0
     LUA
 
-    def initialize(url, provider, limit)
+    def initialize(url, provider, limit, namespace: "threat_intelligence")
       @redis = Redis.new(url: url)
-      @key = "threat_intelligence:quota:#{provider}"
+      @key = "#{namespace}:quota:#{provider}"
       @limit = limit
     end
 

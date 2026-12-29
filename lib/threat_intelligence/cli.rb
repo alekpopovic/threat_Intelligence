@@ -74,8 +74,8 @@ module ThreatIntelligence
         raise ArgumentError if config.offline || !config.redis_url || config.cache_store
 
         redis = Redis.new(url: config.redis_url)
-        deleted = redis.scan_each(match: "threat_intelligence:v4:*").sum do |key|
-          key.match?(/\Athreat_intelligence:v4:[a-f0-9]{64}\z/) ? redis.del(key) : 0
+        deleted = redis.scan_each(match: "#{config.cache_prefix}*").sum do |key|
+          key.match?(/\A#{Regexp.escape(config.cache_prefix)}[a-f0-9]{64}\z/) ? redis.del(key) : 0
         end
         puts JSON.generate(deleted: deleted)
       ensure
@@ -89,7 +89,7 @@ module ThreatIntelligence
         if command != "config" && config.redis_url && !config.offline
           redis = Redis.new(url: config.redis_url)
           info[:redis_alive] = redis.ping == "PONG"
-          info[:cache_entries] = redis.scan_each(match: "threat_intelligence:v4:*").count if command == "cache"
+          info[:cache_entries] = redis.scan_each(match: "#{config.cache_prefix}*").count if command == "cache"
         end
         puts JSON.pretty_generate(info)
       ensure

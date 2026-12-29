@@ -79,3 +79,20 @@ RSpec.describe("Administrative CLI") do
     expect { ThreatIntelligence::CLI.run(["benchmark"]) }.to(output(/rows_per_second/).to_stdout)
   end
 end
+
+RSpec.describe("Cache namespaces") do
+  it "rejects glob syntax and refuses to delete keys from other tenants" do
+    config = ThreatIntelligence::Config.new
+    config.redis_url = "redis://localhost"
+    config.redis_namespace = "*"
+    expect { config.validate! }.to(raise_error(ArgumentError))
+    config.redis_namespace = "app-A"
+    allow(ThreatIntelligence).to(receive(:config).and_return(config))
+    own = "app-A:v4:#{"1" * 64}"
+    redis = double(close: nil)
+    allow(Redis).to(receive(:new).and_return(redis))
+    expect(redis).to(receive(:scan_each).with(match: "app-A:v4:*").and_return([own, own.sub("app-A", "app-B")]))
+    expect(redis).to(receive(:del).once.with(own).and_return(1))
+    expect { ThreatIntelligence::CLI.run(["cache", "clear", "--yes"]) }.to(output(/deleted/).to_stdout)
+  end
+end
