@@ -33,10 +33,23 @@ module ThreatIntelligence
       eligible = statuses.reject do |name, status|
         [:otx, :misp].include?(name) || %w[disabled skipped contextual].include?(status)
       end
-      count = scores.size
-      conflict = count > 1 && scores.values.max - scores.values.min >= 50
+      group = lambda do |name|
+        shared = @config.provider_options.dig(name, :source_group)
+        shared ? [:shared, shared.to_s] : [:source, name]
+      end
+      groups = scores.keys.group_by(&group)
+      groups.each_value do |members|
+        next if members.one?
+
+        values = weights.values_at(*members)
+        factor = values.max.fdiv(values.sum)
+        members.each { |name| weights[name] *= factor }
+      end
+      count = groups.size
+      eligible_count = eligible.keys.map(&group).uniq.size
+      conflict = scores.size > 1 && scores.values.max - scores.values.min >= 50
       reasons << "Providers disagree" if conflict
-      coverage = 100 * count.fdiv([eligible.size, @config.min_sources].max)
+      coverage = 100 * count.fdiv([eligible_count, @config.min_sources].max)
       quality = (100 * freshness.sum / freshness.size).round unless freshness.empty?
       confidence = conflict ? coverage / 2 : coverage
       score = nil
@@ -50,7 +63,7 @@ module ThreatIntelligence
       failed = statuses.values.count("failed")
       status = if count.zero?
         failed.positive? ? "failed" : "unknown"
-      elsif count < eligible.size || score.nil? || failed.positive?
+      elsif scores.size < eligible.size || score.nil? || failed.positive?
         "partial"
       else
         "success"
@@ -69,7 +82,7 @@ module ThreatIntelligence
         coverage: coverage.round, evidence_quality: quality, dated_sources: freshness.size,
         status: status, confidence: confidence.round, conflicting_evidence: conflict,
         provider_statuses: statuses, providers_checked: statuses.values.count { |v| !%w[disabled skipped].include?(v) },
-        providers_eligible: eligible.size, providers_available: count, reasons: reasons }
+        providers_eligible: eligible.size, providers_available: scores.size, independent_sources: count, reasons: reasons }
     end
   end
 end

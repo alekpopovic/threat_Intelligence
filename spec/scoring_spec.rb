@@ -134,3 +134,17 @@ RSpec.describe("Evidence reliability") do
     end
   end
 end
+
+RSpec.describe("Source groups") do
+  it "counts mirrors once toward coverage, weight and quorum" do
+    config = ThreatIntelligence::Config.new
+    config.provider_options = { a: { source_group: :origin }, b: { source_group: "origin" } }
+    config.min_sources = 2
+    engine = ThreatIntelligence::ScoringEngine.new(config.validate!)
+    rows = { a: { reputation_score: 10 }, b: { reputation_score: 10 } }
+    expect(engine.evaluate(rows)).to include(overall_score: nil, coverage: 50, independent_sources: 1)
+    expect(engine.evaluate(rows.merge(c: { reputation_score: 90 }))[:overall_score]).to eq(50)
+    config.provider_options[:a][:source_group] = ""
+    expect { config.validate! }.to raise_error(ArgumentError)
+  end
+end

@@ -160,6 +160,9 @@ module ThreatIntelligence
       provider_options.each do |name, options|
         raise ArgumentError, "Invalid provider" unless name.is_a?(Symbol) && options.is_a?(Hash)
         raise ArgumentError, "Invalid limit" unless options.fetch(:limit, 1).is_a?(Integer)
+        if options.key?(:source_group) && !options[:source_group].to_s.match?(/\A[a-z0-9_-]{1,64}\z/i)
+          raise ArgumentError, "Invalid source group"
+        end
         reliability = options.fetch(:reliability, 1)
         unless reliability.is_a?(Numeric) && reliability.real? && reliability.to_f.between?(0.000001, 1)
           raise ArgumentError, "Invalid provider reliability"
