@@ -10,6 +10,10 @@ module ThreatIntelligence
       @expires = @clock.call + seconds if seconds
     end
 
+    def expired?
+      !!@expires && @clock.call >= @expires
+    end
+
     def call(&block)
       return invoke(&block) unless @expires
 

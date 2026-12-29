@@ -17,6 +17,7 @@ module ThreatIntelligence
       :analysis_timeout,
       :evidence_half_life,
       :provider_concurrency,
+      :provider_queue_size,
       :rate_limit_per_minute,
       :log_level
 
@@ -24,6 +25,7 @@ module ThreatIntelligence
       @offline = false
       @local_feeds = []
       @provider_concurrency = 1
+      @provider_queue_size = 128
       @share_query = false
       @share_path = true
       @redact_paths = false
@@ -92,6 +94,7 @@ module ThreatIntelligence
     end
 
     def validate!
+      raise ArgumentError, "Invalid provider queue size" unless provider_queue_size.is_a?(Integer) && provider_queue_size.positive?
       unless evidence_half_life.nil? || (evidence_half_life.is_a?(Integer) && evidence_half_life.positive?)
         raise ArgumentError, "Invalid half-life"
       end

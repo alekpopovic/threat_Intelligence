@@ -7,7 +7,10 @@ module ThreatIntelligence
       @local_feed = LocalFeed.new(config.local_feeds)
       @blocked = HostList.new(config.blocklist)
       @allowed = HostList.new(config.allowlist)
-      @executor = Concurrent::FixedThreadPool.new(config.provider_concurrency) if config.provider_concurrency > 1
+      if config.provider_concurrency > 1
+        @executor = Concurrent::FixedThreadPool.new(config.provider_concurrency,
+          max_queue: config.provider_queue_size, fallback_policy: :abort)
+      end
       @registry = registry || Registry.new
       unless registry
         Clients::Feed::TYPES.each do |name, types|
@@ -199,8 +202,10 @@ module ThreatIntelligence
       end
       return jobs.transform_values { |job| deadline.call(&job) } unless @executor
 
-      tasks = jobs.transform_values { |job| Concurrent::Future.execute(executor: @executor) { deadline.call(&job) } }
+      tasks = jobs.transform_values { |job| schedule(job, deadline) }
       tasks.transform_values do |task|
+        next({ error: "Analysis deadline exceeded", error_type: "DeadlineExceeded" }) unless task
+
         deadline.call { task.wait } unless task.complete?
         if task.fulfilled?
           task.value
@@ -210,6 +215,17 @@ module ThreatIntelligence
           { error: "Analysis deadline exceeded", error_type: "DeadlineExceeded" }
         end
       end
+    end
+
+    def schedule(job, deadline)
+      return if deadline.expired?
+
+      Concurrent::Future.execute(executor: @executor) { deadline.call(&job) }
+    rescue Concurrent::RejectedExecutionError
+      raise unless @executor.running?
+
+      sleep(0.001)
+      retry
     end
 
     def worker_result(task)
