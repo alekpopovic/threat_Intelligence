@@ -57,7 +57,7 @@ module ThreatIntelligence
         raise APIError, "Invalid response data" unless data["data"].is_a?(Hash)
 
         identifier = data["data"]["id"]
-        if @provider == :virustotal && identifier
+        if @provider == :virustotal && identifier && !uri.path.include?("/urls/")
           expected = uri.path.split("/").last
           aliases = data["data"]["attributes"]
           field = { 32 => "md5", 40 => "sha1" }[expected.size] if uri.path.include?("/files/")

@@ -28,3 +28,19 @@ RSpec.describe("Provider identity") do
     end
   end
 end
+
+RSpec.describe("URL lookup identity") do
+  it "accepts a canonical ID when the returned URL matches" do
+    config = ThreatIntelligence::Config.new
+    config.virustotal_api_key = "fixture"
+    config.cache_store = :memory
+    url = "https://example.org/"
+    data = { id: "a" * 64, attributes: { url: url, last_analysis_stats: { harmless: 1 } } }
+    stub_request(:get, %r{/urls/}).to_return(body: { data: data }.to_json)
+    client = ThreatIntelligence::Clients::VirusTotal.new(config: config)
+    expect(client.analyze_url(url)).to(include(reputation_score: 100))
+    expect(client.analyze_url("#{url}different")).to(have_key(:error))
+  ensure
+    client&.close
+  end
+end
