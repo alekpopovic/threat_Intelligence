@@ -49,3 +49,11 @@ RSpec.describe("Context signals") do
     expect(classifier.classify("https://example.org/help/virus")[:risk_score]).to(eq(10))
   end
 end
+
+RSpec.describe("IDN labels") do
+  it "checks combinations inside each label without combining unrelated scripts" do
+    classifier = ThreatIntelligence::URLClassifier.new
+    expect(classifier.classify("https://pаy.example.test")[:indicators]).to include("Mixed scripts")
+    expect(classifier.classify("https://тест.example.test")[:indicators]).not_to include("Mixed scripts")
+  end
+end

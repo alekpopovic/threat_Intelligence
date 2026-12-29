@@ -26,10 +26,10 @@ module ThreatIntelligence
       signals["Non-standard port"] = 10 unless [80, 443].include?(uri.port)
       registered = PublicSuffix.domain(host) unless Target.ip(host)
       label = (registered || host).split(".").first
-      unicode = Addressable::IDNA.to_unicode(label).unicode_normalize(:nfkc).downcase
-      signals["Mixed scripts"] = 35 if unicode.match?(/\p{Latin}/) && unicode.match?(/[\p{Cyrillic}\p{Greek}]/)
+      unicode = unicode_label(label)
+      signals["Mixed scripts"] = 35 if host.split(".").any? { |part| part.start_with?("xn--") && mixed?(unicode_label(part)) }
       skeleton = unicode.tr("аеорсхуіο", "aeopcxyio")
-      brands = @config.brands.map(&:downcase)
+      brands = @config.brands.map { |name| unicode_label(name) }
       if !brands.include?(unicode) && brands.any? { |brand| imitates?(unicode, skeleton, brand) }
         signals["Similar to protected brand"] = 35
       end
@@ -53,6 +53,18 @@ module ThreatIntelligence
     end
 
     private
+
+    def unicode_label(label)
+      return label.downcase if label.ascii_only? && !label.start_with?("xn--")
+
+      Addressable::IDNA.to_unicode(label).unicode_normalize(:nfkc).downcase
+    rescue ArgumentError, RangeError
+      label.downcase
+    end
+
+    def mixed?(label)
+      [/\p{Latin}/, /\p{Cyrillic}/, /\p{Greek}/].count { |script| label.match?(script) } > 1
+    end
 
     def external_redirect?(host, value)
       destination = Target.url(value)
