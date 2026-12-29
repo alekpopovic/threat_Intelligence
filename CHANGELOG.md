@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- Reproduce the 1.0.0 comparison with `sh benchmark/compare.sh` in a full Git checkout. All 16 synthetic cases retained their scores and risk levels at thresholds 20, 50 and 80. Only context and disabled-key scenarios changed from partial at 50% to success at 100%. The new verdict API marks conflicts inconclusive even when execution succeeds.
+
 - Read provider outcomes from `result.dig(:reputation, :provider_statuses)`. Disabled and contextual sources no longer dilute confidence. One valid VirusTotal score of 90 plus OTX now yields success at 100% coverage instead of partial at 50%. Risk thresholds are unchanged.
 - Bulk summaries count failed rows under errors. Worker failures emit a sanitized row and CLI exit 2. Duplicates have independent nested data.
 - Set `analysis_timeout` for a shared deadline, `redact_paths` to hide paths in output and `share_path = false` to skip non-root URL lookups. Use `enqueue_host` for host-only jobs.
