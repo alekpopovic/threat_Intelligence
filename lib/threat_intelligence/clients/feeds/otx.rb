@@ -16,7 +16,7 @@ module ThreatIntelligence
           response = request_json(uri, { "X-OTX-API-KEY" => @key })
           info = response["pulse_info"]
           count = info["count"] if info.is_a?(Hash)
-          raise APIError, "Invalid pulse count" unless count.is_a?(Integer) && count >= 0
+          raise InvalidResponseError, "Invalid pulse count" unless count.is_a?(Integer) && count >= 0
 
           { pulse_count: count }
         end

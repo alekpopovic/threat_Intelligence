@@ -27,20 +27,20 @@ module ThreatIntelligence
       def parse_response(response, ip)
         data = response["data"]
         if data.key?("ipAddress") && Target.ip(data["ipAddress"].to_s) != Target.ip(ip)
-          raise APIError, "Unrelated IP"
+          raise InvalidResponseError, "Unrelated IP"
         end
         %w[countryCode usageType isp domain].each do |field|
-          raise APIError, "Invalid AbuseIPDB field" unless data[field].nil? || data[field].is_a?(String)
+          raise InvalidResponseError, "Invalid AbuseIPDB field" unless data[field].nil? || data[field].is_a?(String)
         end
         %w[isWhitelisted isTor].each do |field|
-          raise APIError, "Invalid AbuseIPDB flag" unless [nil, true, false].include?(data[field])
+          raise InvalidResponseError, "Invalid AbuseIPDB flag" unless [nil, true, false].include?(data[field])
         end
         reports = data.fetch("totalReports", 0)
-        raise APIError, "Invalid report count" unless reports.is_a?(Integer) && reports >= 0
+        raise InvalidResponseError, "Invalid report count" unless reports.is_a?(Integer) && reports >= 0
 
         confidence = data["abuseConfidenceScore"]
         unless confidence.is_a?(Integer) && (0..100).cover?(confidence)
-          raise APIError, "Invalid AbuseIPDB confidence"
+          raise InvalidResponseError, "Invalid AbuseIPDB confidence"
         end
 
         {

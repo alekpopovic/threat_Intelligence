@@ -54,7 +54,7 @@ module ThreatIntelligence
 
       def make_request(uri, headers = {})
         data = request_json(uri, headers)
-        raise APIError, "Invalid response data" unless data["data"].is_a?(Hash)
+        raise InvalidResponseError, "Invalid response data" unless data["data"].is_a?(Hash)
 
         identifier = data["data"]["id"]
         if @provider == :virustotal && identifier && !uri.path.include?("/urls/")
@@ -62,14 +62,14 @@ module ThreatIntelligence
           aliases = data["data"]["attributes"]
           field = { 32 => "md5", 40 => "sha1" }[expected.size] if uri.path.include?("/files/")
           actual = field && aliases.is_a?(Hash) ? aliases[field] : identifier
-          raise APIError, "Unrelated indicator" unless actual == expected
+          raise InvalidResponseError, "Unrelated indicator" unless actual == expected
         end
         data
       end
 
       def request_json(uri, headers = {}, body: nil)
-        raise APIError, "Offline" if @config.offline
-        raise APIError, "Provider temporarily unavailable" if @unavailable_until.get > monotonic
+        raise ConfigurationError, "Offline" if @config.offline
+        raise ProviderUnavailable, "Provider temporarily unavailable" if @unavailable_until.get > monotonic
 
         attempts = 0
         begin
@@ -89,11 +89,11 @@ module ThreatIntelligence
           when 500..599 then raise TemporaryError, "Provider unavailable"
           when 200..299
             data = JSON.parse(content)
-            raise APIError, "Invalid response" unless data.is_a?(Hash)
+            raise InvalidResponseError, "Invalid response" unless data.is_a?(Hash)
 
             @failures.value = 0
             data
-          else raise APIError, "API request failed: #{code}"
+          else raise HTTPError, "API request failed: #{code}"
           end
         rescue TemporaryError, Timeout::Error, SocketError, SystemCallError, IOError => e
           delay = retry_delay(retry_after, attempts)
@@ -105,12 +105,15 @@ module ThreatIntelligence
           @unavailable_until.set(monotonic + [delay, 30].max) if @failures.increment >= 3 || retry_after
           raise if e.is_a?(RateLimitError)
 
-          raise APIError, "Request failed: #{e.class}"
+          raise ProviderTimeout, "Provider timed out" if e.is_a?(Timeout::Error)
+          raise ProviderUnavailable, "Provider unavailable" if e.is_a?(TemporaryError)
+
+          raise NetworkError, "Network request failed"
         end
       rescue JSON::ParserError
-        raise APIError, "Invalid JSON response"
+        raise InvalidResponseError, "Invalid JSON response"
       rescue OpenSSL::SSL::SSLError, Net::HTTPBadResponse
-        raise APIError, "Invalid transport response"
+        raise NetworkError, "Invalid transport response"
       end
 
       def observe(event, **data)
@@ -133,7 +136,7 @@ module ThreatIntelligence
       end
 
       def exchange(uri, headers, body)
-        raise APIError, "HTTPS required" unless uri.is_a?(URI::HTTPS) && !uri.userinfo
+        raise ConfigurationError, "HTTPS required" unless uri.is_a?(URI::HTTPS) && !uri.userinfo
 
         request = (body ? Net::HTTP::Post : Net::HTTP::Get).new(uri.request_uri, headers)
         request.body = body if body
@@ -143,7 +146,7 @@ module ThreatIntelligence
           content = +""
           response = http.request(request) do |res|
             res.read_body do |chunk|
-              raise APIError, "Response too large" if content.bytesize + chunk.bytesize > @config.max_response_bytes
+              raise InvalidResponseError, "Response too large" if content.bytesize + chunk.bytesize > @config.max_response_bytes
 
               content << chunk
             end
@@ -170,6 +173,13 @@ module ThreatIntelligence
     end
 
     class APIError < StandardError; end
+    class ProviderTimeout < APIError; end
+    class NetworkError < APIError; end
+    class InvalidResponseError < APIError; end
+    class ProviderUnavailable < APIError; end
+    class HTTPError < APIError; end
+    class CacheError < APIError; end
+    class ConfigurationError < APIError; end
     class TemporaryError < APIError; end
     class RateLimitError < TemporaryError; end
     class AuthenticationError < APIError; end

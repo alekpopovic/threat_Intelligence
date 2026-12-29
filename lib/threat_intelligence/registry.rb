@@ -26,9 +26,9 @@ module ThreatIntelligence
 
         begin
           evidence = deadline.call { client.lookup(type, value) }
-          results[name] = evidence.is_a?(Hash) ? evidence : { error: "Invalid evidence" }
+          results[name] = evidence.is_a?(Hash) ? evidence : { error: "Invalid evidence", error_type: "InvalidResponseError" }
         rescue StandardError
-          results[name] = { error: "Provider unavailable" }
+          results[name] = { error: "Provider unavailable", error_type: "ProviderUnavailable" }
         end
       end
       results

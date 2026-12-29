@@ -8,13 +8,13 @@ module ThreatIntelligence
 
         def fetch_evidence(_type, value)
           endpoint = URI(@options.fetch(:endpoint))
-          raise APIError, "Invalid MISP endpoint" if endpoint.query || endpoint.fragment || endpoint.userinfo
+          raise InvalidResponseError, "Invalid MISP endpoint" if endpoint.query || endpoint.fragment || endpoint.userinfo
 
           result = post("#{endpoint.to_s.delete_suffix("/")}/attributes/restSearch",
             { "Authorization" => @key, "Accept" => "application/json" },
             { returnFormat: "json", value: value, to_ids: true, limit: 50 })
           data = result["response"]
-          raise APIError, "Invalid MISP response" unless data.is_a?(Hash)
+          raise InvalidResponseError, "Invalid MISP response" unless data.is_a?(Hash)
 
           rows = records!(data["Attribute"], "value")
 

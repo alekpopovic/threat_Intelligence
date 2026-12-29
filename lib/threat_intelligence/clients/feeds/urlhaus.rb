@@ -10,10 +10,10 @@ module ThreatIntelligence
           response = post("https://urlhaus-api.abuse.ch/v1/url/", { "Auth-Key" => @key }, { url: value }, form: true)
           return match(false) if response["query_status"] == "no_results"
           unless response["query_status"] == "ok" && %w[online offline unknown].include?(response["url_status"])
-            raise APIError, "Invalid URLhaus response"
+            raise InvalidResponseError, "Invalid URLhaus response"
           end
 
-          raise APIError, "Unrelated URL" if response.key?("url") && response["url"] != value
+          raise InvalidResponseError, "Unrelated URL" if response.key?("url") && response["url"] != value
 
           match(response["url_status"] == "online")
         end

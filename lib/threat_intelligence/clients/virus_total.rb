@@ -39,7 +39,7 @@ module ThreatIntelligence
 
           result = make_request(uri, headers)
           returned_url = result.dig("data", "attributes", "url") if result["data"]["attributes"].is_a?(Hash)
-          raise APIError, "Unrelated URL" if returned_url && returned_url != url
+          raise InvalidResponseError, "Unrelated URL" if returned_url && returned_url != url
 
           parse_url_response(result)
         end
@@ -76,14 +76,14 @@ module ThreatIntelligence
 
       def parse_response(response, *fields, context: false)
         data = response.dig("data", "attributes")
-        raise APIError, "Invalid VirusTotal attributes" unless data.is_a?(Hash)
+        raise InvalidResponseError, "Invalid VirusTotal attributes" unless data.is_a?(Hash)
 
         timestamp = data["last_analysis_date"]
-        raise APIError, "Invalid analysis date" unless timestamp.nil? || (timestamp.is_a?(Integer) && (0..Time.now.to_i).cover?(timestamp))
+        raise InvalidResponseError, "Invalid analysis date" unless timestamp.nil? || (timestamp.is_a?(Integer) && (0..Time.now.to_i).cover?(timestamp))
 
         stats = data.fetch("last_analysis_stats", context ? {} : nil)
         unless stats.is_a?(Hash) && stats.values.all? { |n| n.is_a?(Integer) && (0..2_147_483_647).cover?(n) }
-          raise APIError, "Invalid VirusTotal counts"
+          raise InvalidResponseError, "Invalid VirusTotal counts"
         end
 
         result = {
@@ -95,7 +95,7 @@ module ThreatIntelligence
         fields.each do |key|
           field = data[key.to_s]
           expected = { categories: Hash, asn: Integer, creation_date: Integer, last_analysis_date: Integer }.fetch(key, String)
-          raise APIError, "Invalid VirusTotal field" unless field.nil? || field.is_a?(expected)
+          raise InvalidResponseError, "Invalid VirusTotal field" unless field.nil? || field.is_a?(expected)
 
           result[key] = field
         end

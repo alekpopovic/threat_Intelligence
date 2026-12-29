@@ -63,7 +63,7 @@ module ThreatIntelligence
 
       def records!(rows, field)
         unless rows.is_a?(Array) && rows.all? { |row| row.is_a?(Hash) && row[field].is_a?(String) && !row[field].empty? }
-          raise APIError, "Invalid provider records"
+          raise InvalidResponseError, "Invalid provider records"
         end
 
         rows

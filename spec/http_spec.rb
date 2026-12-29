@@ -46,3 +46,21 @@ RSpec.describe("Synthetic playback") do
     end
   end
 end
+
+RSpec.describe("Transport errors") do
+  [[Net::OpenTimeout, "ProviderTimeout"], [SocketError, "NetworkError"]].each do |error, type|
+    it "maps #{error} without leaking details" do
+      config = ThreatIntelligence::Config.new
+      config.virustotal_api_key = "fixture"
+      config.cache_store = :memory
+      config.retries = 0
+      client = ThreatIntelligence::Clients::VirusTotal.new(config: config)
+      stub_request(:get, %r{/domains/}).to_raise(error.new("SECRET"))
+      result = client.analyze_domain("example.org")
+      expect(result[:error_type]).to(eq(type))
+      expect(result.to_json).not_to(include("SECRET"))
+    ensure
+      client&.close
+    end
+  end
+end

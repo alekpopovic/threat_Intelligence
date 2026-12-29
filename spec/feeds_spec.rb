@@ -21,7 +21,7 @@ RSpec.describe(ThreatIntelligence::Clients::Feed) do
       stub_request(method, endpoint).to_return(body: '{"query_status":"ok","data":"bad","threats":true,"results":[]}')
       type = described_class::TYPES[name].last
       value = { ip: "8.8.8.8", url: "https://example.org", hash: "a" * 64 }.fetch(type)
-      expect(feed(name).lookup(type, value)).to(include(error_type: "APIError"))
+      expect(feed(name).lookup(type, value)).to(include(error_type: "InvalidResponseError"))
     end
 
     it "parses #{name} matches" do
@@ -55,7 +55,7 @@ RSpec.describe(ThreatIntelligence::Clients::Feed) do
     stub_request(:get, %r{otx.alienvault}).to_return(body: '{"pulse_info":{"count":"1"}}')
     stub_request(:post, %r{misp.example}).to_return(body: '{"response":{"Attribute":[false]}}')
     [:otx, :misp].each do |name|
-      expect(feed(name).lookup(:domain, "example.org")).to(include(error_type: "APIError"))
+      expect(feed(name).lookup(:domain, "example.org")).to(include(error_type: "InvalidResponseError"))
     end
   end
 

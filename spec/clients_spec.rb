@@ -8,7 +8,7 @@ RSpec.describe(ThreatIntelligence::Clients::VirusTotal) do
     allow(ThreatIntelligence.config).to(receive(:redis_url).and_return(nil))
   end
 
-  { 429 => "RateLimitError", 403 => "AuthenticationError", 500 => "APIError", 200 => "APIError" }.each do |status, type|
+  { 429 => "RateLimitError", 403 => "AuthenticationError", 500 => "ProviderUnavailable", 200 => "InvalidResponseError" }.each do |status, type|
     it "keeps the error type for HTTP #{status} and hides response bodies" do
       stub_request(:get, "https://www.virustotal.com/api/v3/domains/example.org").to_return(status: status, body: "secret")
       result = client.analyze_domain("example.org")
@@ -81,7 +81,7 @@ RSpec.describe("Malformed provider data") do
     client = ThreatIntelligence::Clients::VirusTotal.new(config: config)
     [{}, { last_analysis_stats: { harmless: 1 }, last_analysis_date: Time.now.to_i + 3600 }].each do |attrs|
       stub_request(:get, %r{/domains/}).to_return(body: { data: { attributes: attrs } }.to_json)
-      expect(client.analyze_domain("example.org")).to(include(error_type: "APIError"))
+      expect(client.analyze_domain("example.org")).to(include(error_type: "InvalidResponseError"))
     end
   end
 
@@ -89,7 +89,7 @@ RSpec.describe("Malformed provider data") do
     client = ThreatIntelligence::Clients::AbuseIPDB.new(config: config)
     [{ isTor: "false" }, { totalReports: -1 }, { isp: [] }].each do |fields|
       stub_request(:get, %r{/api/v2/check}).to_return(body: { data: fields.merge(abuseConfidenceScore: 0) }.to_json)
-      expect(client.check_ip("8.8.8.8")).to(include(error_type: "APIError"))
+      expect(client.check_ip("8.8.8.8")).to(include(error_type: "InvalidResponseError"))
     end
   end
 end

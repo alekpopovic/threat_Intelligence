@@ -58,7 +58,7 @@ module ThreatIntelligence
         sleep(delay / 1000.0)
       end
     rescue Redis::BaseError
-      raise Clients::APIError, "Quota store unavailable"
+      raise Clients::CacheError, "Quota store unavailable"
     end
 
     def close
