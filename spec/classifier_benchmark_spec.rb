@@ -15,3 +15,13 @@ RSpec.describe(ClassifierBenchmark) do
     expect(metrics.fetch("total")[:f1]).to(be >= 0.8889)
   end
 end
+
+RSpec.describe(URLsV2) do
+  it "generates unique, disjoint, labeled test cases" do
+    rows = described_class.rows
+    urls = rows.map { |row| row["url"] }
+    expect(urls.uniq.size).to(eq(2400))
+    expect(urls & CSV.read(File.expand_path("../benchmark/urls_v1.csv", __dir__), headers: true)["url"]).to(be_empty)
+    expect(rows.map { |row| row["label"] }.tally).to(eq("ordinary" => 1440, "suspicious" => 960))
+  end
+end

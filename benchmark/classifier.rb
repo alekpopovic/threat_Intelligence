@@ -1,15 +1,16 @@
 # frozen_string_literal: true
 
 require "threat_intelligence"
+require_relative "urls_v2"
 
 module ClassifierBenchmark
   class << self
-    def run
+    def run(version = "v1")
       config = ThreatIntelligence::Config.new
       config.offline = true
-      config.brands = ["orbit", "nova"]
+      config.brands = version == "v2" ? URLsV2.brands : ["orbit", "nova"]
       classifier = ThreatIntelligence::URLClassifier.new(config: config)
-      rows = CSV.read(File.join(__dir__, "urls_v1.csv"), headers: true)
+      rows = version == "v2" ? URLsV2.rows : CSV.read(File.join(__dir__, "urls_v1.csv"), headers: true)
       outcomes = rows.map do |row|
         actual = classifier.classify(row["url"])[:classification]
         raise "Invalid fixture" unless %w[suspicious no_strong_indicators].include?(actual)
@@ -42,4 +43,4 @@ module ClassifierBenchmark
   end
 end
 
-puts JSON.pretty_generate(ClassifierBenchmark.run) if $PROGRAM_NAME == __FILE__
+puts JSON.pretty_generate(ClassifierBenchmark.run(ARGV.fetch(0, "v1"))) if $PROGRAM_NAME == __FILE__
