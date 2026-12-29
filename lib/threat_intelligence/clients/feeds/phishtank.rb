@@ -12,6 +12,8 @@ module ThreatIntelligence
           raise APIError, "Invalid PhishTank response" unless result.is_a?(Hash)
           return match(false) if result["in_database"] == false
 
+          raise APIError, "Unrelated URL" if result.key?("url") && result["url"] != value
+
           flags = result.values_at("verified", "valid")
           unless result["in_database"] == true && flags.all? { |v| [true, false, "y", "n"].include?(v) }
             raise APIError, "Invalid PhishTank flags"

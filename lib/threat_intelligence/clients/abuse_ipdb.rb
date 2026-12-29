@@ -14,7 +14,7 @@ module ThreatIntelligence
           headers = { "Key" => @config.abuseipdb_api_key }
 
           result = make_request(uri, headers)
-          parse_response(result)
+          parse_response(result, ip)
         end
       end
 
@@ -24,8 +24,11 @@ module ThreatIntelligence
         @config.enabled?(:abuseipdb)
       end
 
-      def parse_response(response)
+      def parse_response(response, ip)
         data = response["data"]
+        if data.key?("ipAddress") && Target.ip(data["ipAddress"].to_s) != Target.ip(ip)
+          raise APIError, "Unrelated IP"
+        end
         %w[countryCode usageType isp domain].each do |field|
           raise APIError, "Invalid AbuseIPDB field" unless data[field].nil? || data[field].is_a?(String)
         end

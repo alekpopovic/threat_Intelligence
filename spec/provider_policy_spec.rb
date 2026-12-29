@@ -13,3 +13,18 @@ RSpec.describe("Provider controls") do
     expect(ThreatIntelligence::CLI.send(:providers, config).values).to(all(be(false)))
   end
 end
+
+RSpec.describe("Provider identity") do
+  it "does not score unrelated indicators" do
+    { malwarebazaar: [:hash, "a" * 64, { sha256_hash: "b" * 64 }],
+      threatfox: [:domain, "one.test", { ioc: "another.test" }] }.each do |name, (type, value, record)|
+      config = ThreatIntelligence::Config.new
+      config.provider_options = { name => { enabled: true, key: "fixture" } }
+      config.cache_store = :memory
+      stub_request(:post, %r{abuse.ch}).to_return(body: { query_status: "ok", data: [record] }.to_json)
+      client = ThreatIntelligence::Clients::Feed.new(config: config, provider: name)
+      expect(client.lookup(type, value)).to(include(matched: false, reputation_score: nil))
+      client.close
+    end
+  end
+end

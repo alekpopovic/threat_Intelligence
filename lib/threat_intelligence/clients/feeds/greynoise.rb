@@ -8,6 +8,8 @@ module ThreatIntelligence
 
         def fetch_evidence(_type, value)
           response = request_json(URI("https://api.greynoise.io/v3/community/#{value}"), { "key" => @key })
+          raise APIError, "Unrelated IP" if response.key?("ip") && response["ip"] != value
+
           unless %w[malicious benign unknown suspicious].include?(response["classification"])
             raise APIError, "Invalid GreyNoise classification"
           end

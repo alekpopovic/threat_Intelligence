@@ -13,6 +13,8 @@ module ThreatIntelligence
             raise APIError, "Invalid URLhaus response"
           end
 
+          raise APIError, "Unrelated URL" if response.key?("url") && response["url"] != value
+
           match(response["url_status"] == "online")
         end
       end

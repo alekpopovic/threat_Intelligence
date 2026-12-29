@@ -36,7 +36,7 @@ module ThreatIntelligence
         when :virustotal then @config.virustotal_api_key
         when :abuseipdb then @config.abuseipdb_api_key
         end
-        cache_key = "threat_intelligence:v4:#{Digest::SHA256.hexdigest([identity, cache_key].to_json)}"
+        cache_key = "threat_intelligence:v4:#{Digest::SHA256.hexdigest(["verified", identity, cache_key].to_json)}"
         @locks[cache_key.hash % @locks.size].synchronize do
           cached = @cache.get(cache_key)
           observe(cached.is_a?(Hash) ? :cache_hit : :cache_miss)
@@ -56,6 +56,14 @@ module ThreatIntelligence
         data = request_json(uri, headers)
         raise APIError, "Invalid response data" unless data["data"].is_a?(Hash)
 
+        identifier = data["data"]["id"]
+        if @provider == :virustotal && identifier
+          expected = uri.path.split("/").last
+          aliases = data["data"]["attributes"]
+          field = { 32 => "md5", 40 => "sha1" }[expected.size] if uri.path.include?("/files/")
+          actual = field && aliases.is_a?(Hash) ? aliases[field] : identifier
+          raise APIError, "Unrelated indicator" unless actual == expected
+        end
         data
       end
 
