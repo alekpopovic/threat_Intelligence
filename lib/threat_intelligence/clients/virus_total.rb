@@ -6,7 +6,7 @@ module ThreatIntelligence
       BASE_URL = "https://www.virustotal.com/api/v3"
 
       def analyze_domain(domain)
-        return { error: "API key not configured" } unless api_key_configured?
+        return { error: "API key not configured", status: "disabled" } unless api_key_configured?
 
         fetch_with_cache("vt:domain:#{domain}") do
           uri = URI("#{BASE_URL}/domains/#{domain}")
@@ -18,7 +18,7 @@ module ThreatIntelligence
       end
 
       def analyze_ip(ip)
-        return { error: "API key not configured" } unless api_key_configured?
+        return { error: "API key not configured", status: "disabled" } unless api_key_configured?
 
         fetch_with_cache("vt:ip:#{ip}") do
           uri = URI("#{BASE_URL}/ip_addresses/#{ip}")
@@ -30,7 +30,7 @@ module ThreatIntelligence
       end
 
       def analyze_url(url)
-        return { error: "API key not configured" } unless api_key_configured?
+        return { error: "API key not configured", status: "disabled" } unless api_key_configured?
 
         url_id = Base64.urlsafe_encode64(url).tr("=", "")
         fetch_with_cache("vt:url:#{Digest::SHA256.hexdigest(url)}") do
@@ -43,7 +43,7 @@ module ThreatIntelligence
       end
 
       def indicator(type, value)
-        return { error: "API key not configured" } unless api_key_configured?
+        return { error: "API key not configured", status: "disabled" } unless api_key_configured?
 
         path = { hash: "files", asn: "autonomous_systems" }.fetch(type)
         fetch_with_cache("vt:#{type}:#{value}") do

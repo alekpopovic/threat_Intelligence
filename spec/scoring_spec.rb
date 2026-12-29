@@ -31,3 +31,14 @@ RSpec.describe(ThreatIntelligence::ScoringEngine) do
     expect(result.providers).to(be_empty)
   end
 end
+
+RSpec.describe("Scoring coverage") do
+  it "excludes context and missing keys but counts failed scoring sources" do
+    engine = ThreatIntelligence::ScoringEngine.new(ThreatIntelligence::Config.new)
+    sources = { virustotal: { reputation_score: 90 }, otx: { pulse_count: 3 }, misp: { attribute_count: 2 },
+                abuseipdb: { status: "disabled", error: "No credentials" } }
+    expect(engine.evaluate(sources)).to(include(overall_score: 90, confidence: 100, status: "success", providers_eligible: 1))
+    sources[:abuseipdb] = { error: "Timeout" }
+    expect(engine.evaluate(sources)).to(include(overall_score: 90, confidence: 50, status: "partial"))
+  end
+end

@@ -10,7 +10,10 @@ module ThreatIntelligence
       reasons = []
       scores = {}
       weights = {}
-      providers.each do |name, data|
+      eligible = providers.reject do |name, data|
+        [:otx, :misp].include?(name) || %w[disabled skipped contextual].include?(data[:status])
+      end
+      eligible.each do |name, data|
         next if data[:error]
 
         value = data[:reputation_score]
@@ -29,7 +32,7 @@ module ThreatIntelligence
       count = scores.size
       conflict = count > 1 && scores.values.max - scores.values.min >= 50
       reasons << "Providers disagree" if conflict
-      confidence = count.fdiv([providers.size, @config.min_sources].max) * (conflict ? 50 : 100)
+      confidence = count.fdiv([eligible.size, @config.min_sources].max) * (conflict ? 50 : 100)
       score = nil
       level = "unknown"
       if count >= @config.min_sources
@@ -38,17 +41,17 @@ module ThreatIntelligence
       else
         reasons << "Insufficient evidence"
       end
-      failed = providers.values.count { |data| data[:error] && data[:error] != "API key not configured" }
+      failed = eligible.values.count { |data| data[:error] }
       status = if count.zero?
         failed.positive? ? "failed" : "unknown"
-      elsif count < providers.size || score.nil?
+      elsif count < eligible.size || score.nil?
         "partial"
       else
         "success"
       end
       { overall_score: score, risk_level: level, risk_score: score && (100 - score).round(2),
         status: status, confidence: confidence.round, conflicting_evidence: conflict,
-        providers_checked: providers.size, providers_available: count, reasons: reasons }
+        providers_checked: providers.size, providers_eligible: eligible.size, providers_available: count, reasons: reasons }
     end
   end
 

@@ -6,7 +6,7 @@ module ThreatIntelligence
       BASE_URL = "https://api.abuseipdb.com/api/v2"
 
       def check_ip(ip)
-        return { error: "API key not configured" } unless api_key_configured?
+        return { error: "API key not configured", status: "disabled" } unless api_key_configured?
 
         fetch_with_cache("abuseipdb:#{ip}") do
           uri = URI("#{BASE_URL}/check")

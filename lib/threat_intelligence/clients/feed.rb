@@ -16,7 +16,7 @@ module ThreatIntelligence
       end
 
       def lookup(type, value)
-        return { error: "API key not configured" } if @key.to_s.empty?
+        return { error: "API key not configured", status: "disabled" } if @key.to_s.empty?
         return {} if @config.offline
 
         digest = Digest::SHA256.hexdigest([@key, @options[:endpoint], value].to_json)
