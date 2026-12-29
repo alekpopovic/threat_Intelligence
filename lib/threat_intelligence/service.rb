@@ -158,7 +158,7 @@ module ThreatIntelligence
           [value, Concurrent::Promise.execute(executor: pool) { analyze(value) }]
         end
         batch.each do |value|
-          result = tasks.fetch(value).value!
+          result = worker_result(tasks.fetch(value))
           yield copy_result(result)
         end
       end
@@ -168,6 +168,12 @@ module ThreatIntelligence
     end
 
     private
+
+    def worker_result(task)
+      task.value!
+    rescue StandardError
+      Result.new(status: "failed", error: "Analysis failed", error_type: "WorkerError")
+    end
 
     def copy_result(value)
       case value

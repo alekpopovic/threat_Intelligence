@@ -105,7 +105,7 @@ module ThreatIntelligence
         stream.each do |result|
           count += 1
           code = 2 if result[:status] == "failed" && code.zero?
-          code = 1 if result[:error]
+          code = 1 if result[:error] && result[:error_type] != "WorkerError"
           warn "Result #{count} | #{result[:status]} | #{result.risk_level}" if verbose
           if format == "jsonl"
             io.puts(result.to_json)
