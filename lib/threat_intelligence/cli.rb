@@ -51,7 +51,7 @@ module ThreatIntelligence
         if command != "config" && config.redis_url && !config.offline
           redis = Redis.new(url: config.redis_url)
           info[:redis_alive] = redis.ping == "PONG"
-          info[:cache_entries] = redis.scan_each(match: "threat_intelligence:v3:*").count if command == "cache"
+          info[:cache_entries] = redis.scan_each(match: "threat_intelligence:v4:*").count if command == "cache"
         end
         puts JSON.pretty_generate(info)
       ensure

@@ -49,7 +49,7 @@ module ThreatIntelligence
         fetch_with_cache("vt:#{type}:#{value}") do
           uri = URI("#{BASE_URL}/#{path}/#{value}")
           response = make_request(uri, { "x-apikey" => @config.virustotal_api_key })
-          parse_response(response, :last_analysis_date, :country, :as_owner)
+          parse_response(response, :last_analysis_date, :country, :as_owner, context: type == :asn)
         end
       end
 
@@ -71,15 +71,15 @@ module ThreatIntelligence
         parse_response(response, :categories, :last_analysis_date)
       end
 
-      def parse_response(response, *fields)
+      def parse_response(response, *fields, context: false)
         data = response.dig("data", "attributes")
         raise APIError, "Invalid VirusTotal attributes" unless data.is_a?(Hash)
 
         timestamp = data["last_analysis_date"]
-        raise APIError, "Invalid analysis date" if timestamp && !timestamp.is_a?(Integer)
+        raise APIError, "Invalid analysis date" unless timestamp.nil? || (timestamp.is_a?(Integer) && (0..Time.now.to_i).cover?(timestamp))
 
-        stats = data.fetch("last_analysis_stats", {})
-        unless stats.is_a?(Hash) && stats.values.all? { |n| n.is_a?(Integer) && n >= 0 }
+        stats = data.fetch("last_analysis_stats", context ? {} : nil)
+        unless stats.is_a?(Hash) && stats.values.all? { |n| n.is_a?(Integer) && (0..2_147_483_647).cover?(n) }
           raise APIError, "Invalid VirusTotal counts"
         end
 
@@ -89,7 +89,14 @@ module ThreatIntelligence
           suspicious: stats.fetch("suspicious", 0),
           harmless: stats.fetch("harmless", 0),
         }
-        fields.each { |key| result[key] = data[key.to_s] }
+        fields.each do |key|
+          field = data[key.to_s]
+          expected = { categories: Hash, asn: Integer, creation_date: Integer, last_analysis_date: Integer }.fetch(key, String)
+          raise APIError, "Invalid VirusTotal field" unless field.nil? || field.is_a?(expected)
+
+          result[key] = field
+        end
+        result[:status] = "contextual" if context && stats.empty?
         result
       end
 

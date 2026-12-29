@@ -26,7 +26,7 @@ RSpec.describe(ThreatIntelligence::Cache) do
     config.virustotal_api_key = "test"
     config.cache_store = :memory
     client = ThreatIntelligence::Clients::VirusTotal.new(config: config)
-    stub = stub_request(:get, %r{/ip_addresses/}).to_return(body: '{"data":{"attributes":{}}}')
+    stub = stub_request(:get, %r{/ip_addresses/}).to_return(body: '{"data":{"attributes":{"last_analysis_stats":{"undetected":1}}}}')
     threads = Array.new(8) { Thread.new { client.analyze_ip("8.8.8.8") } }
     threads.each(&:value)
     expect(stub).to(have_been_requested.once)

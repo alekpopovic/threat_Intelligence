@@ -73,7 +73,7 @@ RSpec.describe("Provider privacy") do
     expect(service.analyze(target).providers).to(be_empty)
     config.share_query = true
     id = Base64.urlsafe_encode64(target, padding: false)
-    stub_request(:get, "https://www.virustotal.com/api/v3/urls/#{id}").to_return(body: '{"data":{"attributes":{}}}')
+    stub_request(:get, "https://www.virustotal.com/api/v3/urls/#{id}").to_return(body: '{"data":{"attributes":{"last_analysis_stats":{"undetected":1}}}}')
     result = service.analyze("#{target}#fragment")
     expect(result.providers).to(have_key(:virustotal))
     expect(result.to_json).not_to(include("token=test"))

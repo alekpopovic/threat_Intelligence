@@ -36,7 +36,7 @@ module ThreatIntelligence
         when :virustotal then @config.virustotal_api_key
         when :abuseipdb then @config.abuseipdb_api_key
         end
-        cache_key = "threat_intelligence:v3:#{Digest::SHA256.hexdigest([identity, cache_key].to_json)}"
+        cache_key = "threat_intelligence:v4:#{Digest::SHA256.hexdigest([identity, cache_key].to_json)}"
         @locks[cache_key.hash % @locks.size].synchronize do
           cached = @cache.get(cache_key)
           observe(cached.is_a?(Hash) ? :cache_hit : :cache_miss)

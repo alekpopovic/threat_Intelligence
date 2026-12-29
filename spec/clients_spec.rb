@@ -68,3 +68,28 @@ RSpec.describe("Provider evidence") do
     expect(abuse.check_ip("8.8.8.8")).to(have_key(:error))
   end
 end
+
+RSpec.describe("Malformed provider data") do
+  let(:config) do
+    ThreatIntelligence::Config.new.tap do |c|
+      c.cache_store = :memory
+      c.virustotal_api_key = c.abuseipdb_api_key = "fixture"
+    end
+  end
+
+  it "rejects missing scan stats and invalid dates without caching" do
+    client = ThreatIntelligence::Clients::VirusTotal.new(config: config)
+    [{}, { last_analysis_stats: { harmless: 1 }, last_analysis_date: Time.now.to_i + 3600 }].each do |attrs|
+      stub_request(:get, %r{/domains/}).to_return(body: { data: { attributes: attrs } }.to_json)
+      expect(client.analyze_domain("example.org")).to(include(error_type: "APIError"))
+    end
+  end
+
+  it "rejects invalid AbuseIPDB fields even with a valid confidence" do
+    client = ThreatIntelligence::Clients::AbuseIPDB.new(config: config)
+    [{ isTor: "false" }, { totalReports: -1 }, { isp: [] }].each do |fields|
+      stub_request(:get, %r{/api/v2/check}).to_return(body: { data: fields.merge(abuseConfidenceScore: 0) }.to_json)
+      expect(client.check_ip("8.8.8.8")).to(include(error_type: "APIError"))
+    end
+  end
+end

@@ -14,7 +14,7 @@ RSpec.describe(ThreatIntelligence::Metrics) do
     allow(events).to(receive(:instrument))
     config.observer = described_class.new(io: io, tracer: tracer, notifications: events)
     service = ThreatIntelligence::Service.new(config: config)
-    stub_request(:get, %r{/files/}).to_return(body: '{"data":{"attributes":{}}}')
+    stub_request(:get, %r{/files/}).to_return(body: '{"data":{"attributes":{"last_analysis_stats":{"undetected":1}}}}')
     2.times { service.analyze("a" * 32) }
     expect(config.observer.prometheus).to(include("cache_hit_total", "duration_seconds_total", "request_total"))
     expect(io.string).not_to(include("secret"))

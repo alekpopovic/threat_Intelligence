@@ -26,6 +26,15 @@ module ThreatIntelligence
 
       def parse_response(response)
         data = response["data"]
+        %w[countryCode usageType isp domain].each do |field|
+          raise APIError, "Invalid AbuseIPDB field" unless data[field].nil? || data[field].is_a?(String)
+        end
+        %w[isWhitelisted isTor].each do |field|
+          raise APIError, "Invalid AbuseIPDB flag" unless [nil, true, false].include?(data[field])
+        end
+        reports = data.fetch("totalReports", 0)
+        raise APIError, "Invalid report count" unless reports.is_a?(Integer) && reports >= 0
+
         confidence = data["abuseConfidenceScore"]
         unless confidence.is_a?(Integer) && (0..100).cover?(confidence)
           raise APIError, "Invalid AbuseIPDB confidence"
@@ -37,7 +46,7 @@ module ThreatIntelligence
           usage_type: data["usageType"],
           isp: data["isp"],
           domain: data["domain"],
-          total_reports: data["totalReports"] || 0,
+          total_reports: reports,
           is_whitelisted: data["isWhitelisted"] || false,
           is_tor: data["isTor"] || false,
         }

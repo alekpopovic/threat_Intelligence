@@ -30,7 +30,7 @@ RSpec.describe(ThreatIntelligence::Registry) do
     config.virustotal_api_key = "fixture"
     config.redis_url = nil
     ["files/#{"a" * 64}", "autonomous_systems/123"].each do |path|
-      stub_request(:get, "https://www.virustotal.com/api/v3/#{path}").to_return(body: '{"data":{"attributes":{"country":"RS"}}}')
+      stub_request(:get, "https://www.virustotal.com/api/v3/#{path}").to_return(body: '{"data":{"attributes":{"country":"RS","last_analysis_stats":{"undetected":1}}}}')
     end
     ["AS123", "a" * 64].each do |input|
       expect(service.analyze(input).providers[:virustotal][:country]).to(eq("RS"))
