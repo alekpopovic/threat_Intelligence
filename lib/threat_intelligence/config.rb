@@ -13,6 +13,8 @@ module ThreatIntelligence
       :cache_ttl,
       :cache_capacity,
       :local_feeds,
+      :storage,
+      :database_path,
       :timeout,
       :analysis_timeout,
       :evidence_half_life,
@@ -24,6 +26,7 @@ module ThreatIntelligence
     def initialize
       @offline = false
       @local_feeds = []
+      @storage = :memory
       @provider_concurrency = 1
       @provider_queue_size = 128
       @share_query = false
@@ -94,6 +97,10 @@ module ThreatIntelligence
     end
 
     def validate!
+      raise ArgumentError, "Invalid storage" unless [:memory, :sqlite].include?(storage)
+      if storage == :sqlite && !(database_path.is_a?(String) && !database_path.strip.empty?)
+        raise ArgumentError, "SQLite requires database_path"
+      end
       raise ArgumentError, "Invalid provider queue size" unless provider_queue_size.is_a?(Integer) && provider_queue_size.positive?
       unless evidence_half_life.nil? || (evidence_half_life.is_a?(Integer) && evidence_half_life.positive?)
         raise ArgumentError, "Invalid half-life"

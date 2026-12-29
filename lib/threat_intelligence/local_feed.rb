@@ -22,12 +22,23 @@ module ThreatIntelligence
       end
       return unless entries
 
+      summarize(entries)
+    end
+
+    def summarize(entries)
       now = Time.now.to_i
       active = entries.select { |entry| !entry[:expires_at] || entry[:expires_at] > now }
       return if active.empty?
 
       { matched: true, reputation_score: active.map { |e| e[:score] }.min,
         sources: active.map { |e| e[:source].dup }.uniq }
+    end
+
+    def each_entry
+      @entries.each do |(type, key), records|
+        value = type == :cidr ? "#{key}/#{key.prefix}" : key
+        records.each { |record| yield type, value, record }
+      end
     end
 
     def write_jsonl(io)

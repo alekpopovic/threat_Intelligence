@@ -4,7 +4,6 @@ module ThreatIntelligence
   class Service
     def initialize(config: ThreatIntelligence.config, registry: nil)
       @config = config.validate!
-      @local_feed = LocalFeed.new(config.local_feeds)
       @blocked = HostList.new(config.blocklist)
       @allowed = HostList.new(config.allowlist)
       if config.provider_concurrency > 1
@@ -18,6 +17,11 @@ module ThreatIntelligence
 
           @registry.register(name, types: types, client: Clients::Feed.new(config: config, provider: name))
         end
+      end
+      @local_feed = if config.storage == :sqlite
+        SQLiteFeed.new(config.database_path, config.local_feeds)
+      else
+        LocalFeed.new(config.local_feeds)
       end
       @engine = ScoringEngine.new(config)
       @vt = Clients::VirusTotal.new(config: config)
@@ -34,6 +38,7 @@ module ThreatIntelligence
     def close
       @executor&.shutdown
       @executor&.wait_for_termination
+      @local_feed.close if @local_feed.respond_to?(:close)
       @registry.close
       @vt.close
       @abuse.close
