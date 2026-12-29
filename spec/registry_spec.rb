@@ -37,3 +37,16 @@ RSpec.describe(ThreatIntelligence::Registry) do
     end
   end
 end
+
+RSpec.describe("Disabled custom providers") do
+  it "never invokes a disabled extension" do
+    config = ThreatIntelligence::Config.new
+    config.provider_options = { custom: { enabled: false } }
+    config.virustotal_api_key = nil
+    client = double(lookup: {})
+    expect(client).not_to(receive(:lookup))
+    registry = ThreatIntelligence::Registry.new.register(:custom, types: [:hash], client: client)
+    row = ThreatIntelligence.analyze("a" * 32, config: config, registry: registry)
+    expect(row.providers[:custom][:status]).to(eq("disabled"))
+  end
+end

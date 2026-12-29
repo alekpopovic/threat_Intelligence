@@ -187,6 +187,11 @@ module ThreatIntelligence
 
     def collect(type, value, deadline, **jobs)
       @registry.names_for(type).each do |name|
+        if @config.provider_options.dig(name, :enabled) == false
+          jobs[name] = -> { { status: "disabled" } }
+          next
+        end
+
         jobs[name] = -> { @registry.lookup(name, type, value) }
       end
       return jobs.transform_values { |job| deadline.call(&job) } unless @executor
