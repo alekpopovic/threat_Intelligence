@@ -90,3 +90,13 @@ RSpec.describe("Policy recommendations") do
     expect(JSON.parse(report)["recommendations"]).to(eq(["Already blocked by local policy"]))
   end
 end
+
+RSpec.describe("HTML reports") do
+  it "renders risk, conflict and provider state without executable markup" do
+    row = { domain: "<img>", status: "partial", reputation: { conflicting_evidence: true,
+      provider_statuses: { test: "expired" }, risk_level: "low" } }
+    html = ThreatIntelligence::ReportGenerator.new.generate([row], format: :html)
+    expect(html).to(include("Risk distribution", "expired", "Review required", "inconclusive", "@media print", "&lt;img&gt;"))
+    expect(html).not_to(include("<img>"))
+  end
+end

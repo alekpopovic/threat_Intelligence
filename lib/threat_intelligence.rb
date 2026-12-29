@@ -48,6 +48,7 @@ require_relative "threat_intelligence/checkers/ip_reputation"
 require_relative "threat_intelligence/provider"
 require_relative "threat_intelligence/registry"
 require_relative "threat_intelligence/service"
+require_relative "threat_intelligence/html_report"
 require_relative "threat_intelligence/report_generator"
 require_relative "threat_intelligence/cli"
 

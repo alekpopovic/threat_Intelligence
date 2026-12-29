@@ -4,6 +4,8 @@ require "digest/sha1"
 
 module ThreatIntelligence
   class ReportGenerator
+    include HTMLReport
+
     FORMATS = %w[json jsonl csv yaml html stix].freeze
 
     def generate(analysis_result, format: :json)
@@ -13,9 +15,7 @@ module ThreatIntelligence
       when "csv" then return csv(rows)
       when "stix" then return stix(rows)
       when "yaml" then return YAML.dump(JSON.parse(generate(analysis_result)))
-      when "html"
-        body = ERB::Util.html_escape(generate(analysis_result))
-        return "<!doctype html><meta charset=utf-8><title>Threat Intelligence</title><h1>Threat Intelligence</h1><pre>#{body}</pre>"
+      when "html" then return html_report(rows)
       when "json" then nil
       else raise ArgumentError, "Unsupported format"
       end
