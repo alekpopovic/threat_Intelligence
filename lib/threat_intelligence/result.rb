@@ -27,6 +27,10 @@ module ThreatIntelligence
       dig(:classification, :indicators) || []
     end
 
+    def explanation
+      dig(:reputation, :explanation) || []
+    end
+
     def verdict
       return :inconclusive if dig(:reputation, :conflicting_evidence)
       return :malicious if malicious?

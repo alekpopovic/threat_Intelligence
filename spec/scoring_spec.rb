@@ -61,3 +61,15 @@ RSpec.describe("Evidence status codes") do
       .to(eq(virustotal: "skipped", abuseipdb: "skipped"))
   end
 end
+
+RSpec.describe("Score explanation") do
+  it "reconstructs the score from eligible weighted contributions" do
+    config = ThreatIntelligence::Config.new
+    config.provider_options = { a: { weight: 3 } }
+    rep = ThreatIntelligence::ScoringEngine.new(config).evaluate(a: { reputation_score: 20 },
+      b: { reputation_score: 100 }, otx: { pulse_count: 1 })
+    rows = ThreatIntelligence::Result.new(reputation: rep).explanation
+    expect(rows.map { |r| r[:contribution] }).to(eq([15, 25, nil]))
+    expect(rows.last).to(eq(provider: :otx, status: "contextual"))
+  end
+end

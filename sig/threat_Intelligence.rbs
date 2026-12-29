@@ -52,6 +52,7 @@ module ThreatIntelligence
     def providers: () -> Hash[Symbol, data]
     def indicators: () -> Array[String]
     def verdict: () -> Symbol
+    def explanation: () -> Array[data]
     def requires_review?: () -> bool
     def malicious?: () -> bool
     def suspicious?: () -> bool

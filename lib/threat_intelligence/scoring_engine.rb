@@ -47,7 +47,17 @@ module ThreatIntelligence
       else
         "success"
       end
-      { overall_score: score, risk_level: level, risk_score: score && (100 - score).round(2),
+      total_weight = weights.values.sum
+      explanation = statuses.map do |name, state|
+        entry = { provider: name, status: state }
+        if scores.key?(name)
+          share = weights[name].fdiv(total_weight)
+          entry.merge!(reputation: scores[name], weight: weights[name], share: share.round(6),
+            contribution: score && (scores[name] * share).round(6))
+        end
+        entry
+      end
+      { explanation: explanation, overall_score: score, risk_level: level, risk_score: score && (100 - score).round(2),
         status: status, confidence: confidence.round, conflicting_evidence: conflict,
         provider_statuses: statuses, providers_checked: statuses.values.count { |v| !%w[disabled skipped].include?(v) },
         providers_eligible: eligible.size, providers_available: count, reasons: reasons }

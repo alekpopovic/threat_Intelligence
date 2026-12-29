@@ -51,6 +51,7 @@ module ThreatIntelligence
       end
       if data[:policy]
         score = data[:policy] == "block" ? 0 : 100
+        reputation[:explanation] = [{ policy: data[:policy], reputation: score }]
         reputation.merge!(Reputation.summarize(score), risk_score: 100 - score, reasons: ["Local policy"], status: "success")
       end
       data[:domain_reputation] = finalize(data[:domain_reputation]) if data[:domain_reputation]
