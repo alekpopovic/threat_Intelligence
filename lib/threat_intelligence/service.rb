@@ -41,6 +41,7 @@ module ThreatIntelligence
 
       sources = data.slice(:virustotal, :abuseipdb).reject { |_, evidence| evidence.empty? }
       sources.merge!(data.delete(:additional) || {})
+      sources.transform_values! { |entry| Evidence.sanitize(entry, @config.max_response_bytes) }
       skipped = sources.empty?
       type = [:url, :ip, :domain, :hash, :asn].find { |key| data.key?(key) }
       candidate = data.delete(:local_value) || data[type]
