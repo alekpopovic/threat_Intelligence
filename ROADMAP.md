@@ -53,7 +53,7 @@ Local Ruby 4.1.0 sample from [the bulk benchmark](benchmark/bulk.rb), 200 rows w
 ### 5. Set a time budget for each lookup
 
 - [x] Apply one configurable deadline across DNS, quota waits, retries and provider calls. Preserve completed evidence when time expires.
-- [ ] Test Redis outages, long retry delays and recovery after the circuit breaker opens.
+- [x] Test Redis outages, long retry delays and recovery after the circuit breaker opens.
 
 **Acceptance test** — With a simulated clock, a slow provider cannot extend a lookup past its deadline. The result identifies the timed-out source and retains successful evidence.
 
