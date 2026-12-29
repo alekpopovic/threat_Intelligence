@@ -154,3 +154,5 @@ Run `bundle exec ruby benchmark/classifier.rb` for counts and rates by group. Un
 | Address and path | 0 / 6 | 0 / 6 |
 
 Initial v1 precision, recall and F1 are each 0.8889. The classifier misses a transposition and a brand with a suffix, and flags two educational paths. No thresholds changed.
+
+Live contract smoke checks are excluded from RSpec and CI. Supply one authorized provider key and a provider-approved, non-sensitive test value using environment variables `TI_PROVIDER`, `TI_TYPE` and `TI_APPROVED_INDICATOR`. Run `TI_LIVE=1 bundle exec ruby spec/integration/live.rb`. The output records provider, UTC timestamp and success only. Keep the result in a private verification log. No live verification is implied by passing offline CI.
