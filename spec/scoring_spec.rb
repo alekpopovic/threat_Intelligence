@@ -121,3 +121,16 @@ RSpec.describe("Scoring profiles") do
     expect { config.scoring_profile = :invalid }.to(raise_error(ArgumentError))
   end
 end
+
+RSpec.describe("Evidence reliability") do
+  it "scales weights and rejects invalid multipliers" do
+    config = ThreatIntelligence::Config.new
+    config.provider_options[:a] = { reliability: 0.5 }
+    result = ThreatIntelligence::ScoringEngine.new(config.validate!).evaluate(a: { reputation_score: 0 }, b: { reputation_score: 90 })
+    expect(result[:overall_score]).to eq(60)
+    [0, 1.1, "x"].each do |value|
+      config.provider_options[:a][:reliability] = value
+      expect { config.validate! }.to raise_error(ArgumentError)
+    end
+  end
+end

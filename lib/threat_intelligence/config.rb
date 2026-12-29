@@ -160,6 +160,10 @@ module ThreatIntelligence
       provider_options.each do |name, options|
         raise ArgumentError, "Invalid provider" unless name.is_a?(Symbol) && options.is_a?(Hash)
         raise ArgumentError, "Invalid limit" unless options.fetch(:limit, 1).is_a?(Integer)
+        reliability = options.fetch(:reliability, 1)
+        unless reliability.is_a?(Numeric) && reliability.real? && reliability.to_f.between?(0.000001, 1)
+          raise ArgumentError, "Invalid provider reliability"
+        end
         ttl = options.fetch(:cache_ttl, cache_ttl)
         raise ArgumentError, "Invalid cache TTL" unless ttl.is_a?(Integer) && ttl.positive?
         raise ArgumentError, "Invalid provider status" unless [true, false].include?(options.fetch(:enabled, false))
