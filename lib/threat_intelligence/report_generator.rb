@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "digest/sha1"
+
 module ThreatIntelligence
   class ReportGenerator
     FORMATS = %w[json jsonl csv yaml html stix].freeze
@@ -100,6 +102,17 @@ module ThreatIntelligence
       end
     end
 
+    # STIX 2.1 SCO namespace. Each supported observable has one contributing
+    # property, with one algorithm for file hashes, so keys are already ordered.
+    SCO_NAMESPACE = ["00abedb4aa42466c9c01fed23315a9b7"].pack("H*").freeze
+
+    def observable_id(properties)
+      bytes = Digest::SHA1.digest(SCO_NAMESPACE + JSON.generate(properties).b)
+      bytes.setbyte(6, (bytes.getbyte(6) & 0x0f) | 0x50)
+      bytes.setbyte(8, (bytes.getbyte(8) & 0x3f) | 0x80)
+      bytes.unpack("H8H4H4H4H12").join("-")
+    end
+
     def stix(rows)
       objects = rows.filter_map do |row|
         type, properties = if row[:url]
@@ -116,9 +129,9 @@ module ThreatIntelligence
         else
           next
         end
-        properties.merge(type: type, spec_version: "2.1", id: "#{type}--#{SecureRandom.uuid}")
+        properties.merge(type: type, spec_version: "2.1", id: "#{type}--#{observable_id(properties)}")
       end
-      JSON.pretty_generate(type: "bundle", id: "bundle--#{SecureRandom.uuid}", objects: objects)
+      JSON.pretty_generate(type: "bundle", id: "bundle--#{SecureRandom.uuid}", objects: objects.uniq { |object| object[:id] })
     end
 
     def generate_summary(result)

@@ -62,3 +62,11 @@ RSpec.describe("Streaming report parity") do
     end
   end
 end
+
+RSpec.describe("STIX 2.1 identifiers") do
+  it "uses a deterministic UUIDv5 and deduplicates observables" do
+    text = ThreatIntelligence::ReportGenerator.new.generate([{ domain: "example.org" }] * 2, format: :stix)
+    ids = JSON.parse(text)["objects"].map { |item| item["id"] }
+    expect(ids).to(eq(["domain-name--3500c14b-9bde-5393-b4e5-b260aea7e058"]))
+  end
+end

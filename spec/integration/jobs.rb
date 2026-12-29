@@ -15,3 +15,18 @@ end
   raise "Sensitive job data" if jobs.inspect.include?("SECRET")
   raise "Wrong job target" unless jobs.all? { |job| job["arguments"] == ["example.org"] || job["args"] == ["example.org"] }
 end
+
+ThreatIntelligence.config.offline = true
+ThreatIntelligence.config.blocklist = ["example.org"]
+[ThreatIntelligence::AnalysisJob, ThreatIntelligence::AnalysisWorker].each do |klass|
+  raise "Missing local verdict" unless klass.new.perform("example.org").malicious?
+end
+
+class FixtureRecord
+  include ActiveModel::Model
+  attr_accessor :target
+
+  validates_with ThreatIntelligence::ReputationValidator, attributes: [:target]
+end
+
+raise "Blocked input accepted" if FixtureRecord.new(target: "example.org").valid?
