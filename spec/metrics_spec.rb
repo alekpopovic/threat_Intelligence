@@ -24,3 +24,19 @@ RSpec.describe(ThreatIntelligence::Metrics) do
     service.close
   end
 end
+
+RSpec.describe("Prometheus histograms") do
+  it "exposes cumulative latency buckets and worker state without targets" do
+    metrics = ThreatIntelligence::Metrics.new
+    config = ThreatIntelligence::Config.new
+    config.offline = true
+    config.provider_concurrency = 2
+    config.observer = metrics
+    ThreatIntelligence.analyze("private.example", config: config)
+    metrics.call(event: :response, provider: :test, seconds: 0.2)
+    text = metrics.prometheus
+    expect(text).to(include('analysis_duration_seconds_count{provider="service"} 1', 'queue_size{provider="service"} 0'))
+    expect(text).to(include('le="0.1"} 0', 'le="0.5"} 1', 'le="+Inf"} 1'))
+    expect(text).not_to(include("private.example"))
+  end
+end

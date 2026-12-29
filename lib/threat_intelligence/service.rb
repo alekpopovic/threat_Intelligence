@@ -33,7 +33,10 @@ module ThreatIntelligence
     end
 
     def analyze(target)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       finalize(dispatch(target, Deadline.new(@config.analysis_timeout)))
+    ensure
+      record_duration(started) if @config.observer
     end
 
     def reload_local_feeds!(paths = @config.local_feeds)
@@ -209,6 +212,14 @@ module ThreatIntelligence
     end
 
     private
+
+    def record_duration(started)
+      @config.observer.call({ event: :analysis, provider: :service,
+        seconds: Process.clock_gettime(Process::CLOCK_MONOTONIC) - started,
+        queue_size: @executor&.queue_length || 0, active_workers: @executor&.active_count || 0 })
+    rescue StandardError
+      ThreatIntelligence.logger.warn("Observer failed")
+    end
 
     def collect(type, value, deadline, **jobs)
       @registry.names_for(type).each do |name|

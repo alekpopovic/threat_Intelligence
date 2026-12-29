@@ -76,7 +76,7 @@ module ThreatIntelligence
         begin
           retry_after = nil
           @rate_limiter.wait_if_needed
-          observe(:request)
+          observe(:request, circuit_open: 0)
           started = monotonic
           begin
             code, retry_after, content = exchange(uri, headers, body)
@@ -104,7 +104,10 @@ module ThreatIntelligence
             sleep(delay)
             retry
           end
-          @unavailable_until.set(monotonic + [delay, 30].max) if @failures.increment >= 3 || retry_after
+          if @failures.increment >= 3 || retry_after
+            @unavailable_until.set(monotonic + [delay, 30].max)
+            observe(:cooldown, circuit_open: 1)
+          end
           raise if e.is_a?(RateLimitError)
 
           raise ProviderTimeout, "Provider timed out" if e.is_a?(Timeout::Error)
