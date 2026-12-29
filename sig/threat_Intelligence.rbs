@@ -19,6 +19,7 @@ module ThreatIntelligence
     attr_accessor redact_paths: bool
     attr_accessor cache_ttl: Integer
     attr_accessor cache_capacity: Integer
+    attr_accessor local_feeds: Array[String]
     attr_accessor analysis_timeout: Numeric?
     attr_accessor provider_concurrency: Integer
     attr_accessor timeout: Numeric
@@ -59,6 +60,12 @@ module ThreatIntelligence
     def requires_review?: () -> bool
     def malicious?: () -> bool
     def suspicious?: () -> bool
+  end
+
+  class LocalFeed
+    def initialize: (Array[String]) -> void
+    def size: () -> Integer
+    def lookup: (Symbol, String) -> data?
   end
 
   class Service

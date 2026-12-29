@@ -12,6 +12,7 @@ module ThreatIntelligence
       :redis_url,
       :cache_ttl,
       :cache_capacity,
+      :local_feeds,
       :timeout,
       :analysis_timeout,
       :provider_concurrency,
@@ -20,6 +21,7 @@ module ThreatIntelligence
 
     def initialize
       @offline = false
+      @local_feeds = []
       @provider_concurrency = 1
       @share_query = false
       @share_path = true
@@ -73,6 +75,7 @@ module ThreatIntelligence
     end
 
     def validate!
+      raise ArgumentError, "Invalid local feeds" unless local_feeds.is_a?(Array) && local_feeds.all? { |path| path.is_a?(String) && !path.empty? }
       raise ArgumentError, "Invalid provider concurrency" unless provider_concurrency.is_a?(Integer) && (1..32).cover?(provider_concurrency)
       [cache_capacity, cache_ttl, rate_limit_per_minute, max_input_bytes, max_response_bytes, min_sources, max_age].each do |n|
         raise ArgumentError, "Expected positive integer" unless n.is_a?(Integer) && n.positive?

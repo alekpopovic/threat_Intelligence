@@ -4,6 +4,7 @@ module ThreatIntelligence
   class Service
     def initialize(config: ThreatIntelligence.config, registry: nil)
       @config = config.validate!
+      @local_feed = LocalFeed.new(config.local_feeds)
       @blocked = config.blocklist.map { |item| Target.policy_host(item) }.to_set
       @allowed = config.allowlist.map { |item| Target.policy_host(item) }.to_set
       @executor = Concurrent::FixedThreadPool.new(config.provider_concurrency) if config.provider_concurrency > 1
@@ -40,14 +41,18 @@ module ThreatIntelligence
 
       sources = data.slice(:virustotal, :abuseipdb).reject { |_, evidence| evidence.empty? }
       sources.merge!(data.delete(:additional) || {})
+      skipped = sources.empty?
+      type = [:url, :ip, :domain, :hash, :asn].find { |key| data.key?(key) }
+      candidate = data.delete(:local_value) || data[type]
+      local = @local_feed.lookup(type, candidate) unless data[:policy]
+      sources[:local_feed] = local if local
       reputation = data[:reputation].merge(@engine.evaluate(sources))
       statuses = reputation.fetch(:provider_statuses)
       sources.each do |name, evidence|
         sources[name] = evidence.merge(status: statuses.fetch(name))
         data[name] = sources[name] if [:virustotal, :abuseipdb].include?(name)
       end
-      if sources.empty?
-        type = [:url, :ip, :domain, :hash, :asn].find { |key| data.key?(key) }
+      if skipped
         statuses[:virustotal] = "skipped"
         statuses[:abuseipdb] = "skipped" if type == :ip
         @registry.names_for(type).each { |name| statuses[name] = "skipped" } if @registry.respond_to?(:names_for)
@@ -123,6 +128,7 @@ module ThreatIntelligence
       vt = evidence.delete(:virustotal) || {}
       {
         url: Target.redact(uri, hide_path: @config.redact_paths),
+        local_value: Target.redact(uri),
         additional: evidence,
         timestamp: Time.now.iso8601,
         classification: @url_classifier.classify(url),

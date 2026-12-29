@@ -8,7 +8,7 @@ module ThreatIntelligence
 
     def register(name, types:, client:)
       raise ArgumentError, "Invalid provider" unless name.is_a?(Symbol) && client.respond_to?(:lookup)
-      raise ArgumentError, "Duplicate provider" if @entries.key?(name) || [:virustotal, :abuseipdb].include?(name)
+      raise ArgumentError, "Duplicate provider" if @entries.key?(name) || [:virustotal, :abuseipdb, :local_feed].include?(name)
 
       @entries[name] = [types, client]
       self
