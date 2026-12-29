@@ -1,0 +1,66 @@
+# frozen_string_literal: true
+
+module ThreatIntelligence
+  module CLISettings
+    KEYS = %w[offline share_query share_path redact_paths provider_concurrency analysis_timeout
+              local_feeds blocklist allowlist brands redis_namespace evidence_half_life provider_queue_size].freeze
+
+    private
+
+    def load_settings(config, args)
+      index = args.index("--config")
+      return unless index
+
+      path = args.slice!(index, 2).last
+      raise ArgumentError if path == "--config"
+
+      data = YAML.safe_load_file(path, aliases: false)
+      raise ArgumentError unless data.is_a?(Hash) && (data.keys - KEYS - ["profile"]).empty?
+
+      config.scoring_profile = data.delete("profile").to_s.to_sym if data.key?("profile")
+      data.each { |key, value| config.public_send("#{key}=", value) }
+    end
+
+    def init_settings(args)
+      raise ArgumentError if args.size > 2
+
+      path = args[1] || "threat_intelligence.yml"
+      File.open(path, "wx", 0o600) do |io|
+        io.write(YAML.dump("offline" => true, "redact_paths" => true, "profile" => "balanced", "local_feeds" => []))
+      end
+      puts JSON.generate(created: path)
+    end
+
+    def manage_feeds(args, config)
+      action = args.shift
+      if action == "list"
+        puts JSON.generate(files: config.local_feeds)
+        return
+      end
+      raise ArgumentError unless %w[import stats validate].include?(action)
+
+      output = args.pop if action == "import" && args.size >= 3 && args[-2] == "--output"
+      args.pop if output
+      files = args.empty? ? config.local_feeds : args
+      raise ArgumentError if files.empty? && action != "stats"
+
+      feed = LocalFeed.new(files)
+      File.open(output, "wx", 0o600) { |io| feed.write_jsonl(io) } if output
+      counts = Hash.new(0)
+      feed.each_entry { |type, _, _| counts[type] += 1 }
+      puts JSON.generate(valid: true, indicators: feed.size, records_by_type: counts)
+    end
+
+    def benchmark_offline(args, config)
+      iterations = 1000
+      OptionParser.new { |opts| opts.on("--iterations N", Integer) { |n| iterations = n } }.parse!(args)
+      raise ArgumentError unless args.empty? && iterations.positive?
+
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      config.offline = true
+      ThreatIntelligence.with_service(config: config) { |service| iterations.times { service.analyze("::1") } }
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+      puts JSON.generate(rows: iterations, seconds: elapsed, rows_per_second: (iterations / elapsed).round)
+    end
+  end
+end

@@ -50,6 +50,7 @@ require_relative "threat_intelligence/registry"
 require_relative "threat_intelligence/service"
 require_relative "threat_intelligence/html_report"
 require_relative "threat_intelligence/report_generator"
+require_relative "threat_intelligence/cli_settings"
 require_relative "threat_intelligence/cli"
 
 module ThreatIntelligence

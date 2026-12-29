@@ -2,34 +2,31 @@
 
 module ThreatIntelligence
   class CLI
+    extend CLISettings
+
     LEVELS = %w[low medium high critical].freeze
 
     class << self
       def run(args)
         command = args.shift
         config = ThreatIntelligence.config.dup
+        load_settings(config, args)
         case command
         when "help", "--help", "-h" then puts usage
         when "version", "--version", "-v" then puts VERSION
         when "providers"
+          if args == ["health"]
+            return puts JSON.generate(configured: providers(config.validate!), live_checked: false)
+          end
           raise ArgumentError unless args.empty? || args == ["--status"]
 
           puts JSON.pretty_generate(providers(config.validate!))
-        when "feeds"
-          raise ArgumentError unless args.shift == "import" && !args.empty?
-
-          output = args.pop if args.size >= 3 && args[-2] == "--output"
-          args.pop if output
-          feed = LocalFeed.new(args)
-          File.open(output, "wx", 0o600) { |io| feed.write_jsonl(io) } if output
-          puts JSON.generate(indicators: feed.size)
-        when "benchmark"
-          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-          config.offline = true
-          ThreatIntelligence.with_service(config: config) { |service| 1000.times { service.analyze("::1") } }
-          elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
-          puts JSON.generate(rows: 1000, seconds: elapsed, rows_per_second: (1000 / elapsed).round)
+        when "feeds" then manage_feeds(args, config)
+        when "benchmark" then benchmark_offline(args, config)
         when "config", "doctor", "cache"
+          return init_settings(args) if command == "config" && args.first == "init"
+
+          args.pop if command == "cache" && args == ["stats", "--json"]
           if command == "cache" && args == ["clear", "--yes"]
             return clear_cache(config.validate!)
           end
@@ -44,7 +41,7 @@ module ThreatIntelligence
           warn usage
           exit(1)
         end
-      rescue OptionParser::ParseError, ArgumentError, CSV::MalformedCSVError, SystemCallError, Redis::BaseError => e
+      rescue Psych::Exception, OptionParser::ParseError, ArgumentError, CSV::MalformedCSVError, SystemCallError, Redis::BaseError => e
         warn "Unable to complete command (#{e.class}). See threat_intelligence --help."
         exit(1)
       end
@@ -58,7 +55,10 @@ module ThreatIntelligence
           threat_intelligence providers [--status] | config [validate] | doctor | version | benchmark
           threat_intelligence feeds import FILE... [--output NEW.jsonl]
           threat_intelligence cache stats | cache clear --yes
-          Options: --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
+          threat_intelligence feeds list | feeds validate FILE | feeds stats [FILE]
+          threat_intelligence config init [PATH] | providers health | benchmark --iterations N
+          Options: --profile balanced|strict|conservative --fail-on-review --config PATH --quiet
+                   --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
                    --feed PATH --provider-concurrency N
           Options: --offline --redact-paths --no-share-path --verbose --concurrency N --output NEW_FILE
                    --format #{ReportGenerator::FORMATS.join("|")}
@@ -99,6 +99,9 @@ module ThreatIntelligence
       def analyze(command, args, config)
         options = { concurrency: 5 }
         OptionParser.new do |parser|
+          parser.on("--profile PROFILE", Config::PROFILES.keys.map(&:to_s)) { |value| config.scoring_profile = value.to_sym }
+          parser.on("--fail-on-review") { options[:fail_review] = true }
+          parser.on("--quiet") { options[:quiet] = true }
           parser.on("--explain") { options[:explain] = true }
           parser.on("--timeout SECONDS", Float) { |n| config.analysis_timeout = n }
           parser.on("--progress") { options[:progress] = true }
@@ -147,12 +150,14 @@ module ThreatIntelligence
         code = 0
         count = 0
         threshold_hit = false
+        review = false
         checked = stream.lazy.map do |result|
           count += 1
+          review ||= result.requires_review?
           code = 2 if result[:status] == "failed" && code.zero?
           code = 1 if result[:error] && result[:error_type] != "WorkerError"
-          warn "Result #{count} | #{result[:status]} | #{result.risk_level}" if options[:verbose]
-          warn "Processed #{count}" if options[:progress] && (count % 100).zero?
+          warn "Result #{count} | #{result[:status]} | #{result.risk_level}" if options[:verbose] && !options[:quiet]
+          warn "Processed #{count}" if options[:progress] && !options[:quiet] && (count % 100).zero?
           warn JSON.generate(verdict: result.verdict, explanation: result.explanation) if options[:explain]
           level = LEVELS.index(result.risk_level)
           threshold_hit = true if options[:threshold] && level && level >= options[:threshold]
@@ -168,8 +173,11 @@ module ThreatIntelligence
         end
         raise ArgumentError if count.zero?
 
-        warn "Completed #{count}" if options[:progress]
-        code.zero? && threshold_hit ? 3 : code
+        warn "Completed #{count}" if options[:progress] && !options[:quiet]
+        return code unless code.zero?
+        return 3 if threshold_hit
+
+        options[:fail_review] && review ? 4 : 0
       end
     end
   end

@@ -96,3 +96,24 @@ RSpec.describe("Cache namespaces") do
     expect { ThreatIntelligence::CLI.run(["cache", "clear", "--yes"]) }.to(output(/deleted/).to_stdout)
   end
 end
+
+RSpec.describe("CLI configuration") do
+  it "supports safe settings files, explicit profiles and exit 4 for manual review" do
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "settings.yml")
+      expect { ThreatIntelligence::CLI.run(["config", "init", file]) }.to(output(/created/).to_stdout)
+      args = ["check", "::1", "--config", file, "--profile", "strict", "--fail-on-review"]
+      expect do
+        expect { ThreatIntelligence::CLI.run(args) }.to(raise_error(SystemExit) { |e| expect(e.status).to(eq(4)) })
+      end.to(output(/requires_review/).to_stdout)
+      expect { ThreatIntelligence::CLI.run(["feeds", "list", "--config", file]) }.to(output(/files/).to_stdout)
+      File.write(file, "unknown_setting: true")
+      expect { ThreatIntelligence::CLI.run(["config", "validate", "--config", file]) }.to(raise_error(SystemExit))
+    end
+  end
+
+  it "checks configuration without a live request" do
+    expect { ThreatIntelligence::CLI.run(["providers", "health"]) }.to(output(/"live_checked":false/).to_stdout)
+    expect { ThreatIntelligence::CLI.run(["benchmark", "--iterations", "3"]) }.to(output(/"rows":3,/).to_stdout)
+  end
+end
