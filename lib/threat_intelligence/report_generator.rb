@@ -163,6 +163,9 @@ module ThreatIntelligence
     end
 
     def generate_recommendations(result)
+      return ["Already blocked by local policy"] if result[:policy] == "block"
+      return ["Allowed by local policy without external verification"] if result[:policy] == "allow"
+
       return ["Review conflicting provider evidence"] if result.dig(:reputation, :conflicting_evidence)
       return [] if result[:error]
 

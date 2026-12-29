@@ -83,3 +83,10 @@ RSpec.describe("Redacted STIX evidence") do
     expect(bundle["objects"].map { |o| o["value"] }).to(eq(["https://other.test/"]))
   end
 end
+
+RSpec.describe("Policy recommendations") do
+  it "does not recommend adding a blocked host again" do
+    report = ThreatIntelligence::ReportGenerator.new.generate({ policy: "block", reputation: { risk_level: "critical" } })
+    expect(JSON.parse(report)["recommendations"]).to(eq(["Already blocked by local policy"]))
+  end
+end
