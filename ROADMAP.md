@@ -1,10 +1,12 @@
-# ThreatIntelligence roadmap after 1.0.0
+# ThreatIntelligence roadmap after 1.2.0
 
-Start with how the gem interprets provider responses. A user should be able to tell whether a lookup found a threat, returned no match, failed, or never ran. That distinction affects scoring, reports and automated decisions.
+See the [upgrade guide](CHANGELOG.md#upgrade-from-110) for changes to scoring, export formats and operations. Track follow-up work below.
 
-The items below are proposed work in priority order. Check each box once its acceptance criteria pass.
+- [ ] Verify provider contracts with approved test indicators and dedicated credentials. Record each adapter separately using the [live runner](README.md#authorized-provider-checks).
+- [ ] Evaluate URL warnings against independently labeled, permissioned samples. Preserve v3 as a baseline. In particular, review the 360 false alarms among 1,000 educational URLs before changing thresholds.
+- [ ] Measure peak import memory for larger local datasets. SQLite lookups are indexed, but the importer still builds a complete snapshot in memory.
 
-## First priority — Make results trustworthy
+## Verification history
 
 ### 1. Separate provider availability from scoring coverage
 
@@ -21,7 +23,6 @@ The automated suite uses synthetic responses. Start with VirusTotal and AbuseIPD
 
 - [x] Add fixtures for matches, no matches, missing fields, unexpected field types, authentication errors and rate limits.
 - [x] Add the opt-in live test runner in `spec/integration/live.rb`. Keep ordinary CI offline.
-- [ ] Run authorized provider-approved live fixtures and record results per adapter. No live verification has been performed.
 
 **Acceptance test** — A malformed response produces a provider error. An empty blocklist result contributes no score. Neither case can independently yield a low-risk verdict. Live tests leave no secrets in fixtures, logs or CI artifacts.
 
@@ -32,7 +33,7 @@ The automated suite uses synthetic responses. Start with VirusTotal and AbuseIPD
 
 **Acceptance test** — Offline analysis makes zero DNS, HTTP and Redis calls. With query sharing disabled, a URL containing a query triggers no full-URL lookup. A separate public hostname lookup remains permitted in online mode.
 
-## Next — Improve reliability under load
+## Reliability under load
 
 ### 4. Isolate bulk failures and duplicate results
 
@@ -58,7 +59,7 @@ Local Ruby 4.1.0 sample from [the bulk benchmark](benchmark/bulk.rb), 200 rows w
 
 **Acceptance test** — With a simulated clock, a slow provider cannot extend a lookup past its deadline. The result identifies the timed-out source and retains successful evidence.
 
-## Before changing defaults or publishing another release
+## Release checks
 
 - [x] Evaluate the [URL classifier](lib/threat_intelligence/url_classifier.rb) on a versioned, labeled dataset. Report false positives and missed threats separately for international domains, brand lookalikes and ordinary search URLs.
 - [x] Compare proposed scoring changes with 1.0.0 on the same inputs. Document changed verdicts and threshold choices in the [changelog](CHANGELOG.md).

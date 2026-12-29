@@ -1,5 +1,22 @@
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-30
+
+### Upgrade from 1.1.0
+
+- Keep the default balanced scoring thresholds or select a [profile](README.md#scoring-profiles-and-freshness). Age weighting is opt-in. Read coverage, dated source counts and evidence freshness separately from confidence.
+- Check `result.verdict` before taking action. Conflicting evidence now yields false from `malicious?` and is rejected by Rails with `reject_unknown: true`. Policy decisions take precedence in recommendations. CLI exit 4 is opt-in via `--fail-on-review`. Numeric `--fail-on` retains precedence.
+- Accept the new `schema_version` field on JSON envelopes and result rows. Use the bundled report schema to validate exports. URLs with removed components carry `url_redacted` and are omitted from STIX. Review path and query sharing for each provider.
+- Check custom providers for invalid dates, duplicate JSON keys and oversized or malformed values. Explicitly disabled registry clients are skipped. See [the provider example](examples/provider.rb) for the optional base class.
+- Recheck local URL rules against application traffic. Host matching now normalizes trailing dots and mapped IP addresses. Path, redirect and brand signals have changed. See the [synthetic results](README.md#classifier-regression-data) for error rates.
+
+### Operations
+
+- Index IPv4 and IPv6 prefixes, reload local feeds atomically and optionally persist them with SQLite. Set a dedicated Redis namespace when sharing a database between unrelated applications.
+- Bound the provider queue, stagger retries and expose latency histograms and worker and circuit gauges.
+- Add Markdown and printable HTML reports, YAML settings, CLI feed checks, provider configuration diagnostics and configurable offline benchmarks.
+- Check core classes and examples with Steep and enforce 95% line and 90% branch coverage in CI.
+
 ## [1.1.0] - 2026-12-29
 
 ### Upgrade from 1.0.0
