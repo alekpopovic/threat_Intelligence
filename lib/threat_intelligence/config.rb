@@ -11,6 +11,7 @@ module ThreatIntelligence
       :shodan_api_key,
       :redis_url,
       :cache_ttl,
+      :cache_capacity,
       :timeout,
       :analysis_timeout,
       :provider_concurrency,
@@ -48,6 +49,7 @@ module ThreatIntelligence
       @urlscan_api_key = ENV["URLSCAN_API_KEY"]
       @shodan_api_key = ENV["SHODAN_API_KEY"]
       @redis_url = ENV["REDIS_URL"]
+      @cache_capacity = 1024
       @cache_ttl = 3600 # 1 hour
       @timeout = 10
       @rate_limit_per_minute = 60
@@ -72,7 +74,7 @@ module ThreatIntelligence
 
     def validate!
       raise ArgumentError, "Invalid provider concurrency" unless provider_concurrency.is_a?(Integer) && (1..32).cover?(provider_concurrency)
-      [cache_ttl, rate_limit_per_minute, max_input_bytes, max_response_bytes, min_sources, max_age].each do |n|
+      [cache_capacity, cache_ttl, rate_limit_per_minute, max_input_bytes, max_response_bytes, min_sources, max_age].each do |n|
         raise ArgumentError, "Expected positive integer" unless n.is_a?(Integer) && n.positive?
       end
       raise ArgumentError, "Invalid timeout" unless timeout.is_a?(Numeric) && timeout.finite? && timeout.positive?
@@ -103,6 +105,8 @@ module ThreatIntelligence
       provider_options.each do |name, options|
         raise ArgumentError, "Invalid provider" unless name.is_a?(Symbol) && options.is_a?(Hash)
         raise ArgumentError, "Invalid limit" unless options.fetch(:limit, 1).is_a?(Integer)
+        ttl = options.fetch(:cache_ttl, cache_ttl)
+        raise ArgumentError, "Invalid cache TTL" unless ttl.is_a?(Integer) && ttl.positive?
         raise ArgumentError, "Invalid provider status" unless [true, false].include?(options.fetch(:enabled, false))
 
         validate_key(options[:key])

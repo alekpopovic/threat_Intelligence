@@ -47,8 +47,12 @@ module ThreatIntelligence
   class Error < StandardError; end
   class << self
     def analyze(target, **options)
+      with_service(**options) { |service| service.analyze(target) }
+    end
+
+    def with_service(**options)
       service = Service.new(**options)
-      service.analyze(target)
+      yield service
     ensure
       service&.close
     end

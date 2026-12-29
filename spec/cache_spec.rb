@@ -39,3 +39,30 @@ RSpec.describe(ThreatIntelligence::Cache) do
     expect { service.bulk_analyze([], max_concurrency: 0) }.to(raise_error(ArgumentError))
   end
 end
+
+RSpec.describe("Reusable sessions") do
+  it "evicts the least recently accessed entry" do
+    config = ThreatIntelligence::Config.new
+    config.cache_capacity = 2
+    config.cache_store = :memory
+    cache = ThreatIntelligence::Cache.new(config: config)
+    cache.set("a", 1)
+    cache.set("b", 2)
+    cache.get("a")
+    cache.set("c", 3)
+    expect(["a", "b", "c"].map { |k| cache.get(k) }).to(eq([1, nil, 3]))
+  end
+
+  it "reuses provider data and applies the configured expiry" do
+    config = ThreatIntelligence::Config.new
+    config.virustotal_api_key = "fixture"
+    config.provider_options = { virustotal: { cache_ttl: 17 } }
+    store = double(delete: nil)
+    config.cache_store = store
+    allow(store).to(receive(:read).and_return(nil, { reputation_score: 100 }))
+    expect(store).to(receive(:write).with(anything, anything, expires_in: 17).once)
+    request = stub_request(:get, %r{/files/}).to_return(body: '{"data":{"attributes":{"last_analysis_stats":{"harmless":1}}}}')
+    ThreatIntelligence.with_service(config: config) { |s| 2.times { s.analyze("a" * 32) } }
+    expect(request).to(have_been_requested.once)
+  end
+end

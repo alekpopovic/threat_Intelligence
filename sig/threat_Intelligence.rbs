@@ -5,6 +5,7 @@ module ThreatIntelligence
   def self.config=: (Config) -> Config
   def self.configure: () { (Config) -> untyped } -> untyped
   def self.analyze: (String, ?config: Config, ?registry: Registry) -> Result
+  def self.with_service: [A] (?config: Config, ?registry: Registry) { (Service) -> A } -> A
   def self.logger: () -> untyped
 
   class Error < StandardError
@@ -17,6 +18,7 @@ module ThreatIntelligence
     attr_accessor share_path: bool
     attr_accessor redact_paths: bool
     attr_accessor cache_ttl: Integer
+    attr_accessor cache_capacity: Integer
     attr_accessor analysis_timeout: Numeric?
     attr_accessor provider_concurrency: Integer
     attr_accessor timeout: Numeric

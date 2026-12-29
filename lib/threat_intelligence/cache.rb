@@ -4,6 +4,7 @@ module ThreatIntelligence
   class Cache
     def initialize(config: ThreatIntelligence.config)
       @ttl = config.cache_ttl
+      @capacity = config.cache_capacity
       @mutex = Mutex.new
       @memory = {}
       @store = config.cache_store
@@ -22,12 +23,12 @@ module ThreatIntelligence
         return JSON.parse(value, symbolize_names: true) if value
       end
       @mutex.synchronize do
-        expires_at, value = @memory[key]
+        expires_at, value = @memory.delete(key)
         return unless value
-        return JSON.parse(value, symbolize_names: true) if expires_at > now
+        return if expires_at <= now
 
-        @memory.delete(key)
-        nil
+        @memory[key] = [expires_at, value]
+        JSON.parse(value, symbolize_names: true)
       end
     rescue StandardError => e
       ThreatIntelligence.logger.warn("Cache read failed: #{e.class}")
@@ -40,7 +41,8 @@ module ThreatIntelligence
       return @redis.setex(key, ttl, value.to_json) if @redis
 
       @mutex.synchronize do
-        @memory.shift if @memory.size >= 1024
+        @memory.delete(key)
+        @memory.shift if @memory.size >= @capacity
         @memory[key] = [now + ttl, value.to_json]
       end
     rescue StandardError => e

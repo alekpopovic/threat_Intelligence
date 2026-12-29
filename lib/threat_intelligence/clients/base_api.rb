@@ -15,6 +15,7 @@ module ThreatIntelligence
         else
           RateLimiter.new(limit)
         end
+        @ttl = options.fetch(:cache_ttl, config.cache_ttl)
         @timeout = options.fetch(:timeout, config.timeout)
         @pool = ConnectionPool.new(size: 5, timeout: @timeout) { {} }
         @failures = Concurrent::AtomicFixnum.new
@@ -43,7 +44,7 @@ module ThreatIntelligence
           return cached if cached.is_a?(Hash)
 
           result = yield
-          ttl = result.delete(:cache_duration) || @config.cache_ttl
+          ttl = result.delete(:cache_duration) || @ttl
           @cache.set(cache_key, result, ttl: ttl) unless result[:error]
           result
         end
