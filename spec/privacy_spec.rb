@@ -86,3 +86,59 @@ RSpec.describe("Provider privacy") do
     service.close
   end
 end
+
+RSpec.describe("Private output channels") do
+  let(:config) { ThreatIntelligence::Config.new }
+  let(:url) { "https://example.org/PATHSECRET?q=QUERYSECRET#FRAGSECRET" }
+
+  it "keeps synthetic secrets out of all formats and forbids offline I/O" do
+    config.offline = config.redact_paths = config.distributed = true
+    config.redis_url = "redis://localhost"
+    config.virustotal_api_key = "fixture"
+    expect(Redis).not_to(receive(:new))
+    expect(Resolv::DNS).not_to(receive(:new))
+    expect(Net::HTTP).not_to(receive(:new))
+    service = ThreatIntelligence::Service.new(config: config)
+    rows = service.bulk_analyze([url, "SENDERSECRET@example.org"])
+    expect(rows.to_json).not_to(include("SECRET"))
+    ThreatIntelligence::ReportGenerator::FORMATS.each do |format|
+      expect(ThreatIntelligence::ReportGenerator.new.generate(rows, format: format)).not_to(include("SECRET"))
+    end
+  ensure
+    service&.close
+  end
+
+  it "allows only the public domain lookup and sanitizes telemetry" do
+    events = []
+    config.observer = ->(event) { events << event }
+    config.virustotal_api_key = "fixture"
+    config.cache_store = :memory
+    config.provider_options = {}
+    config.share_path = false
+    resolver = double(getaddresses: [], getresources: [], close: nil)
+    allow(resolver).to(receive(:timeouts=))
+    allow(Resolv::DNS).to(receive(:new).and_return(resolver))
+    stub = stub_request(:get, "https://www.virustotal.com/api/v3/domains/example.org")
+      .to_return(body: '{"data":{"attributes":{"last_analysis_stats":{"harmless":1}}}}')
+    [url, url.split("?").first].each do |target|
+      result = ThreatIntelligence.analyze(target, config: config)
+      expect(result.providers).to(be_empty)
+      expect(result[:domain_reputation].risk_level).to(eq("low"))
+    end
+    expect(stub).to(have_been_requested.twice)
+    expect(events.to_json).not_to(include("SECRET"))
+  end
+
+  it "sanitizes CLI output and diagnostics" do
+    expect do
+      ThreatIntelligence::CLI.run(["check", url, "--offline", "--redact-paths", "--verbose"])
+    end.to(output(/\A(?!.*SECRET).*example.org/m).to_stdout.and(output(/\A(?!.*SECRET).*unknown/m).to_stderr))
+  end
+
+  it "prepares only validated host names for job queues" do
+    [url, "SENDERSECRET@example.org"].each do |value|
+      expect(ThreatIntelligence::Target.job_host(value)).to(eq("example.org"))
+    end
+    expect { ThreatIntelligence::Target.job_host("https://name:secret@example.org") }.to(raise_error(ArgumentError))
+  end
+end

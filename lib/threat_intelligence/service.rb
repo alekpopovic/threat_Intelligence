@@ -107,13 +107,13 @@ module ThreatIntelligence
 
       address = Target.ip(uri.hostname)
       host = address&.to_s || uri.hostname.downcase
-      return listed(host).merge(url: Target.redact(uri)) if listed?(host)
+      return listed(host).merge(url: Target.redact(uri, hide_path: @config.redact_paths)) if listed?(host)
       local = @config.offline || Target.private_host?(host, @config)
       uri.fragment = nil
-      skip = local || (uri.query && !@config.share_query)
+      skip = local || (uri.query && !@config.share_query) || (!@config.share_path && uri.path != "/")
       vt = skip ? {} : deadline.call { @vt.analyze_url(uri.to_s) }
       {
-        url: Target.redact(uri),
+        url: Target.redact(uri, hide_path: @config.redact_paths),
         additional: skip ? {} : @registry.query(:url, uri.to_s, deadline: deadline),
         timestamp: Time.now.iso8601,
         classification: @url_classifier.classify(url),

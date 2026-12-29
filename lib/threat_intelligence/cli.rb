@@ -31,7 +31,7 @@ module ThreatIntelligence
           threat_intelligence check TARGET [options]
           threat_intelligence bulk TARGET... | --file INPUT [options]
           threat_intelligence providers | config | doctor | cache stats | version
-          Options: --offline --verbose --concurrency N --output NEW_FILE
+          Options: --offline --redact-paths --no-share-path --verbose --concurrency N --output NEW_FILE
                    --format #{ReportGenerator::FORMATS.join("|")}
           Use --file - for stdin, or a CSV with a target column.
         USAGE
@@ -62,6 +62,8 @@ module ThreatIntelligence
         options = { concurrency: 5 }
         OptionParser.new do |parser|
           parser.on("--offline") { config.offline = true }
+          parser.on("--redact-paths") { config.redact_paths = true }
+          parser.on("--no-share-path") { config.share_path = false }
           parser.on("--verbose") { options[:verbose] = true }
           parser.on("--file PATH") { |s| options[:file] = s }
           parser.on("--output PATH") { |s| options[:output] = s }

@@ -14,6 +14,8 @@ module ThreatIntelligence
     attr_accessor offline: bool
     attr_accessor distributed: bool
     attr_accessor share_query: bool
+    attr_accessor share_path: bool
+    attr_accessor redact_paths: bool
     attr_accessor cache_ttl: Integer
     attr_accessor analysis_timeout: Numeric?
     attr_accessor timeout: Numeric

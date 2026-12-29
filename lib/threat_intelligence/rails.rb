@@ -18,6 +18,12 @@ module ThreatIntelligence
   class AnalysisJob < ActiveJob::Base
     self.log_arguments = false
 
+    class << self
+      def enqueue_host(target)
+        perform_later(Target.job_host(target))
+      end
+    end
+
     def perform(target)
       result = ThreatIntelligence.analyze(target)
       ActiveSupport::Notifications.instrument("threat_intelligence.analysis", result: result)

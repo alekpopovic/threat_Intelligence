@@ -33,7 +33,7 @@ module ThreatIntelligence
       end
       score = [signals.sum { |key, weight| @config.signal_weights.fetch(key, weight) }, 100].min
       {
-        url: Target.redact(uri),
+        url: Target.redact(uri, hide_path: @config.redact_paths),
         classification: score >= 25 ? "suspicious" : "no_strong_indicators",
         risk_score: score,
         indicators: signals.keys,

@@ -4,7 +4,7 @@ module ThreatIntelligence
   class Config
     attr_accessor :offline, :internal_suffixes, :max_input_bytes, :max_response_bytes, :retries,
       :provider_options, :allowlist, :blocklist, :thresholds, :min_sources, :max_age,
-      :brands, :signal_weights, :cache_store, :observer, :distributed, :share_query
+      :brands, :signal_weights, :cache_store, :observer, :distributed, :share_query, :share_path, :redact_paths
     attr_accessor :virustotal_api_key,
       :abuseipdb_api_key,
       :urlscan_api_key,
@@ -19,6 +19,8 @@ module ThreatIntelligence
     def initialize
       @offline = false
       @share_query = false
+      @share_path = true
+      @redact_paths = false
       @distributed = false
       @internal_suffixes = %w[local localhost internal lan home corp localdomain home.arpa test invalid onion]
       @max_input_bytes = 4096
@@ -63,7 +65,7 @@ module ThreatIntelligence
         raise ArgumentError, "Invalid analysis timeout"
       end
       raise ArgumentError, "Invalid retries" unless retries.is_a?(Integer) && (0..5).cover?(retries)
-      raise ArgumentError, "Invalid mode" unless [offline, distributed, share_query].all? { |v| [true, false].include?(v) }
+      raise ArgumentError, "Invalid mode" unless [offline, distributed, share_query, share_path, redact_paths].all? { |v| [true, false].include?(v) }
       raise ArgumentError, "Invalid thresholds" unless thresholds.is_a?(Array) && thresholds.size == 3 &&
         thresholds.all? { |n| n.is_a?(Integer) && (1..99).cover?(n) } && thresholds.uniq.sort == thresholds
       validate_endpoint(redis_url, %w[redis rediss unix]) if redis_url

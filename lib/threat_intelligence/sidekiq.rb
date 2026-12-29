@@ -7,6 +7,12 @@ module ThreatIntelligence
   class AnalysisWorker
     include Sidekiq::Job
 
+    class << self
+      def enqueue_host(target)
+        perform_async(Target.job_host(target))
+      end
+    end
+
     def perform(target)
       result = ThreatIntelligence.analyze(target)
       ThreatIntelligence.config.observer&.call(event: result[:status].to_sym, provider: :worker)

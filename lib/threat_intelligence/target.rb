@@ -39,8 +39,24 @@ module ThreatIntelligence
         config.internal_suffixes.any? { |suffix| host == suffix.downcase || host.end_with?(".#{suffix.downcase}") }
       end
 
-      def redact(uri)
+      def job_host(target)
+        value = target.to_s.strip
+        host = if value.match?(%r{\Ahttps?://}i)
+          url(value)&.hostname
+        else
+          value.split("@", -1).last
+        end
+        raise ArgumentError, "Invalid job host" unless host
+
+        normalized = ip(host)&.to_s || normalize(host)
+        raise ArgumentError, "Invalid job host" unless ip(normalized) || domain?(normalized)
+
+        normalized
+      end
+
+      def redact(uri, hide_path: false)
         clean = uri.dup
+        clean.path = "/" if hide_path
         clean.query = nil
         clean.fragment = nil
         clean.to_s
