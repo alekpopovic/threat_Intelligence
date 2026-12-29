@@ -5,8 +5,8 @@ module ThreatIntelligence
     def initialize(config: ThreatIntelligence.config, registry: nil)
       @config = config.validate!
       @local_feed = LocalFeed.new(config.local_feeds)
-      @blocked = config.blocklist.map { |item| Target.policy_host(item) }.to_set
-      @allowed = config.allowlist.map { |item| Target.policy_host(item) }.to_set
+      @blocked = HostList.new(config.blocklist)
+      @allowed = HostList.new(config.allowlist)
       @executor = Concurrent::FixedThreadPool.new(config.provider_concurrency) if config.provider_concurrency > 1
       @registry = registry || Registry.new
       unless registry

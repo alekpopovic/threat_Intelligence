@@ -26,6 +26,26 @@ module ThreatIntelligence
         ""
       end
 
+      def network(value)
+        literal, prefix = value.split("/", 2)
+        raise ArgumentError, "Invalid CIDR" unless ip(literal) && prefix&.match?(/\A\d{1,3}\z/)
+
+        address = IPAddr.new(literal)
+        bits = prefix.to_i
+        if address.ipv4_mapped?
+          raise ArgumentError, "Invalid mapped prefix" if bits < 96
+
+          address = address.native
+          bits -= 96
+        end
+        network = address.mask(bits)
+        raise ArgumentError, "CIDR has host bits set" unless network == address
+
+        network
+      rescue IPAddr::Error
+        raise ArgumentError, "Invalid CIDR"
+      end
+
       def policy_host(value)
         host = normalize(value.strip)
         ip(host)&.to_s || host

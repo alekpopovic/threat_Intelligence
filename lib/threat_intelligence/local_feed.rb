@@ -9,10 +9,16 @@ module ThreatIntelligence
       @entries = {}
       paths.each_with_index { |path, index| import(path, index) }
       @size = @entries.size
+      @ranges = @entries.select { |(type, _), _| type == :cidr }
     end
 
     def lookup(type, value)
       entries = @entries[[type, value]]
+      if type == :ip && !@ranges.empty?
+        ip = Target.ip(value)
+        entries = Set.new(entries || [])
+        @ranges.each { |(_, range), records| entries.merge(records) if ip && range.include?(ip) }
+      end
       return unless entries
 
       now = Time.now.to_i
@@ -63,6 +69,8 @@ module ThreatIntelligence
 
     def normalize(type, value)
       case type
+      when "cidr"
+        return [:cidr, Target.network(value)]
       when "ip"
         ip = Target.ip(value)
         return [:ip, ip.to_s] if ip
