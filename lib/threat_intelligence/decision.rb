@@ -17,6 +17,16 @@ module ThreatIntelligence
       :unknown
     end
 
+    def reasons
+      return ["policy_#{@row[:policy]}"] if @row[:policy]
+
+      items = ["risk_#{level}"]
+      items << "provider_conflict" if @row.dig(:reputation, :conflicting_evidence)
+      items << "url_warning" if @row.dig(:classification, :classification) == "suspicious"
+      items << "incomplete_analysis" unless @row[:status] == "success"
+      items
+    end
+
     def requires_review?
       return false if @row[:policy]
 

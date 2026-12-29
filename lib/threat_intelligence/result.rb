@@ -43,6 +43,10 @@ module ThreatIntelligence
       dig(:reputation, :explanation) || []
     end
 
+    def decision_reasons
+      Decision.new(self).reasons
+    end
+
     def verdict
       Decision.new(self).verdict
     end

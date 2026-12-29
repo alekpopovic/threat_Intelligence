@@ -158,7 +158,7 @@ module ThreatIntelligence
           code = 1 if result[:error] && result[:error_type] != "WorkerError"
           warn "Result #{count} | #{result[:status]} | #{result.risk_level}" if options[:verbose] && !options[:quiet]
           warn "Processed #{count}" if options[:progress] && !options[:quiet] && (count % 100).zero?
-          warn JSON.generate(verdict: result.verdict, explanation: result.explanation) if options[:explain]
+          warn JSON.generate(verdict: result.verdict, decision_reasons: result.decision_reasons, explanation: result.explanation) if options[:explain]
           level = LEVELS.index(result.risk_level)
           threshold_hit = true if options[:threshold] && level && level >= options[:threshold]
           result

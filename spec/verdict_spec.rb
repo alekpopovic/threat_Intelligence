@@ -34,3 +34,13 @@ RSpec.describe(ThreatIntelligence::Decision) do
     expect(described_class.new(reputation: { conflicting_evidence: true }).threat_detected).to(be_nil)
   end
 end
+
+RSpec.describe("Decision reasons") do
+  it "retains simultaneous reasons and explicit policy overrides" do
+    row = ThreatIntelligence::Result.new(status: "partial", reputation: { risk_level: "high", conflicting_evidence: true },
+      classification: { classification: "suspicious" })
+    expect(row.decision_reasons).to eq(%w[risk_high provider_conflict url_warning incomplete_analysis])
+    row[:policy] = "block"
+    expect(row.decision_reasons).to eq(["policy_block"])
+  end
+end
