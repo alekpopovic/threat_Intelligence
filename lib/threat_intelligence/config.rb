@@ -12,6 +12,7 @@ module ThreatIntelligence
       :redis_url,
       :cache_ttl,
       :timeout,
+      :analysis_timeout,
       :rate_limit_per_minute,
       :log_level
 
@@ -58,6 +59,9 @@ module ThreatIntelligence
         raise ArgumentError, "Expected positive integer" unless n.is_a?(Integer) && n.positive?
       end
       raise ArgumentError, "Invalid timeout" unless timeout.is_a?(Numeric) && timeout.finite? && timeout.positive?
+      unless analysis_timeout.nil? || (analysis_timeout.is_a?(Numeric) && analysis_timeout.real? && analysis_timeout.finite? && analysis_timeout.positive?)
+        raise ArgumentError, "Invalid analysis timeout"
+      end
       raise ArgumentError, "Invalid retries" unless retries.is_a?(Integer) && (0..5).cover?(retries)
       raise ArgumentError, "Invalid mode" unless [offline, distributed, share_query].all? { |v| [true, false].include?(v) }
       raise ArgumentError, "Invalid thresholds" unless thresholds.is_a?(Array) && thresholds.size == 3 &&

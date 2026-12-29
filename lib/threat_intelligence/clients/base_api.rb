@@ -140,11 +140,14 @@ module ThreatIntelligence
               content << chunk
             end
           end
+          completed = true
           [response.code.to_i, response["retry-after"], content]
-        rescue StandardError
-          hosts.delete(key)
-          http.finish if http&.started?
-          raise
+        ensure
+          # Interrupted reads must never return a half-read connection to the pool.
+          unless completed
+            hosts.delete(key)
+            http.finish if http&.started?
+          end
         end
       end
 

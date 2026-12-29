@@ -131,3 +131,5 @@ See [changes](CHANGELOG.md), [conduct](CODE_OF_CONDUCT.md) and the [MIT license]
 ### Provider status codes
 
 Read `result.dig(:reputation, :provider_statuses)` for per-source outcomes. A source may be `disabled` (missing key), `skipped` (local policy, offline or privacy), `failed`, `expired`, `contextual`, `unmatched` (negative list lookup), `inconclusive` (no usable votes), or `scored`. Skipped lookups do not add evidence to `result.providers`. Optional feeds that were never enabled are absent. The checked count excludes disabled and skipped sources. A failed contextual lookup makes a successful result partial without reducing scoring coverage.
+
+Set `config.analysis_timeout = 15` to share 15 seconds across provider calls, cache and quota waits, retries, DNS and nested URL domain lookups for each input. The default `nil` keeps individual timeouts only. Completed evidence survives expiration. Interrupted and remaining lookups report `error_type: "DeadlineExceeded"`. This is a Ruby timeout, so native code that delays interruption and cleanup can delay return.

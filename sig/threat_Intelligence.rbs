@@ -15,6 +15,7 @@ module ThreatIntelligence
     attr_accessor distributed: bool
     attr_accessor share_query: bool
     attr_accessor cache_ttl: Integer
+    attr_accessor analysis_timeout: Numeric?
     attr_accessor timeout: Numeric
     attr_accessor retries: Integer
     attr_accessor max_input_bytes: Integer
@@ -70,11 +71,16 @@ module ThreatIntelligence
     def lookup: (Symbol, String) -> data
   end
 
+  class Deadline
+    def initialize: (?Numeric?, ?clock: ^() -> Numeric) -> void
+    def call: () { () -> data } -> data
+  end
+
   class Registry
     @entries: Hash[Symbol, [Array[Symbol], _Provider]]
     def register: (Symbol, types: Array[Symbol], client: _Provider) -> self
     def names_for: (Symbol) -> Array[Symbol]
-    def query: (Symbol, String) -> Hash[Symbol, data]
+    def query: (Symbol, String, ?deadline: Deadline) -> Hash[Symbol, data]
     def close: () -> void
   end
 

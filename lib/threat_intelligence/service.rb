@@ -21,7 +21,7 @@ module ThreatIntelligence
     end
 
     def analyze(target)
-      finalize(dispatch(target))
+      finalize(dispatch(target, Deadline.new(@config.analysis_timeout)))
     end
 
     def close
@@ -55,24 +55,24 @@ module ThreatIntelligence
       Result.new(data.merge(reputation: reputation, providers: sources, status: reputation[:status]))
     end
 
-    def dispatch(target)
+    def dispatch(target, deadline)
       target = target.to_s
       return { error: "Invalid input" } unless target.valid_encoding? && target.encoding.ascii_compatible?
 
       target = target.strip
       return { error: "Invalid input" } if target.bytesize > @config.max_input_bytes || target.match?(/[[:cntrl:]]/)
-      return url_result(target) if target.match?(%r{\Ahttps?://}i)
+      return url_result(target, deadline) if target.match?(%r{\Ahttps?://}i)
       if target.match?(/\A(?:[a-f0-9]{32}|[a-f0-9]{40}|[a-f0-9]{64})\z/i)
-        return indicator(:hash, target.downcase)
+        return indicator(:hash, target.downcase, deadline)
       end
       if target.match?(/\AAS[1-9]\d{0,9}\z/i) && target[2..].to_i <= 4_294_967_295
-        return indicator(:asn, target[2..])
+        return indicator(:asn, target[2..], deadline)
       end
       if target.match?(/\A[^@\s\/]{1,64}@[^@\s\/]+\z/)
         domain = Target.normalize(target.split("@").last)
         return { error: "Invalid sender domain" } unless Target.domain?(domain)
 
-        return dispatch(domain).merge(indicator_type: "sender_domain")
+        return dispatch(domain, deadline).merge(indicator_type: "sender_domain")
       end
       target = Target.ip(target)&.to_s || Target.normalize(target)
       return listed(target) if listed?(target)
@@ -85,10 +85,10 @@ module ThreatIntelligence
           return data
         end
       end
-      return @ip_checker.check(target).merge(additional: @registry.query(:ip, target)) if Target.ip(target)
+      return @ip_checker.check(target, deadline: deadline).merge(additional: @registry.query(:ip, target, deadline: deadline)) if Target.ip(target)
       if Target.domain?(target)
-        result = @domain_checker.check(target)
-        result[:additional] = @registry.query(:domain, target)
+        result = @domain_checker.check(target, deadline: deadline)
+        result[:additional] = @registry.query(:domain, target, deadline: deadline)
         return result
       end
 
@@ -101,7 +101,7 @@ module ThreatIntelligence
       analyze(url)
     end
 
-    def url_result(url)
+    def url_result(url, deadline)
       uri = Target.url(url)
       return { error: "Invalid HTTP(S) URL" } unless uri
 
@@ -111,23 +111,23 @@ module ThreatIntelligence
       local = @config.offline || Target.private_host?(host, @config)
       uri.fragment = nil
       skip = local || (uri.query && !@config.share_query)
-      vt = skip ? {} : @vt.analyze_url(uri.to_s)
+      vt = skip ? {} : deadline.call { @vt.analyze_url(uri.to_s) }
       {
         url: Target.redact(uri),
-        additional: skip ? {} : @registry.query(:url, uri.to_s),
+        additional: skip ? {} : @registry.query(:url, uri.to_s, deadline: deadline),
         timestamp: Time.now.iso8601,
         classification: @url_classifier.classify(url),
         reputation: Reputation.summarize(vt[:reputation_score]),
-        domain_reputation: local || address ? nil : dispatch(host),
+        domain_reputation: local || address ? nil : dispatch(host, deadline),
         virustotal: vt,
       }
     end
 
-    def indicator(type, value)
+    def indicator(type, value, deadline)
       result = { type => value, reputation: {}, timestamp: Time.now.iso8601 }
       return result if @config.offline
 
-      result.merge(virustotal: @vt.indicator(type, value), additional: @registry.query(type, value))
+      result.merge(virustotal: deadline.call { @vt.indicator(type, value) }, additional: @registry.query(type, value, deadline: deadline))
     end
 
     def listed?(host)

@@ -18,14 +18,14 @@ module ThreatIntelligence
       @entries.keys.select { |name| @entries.fetch(name).first.include?(type) }
     end
 
-    def query(type, value)
+    def query(type, value, deadline: Deadline.new)
       # @type var results: Hash[Symbol, data]
       results = {}
       @entries.each do |name, (types, client)|
         next unless types.include?(type)
 
         begin
-          evidence = client.lookup(type, value)
+          evidence = deadline.call { client.lookup(type, value) }
           results[name] = evidence.is_a?(Hash) ? evidence : { error: "Invalid evidence" }
         rescue StandardError
           results[name] = { error: "Provider unavailable" }
