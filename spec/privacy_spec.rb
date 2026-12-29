@@ -142,3 +142,19 @@ RSpec.describe("Private output channels") do
     expect { ThreatIntelligence::Target.job_host("https://name:secret@example.org") }.to(raise_error(ArgumentError))
   end
 end
+
+RSpec.describe(ThreatIntelligence::Privacy) do
+  it "isolates copies and permits only stricter per-source settings" do
+    config = ThreatIntelligence::Config.new
+    config.virustotal_api_key = "fixture"
+    config.provider_options = { virustotal: { share_path: false } }
+    config.privacy { |p| p.redact_paths = true }
+    copy = config.dup
+    copy.redact_paths = false
+    expect(config.redact_paths).to(be(true))
+    row = ThreatIntelligence.analyze("https://8.8.8.8/PRIVATE", config: config)
+    expect(row.providers.dig(:virustotal, :status)).to(eq("skipped"))
+    expect(row.to_json).not_to(include("PRIVATE"))
+    expect(config.privacy.permits_url?(URI("https://example.test/?q=1"), share_query: true)).to(be(false))
+  end
+end

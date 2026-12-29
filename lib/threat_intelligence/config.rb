@@ -4,7 +4,7 @@ module ThreatIntelligence
   class Config
     attr_accessor :offline, :internal_suffixes, :max_input_bytes, :max_response_bytes, :retries,
       :provider_options, :allowlist, :blocklist, :thresholds, :min_sources, :max_age,
-      :brands, :signal_weights, :cache_store, :observer, :distributed, :share_query, :share_path, :redact_paths
+      :brands, :signal_weights, :cache_store, :observer, :distributed
     attr_accessor :virustotal_api_key,
       :abuseipdb_api_key,
       :urlscan_api_key,
@@ -30,9 +30,7 @@ module ThreatIntelligence
       @storage = :memory
       @provider_concurrency = 1
       @provider_queue_size = 128
-      @share_query = false
-      @share_path = true
-      @redact_paths = false
+      @privacy = Privacy.new
       @distributed = false
       @internal_suffixes = %w[local localhost internal lan home corp localdomain home.arpa test invalid onion]
       @max_input_bytes = 4096
@@ -80,6 +78,21 @@ module ThreatIntelligence
         @min_sources = minimum
       end
       @scoring_profile = name
+    end
+
+    def initialize_copy(original)
+      super
+      @privacy = original.privacy.dup
+    end
+
+    def privacy
+      yield @privacy if block_given?
+      @privacy
+    end
+
+    [:share_query, :share_path, :redact_paths].each do |key|
+      define_method(key) { @privacy.public_send(key) }
+      define_method("#{key}=") { |value| @privacy.public_send("#{key}=", value) }
     end
 
     def enabled?(name)
@@ -151,6 +164,9 @@ module ThreatIntelligence
         raise ArgumentError, "Invalid cache TTL" unless ttl.is_a?(Integer) && ttl.positive?
         raise ArgumentError, "Invalid provider status" unless [true, false].include?(options.fetch(:enabled, false))
 
+        [:share_query, :share_path].each do |key|
+          raise ArgumentError, "Invalid provider privacy" unless [true, false].include?(options.fetch(key, true))
+        end
         validate_key(options[:key])
         validate_endpoint(options[:endpoint], ["https"]) if name == :misp && options[:enabled]
         [:weight, :timeout, :limit].each do |key|

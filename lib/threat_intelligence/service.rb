@@ -143,12 +143,12 @@ module ThreatIntelligence
 
       address = Target.ip(uri.hostname)
       host = address&.to_s || uri.hostname.downcase
-      visible = Target.redact(uri, hide_path: @config.redact_paths)
+      visible = @config.privacy.display_url(uri)
       redacted = visible != uri.to_s
       return listed(host).merge(url: visible, url_redacted: redacted) if listed?(host)
       local = @config.offline || Target.private_host?(host, @config)
       uri.fragment = nil
-      skip = local || (uri.query && !@config.share_query) || (!@config.share_path && uri.path != "/")
+      skip = local || !@config.privacy.permits_url?(uri)
       evidence = skip ? {} : collect(:url, uri.to_s, deadline, virustotal: -> { @vt.analyze_url(uri.to_s) })
       vt = evidence.delete(:virustotal) || {}
       {
@@ -218,6 +218,14 @@ module ThreatIntelligence
         end
 
         jobs[name] = -> { @registry.lookup(name, type, value) }
+      end
+      if type == :url
+        uri = URI(value)
+        jobs.each_key do |name|
+          next if @config.privacy.permits_url?(uri, @config.provider_options.fetch(name, {}))
+
+          jobs[name] = -> { { status: "skipped" } }
+        end
       end
       return jobs.transform_values { |job| deadline.call(&job) } unless @executor
 
