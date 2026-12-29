@@ -42,7 +42,8 @@ module ThreatIntelligence
     def initialize(name, data, now: Time.now.to_i, max_age: ThreatIntelligence.config.max_age)
       @score = data[:reputation_score]
       abuse = data[:abuse_confidence_score]
-      @score = 100 - abuse if abuse.is_a?(Numeric)
+      @score = 100 - abuse if abuse.is_a?(Integer)
+      @score = 100.0 - abuse if abuse.is_a?(Float)
       @status = evidence_status(name, data, @score, now, max_age)
       @score = nil unless @status == "scored"
     end
@@ -60,8 +61,9 @@ module ThreatIntelligence
       return "inconclusive" if value.nil?
       return "failed" unless value.is_a?(Numeric) && value.real? && (0..100).cover?(value)
 
-      @age = now - date if date
-      return "expired" if @age && @age > max_age
+      age = now - date if date
+      @age = age
+      return "expired" if age && age > max_age
 
       "scored"
     end

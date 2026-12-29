@@ -1,0 +1,12 @@
+class Inventory < ThreatIntelligence::Provider
+  def lookup: (Symbol, String) -> ThreatIntelligence::data
+end
+
+module Rails
+  def self.cache: () -> untyped
+end
+
+module ActiveSupport
+  module Notifications
+  end
+end

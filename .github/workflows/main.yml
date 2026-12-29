@@ -68,7 +68,7 @@ jobs:
           echo "TI_TEST_REDIS=redis://127.0.0.1:6379/15" >> "$GITHUB_ENV"
       - name: Run the default task
         run: bundle exec rake
-      - name: Type-check public API usage and provider registry
+      - name: Type-check public API examples and core decision classes
         if: matrix.ruby == '4.1.0'
         run: bundle exec steep check -j 2
       - name: Check dependency advisories

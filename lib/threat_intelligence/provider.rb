@@ -26,7 +26,10 @@ module ThreatIntelligence
       types = self.class.supports
       raise ArgumentError, "Missing supported types" unless types
 
-      registry.register(self.class.provider_name, types: types, client: self)
+      name = self.class.provider_name
+      raise ArgumentError, "Missing provider name" unless name
+
+      registry.register(name, types: types, client: self)
     end
 
     def lookup(_type, _value)
