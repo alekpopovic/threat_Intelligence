@@ -84,3 +84,20 @@ end
 module PG
   def self.connect: (String) -> untyped
 end
+
+module Rails
+  class Engine
+    def self.isolate_namespace: (Module) -> void
+    def self.initializer: (String) { (untyped) -> void } -> void
+  end
+end
+module ThreatIntelligence
+  class Engine < Rails::Engine
+    def self.access: () -> ^(untyped) -> bool
+    def self.access=: (^(untyped) -> bool) -> untyped
+    def self.settings: () -> Config
+    def self.settings=: (Config) -> Config
+    def self.demo: () -> bool
+    def self.demo=: (bool) -> bool
+  end
+end

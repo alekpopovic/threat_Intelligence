@@ -26,3 +26,16 @@ RSpec.describe(ThreatIntelligence::PostgresFeed) do
     expect { config.validate! }.to raise_error(ArgumentError)
   end
 end
+
+RSpec.describe("PostgreSQL service configuration") do
+  it "handles pool startup failure and routes compatible storage through the service" do
+    config = ThreatIntelligence::Config.new
+    config.database_url = "postgresql://example.org/fixture"
+    config.storage = :postgresql
+    expect { ThreatIntelligence::PostgresFeed.new(config, connector: -> { raise IOError }) }.to raise_error(IOError)
+    store = double(lookup: nil)
+    expect(store).to receive(:close)
+    allow(ThreatIntelligence::PostgresFeed).to receive(:new).and_return(store)
+    ThreatIntelligence.with_service(config: config) { |service| expect(service.analyze("::1").risk_level).to eq("unknown") }
+  end
+end

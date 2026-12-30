@@ -4,7 +4,7 @@ module ThreatIntelligence
   # Supply settings before creating a service. Use offline mode to suppress remote lookups.
   class Config
     attr_accessor :bulk_cache_size, :scoring_version, :signal_model, :expanded_warnings, :rules
-    attr_accessor :calibration_by_type, :calibration, :history, :audit_log
+    attr_accessor :activity, :calibration_by_type, :calibration, :history, :audit_log
     attr_accessor :import_memory_limit
     attr_accessor :feed_public_key
     attr_accessor :feed_checksums, :conflict_threshold
@@ -108,7 +108,7 @@ module ThreatIntelligence
     def snapshot
       copy = validate!.dup
       copy.instance_variables.each do |key|
-        next if [:@observer, :@cache_store, :@history, :@audit_log].include?(key)
+        next if [:@activity, :@observer, :@cache_store, :@history, :@audit_log].include?(key)
 
         copy.instance_variable_set(key, immutable_setting(copy.instance_variable_get(key)))
       end
@@ -174,6 +174,7 @@ module ThreatIntelligence
       raise ArgumentError unless %w[1.3 2.0].include?(scoring_version)
       raise ArgumentError if signal_model && !signal_model.is_a?(SignalModel)
       raise ArgumentError if rules && !rules.is_a?(Rules)
+      raise ArgumentError if activity && !activity.is_a?(Activity)
       raise ArgumentError if audit_log && !audit_log.is_a?(AuditLog)
       raise ArgumentError if history && !history.is_a?(History)
       unless calibration_by_type.is_a?(Hash) && calibration_by_type.all? { |k, model| [:ip, :domain, :hash, :asn, :url].include?(k) && model.is_a?(Calibration) }

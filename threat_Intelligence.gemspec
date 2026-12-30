@@ -17,7 +17,9 @@ Gem::Specification.new do |spec|
   spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/main/CHANGELOG.md"
 
   spec.files = Dir.chdir(__dir__) do
-    Dir["lib/threat_intelligence/report-v1.json", "lib/**/*.rb", "compat/**/*.rb", "sig/**/*.rbs", "exe/*", "examples/*.rb", "examples/*.ru",
+    Dir["app/**/*.rb", "app/**/*.erb", "config/routes.rb", "dashboard/*.css", "dashboard/*.js",
+      "lib/threat_intelligence/report-v1.json", "lib/**/*.rb", "compat/**/*.rb", "sig/**/*.rbs", "exe/*", "examples/*.rb", "examples/*.ru",
+      "ARCHITECTURE.md", "BENCHMARKS.md", "CONTRIBUTING.md", "ROADMAP.md",
       "README.md", "LICENSE.txt", "SECURITY.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md"].sort
   end
   spec.bindir = "exe"

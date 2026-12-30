@@ -4,6 +4,8 @@ Ruby library and CLI for defensive reputation checks. Analyze IP addresses, doma
 
 **Treat local URL warnings as a review aid.** The default URL classifier identified only 8.68% of the phishing URLs it could parse in [an independent dataset](#classifier-regression-data). An unflagged URL can still be malicious.
 
+[Rails dashboard](#rails-engine-and-dashboard) · [Upgrade to 3.0](#upgrading-from-20-to-30) · [Architecture](ARCHITECTURE.md) · [Benchmarks](BENCHMARKS.md) · [Contributing](CONTRIBUTING.md)
+
 ## Installation
 
 Runtime support starts at Ruby 3.2. The checkout selects Ruby 4.1.0 and Bundler 4.1.4. Install from Git in your Gemfile or build locally.
@@ -20,6 +22,70 @@ threat_intelligence check https://example.org --offline
 ```
 
 The installed gem retains the legacy `require "threat_Intelligence"`. Use lowercase `require "threat_intelligence"` for new applications.
+
+## Rails Engine and dashboard
+
+[Desktop preview](guide/dashboard.png) · [Dark mode](guide/dark.png) · [Mobile preview](guide/mobile.png)
+
+![Threat Intelligence dashboard showing explicitly labeled sample data](guide/dashboard.png)
+
+The dashboard is optional. It uses the host application's sessions, self-hosted CSS and vanilla JavaScript. No asset pipeline build, CDN, Node runtime or Rails dependency is required for CLI users. The Engine is tested on Rails 8.1.
+
+### Mount in an existing Rails application
+
+Load the Engine during boot so Rails can discover its controllers, views and routes. In the host Gemfile use the Engine entry point in place of the plain library entry point.
+
+```ruby
+gem "threat_Intelligence", git: "https://github.com/alekpopovic/threat_Intelligence.git",
+  require: "threat_intelligence/engine"
+```
+
+Add the following to `config/initializers/threat_intelligence.rb`. This example uses an existing Warden session and the host user's `admin?` predicate. Replace it with your host's authorization logic. The default denies every request. Keep the host's session and CSRF middleware enabled.
+
+```ruby
+engine = ThreatIntelligence::Engine
+engine.access = ->(request) { request.env["warden"]&.user&.admin? == true }
+engine.settings.offline = true
+engine.settings.expanded_warnings = true
+engine.settings.blocklist = ["blocked.example.org"]
+# Share the dashboard store with ordinary gem analyses in this process.
+ThreatIntelligence.config.activity = engine.settings.activity
+```
+
+Inside the host's `Rails.application.routes.draw` block add the mount, restart the app and sign in as an authorized user.
+
+```ruby
+mount ThreatIntelligence::Engine => "/threat-intelligence"
+```
+
+For the existing validator and Active Job integration also require `threat_intelligence/rails`. An engine mount is independent of the Rack API. Authorization covers the whole dashboard, including the data, exports and analysis action. The controller inherits directly from ActionController::Base. It does not inherit your ApplicationController filters. Do not expose a single shared store across mutually untrusted tenants.
+
+### Data storage and privacy
+
+The default dashboard starts empty in offline mode and keeps the latest 2,000 observations per process. Pass the same Activity instance to other Config objects to include their results. The analysis action strips URL paths, queries and fragments from activity and disables outbound path and query sharing. Public hostnames and other permitted indicators can reach providers when you enable online mode. Local SQLite feed indexes are opened read-only on the dashboard. Build the feed index in a separate import job. Use upstream limits for authorized analysis requests and review provider quotas. The provider screen displays configuration and observed outcomes, not live availability.
+
+To keep observations across restarts install the optional sqlite3 2.x gem and configure the store before sharing it. Create connections **after** forking in a prefork host. Run one instance per worker against the same local file, then close each store on worker shutdown.
+
+```ruby
+store = ThreatIntelligence::Activity.new(path: Rails.root.join("storage", "activity.sqlite3").to_s, limit: 5000)
+ThreatIntelligence::Engine.settings.activity = store
+ThreatIntelligence.config.activity = store
+```
+
+Stored records contain displayed hosts, IPs, hashes, ASNs, timestamps, rule names, scores, warnings and provider states. Protect the database, backups and downloaded JSON. The retention limit is 1–10,000 records. The browser filters this retained window by UTC date, indicator and verdict. Risk score and lexical URL score have different meanings. Flagged means suspicious or malicious. Review queue membership uses the separate manual review decision. Selecting an indicator opens its evidence summary. Export downloads only the filtered rows.
+
+### Local demonstration and tests
+
+From a checkout with Rails, Rackup, Puma and the gem dependencies available on the same Ruby, run `bin/dashboard`. With an installed gem, run `rackup -o 127.0.0.1 -p 18781 examples/dashboard.ru` from the repository and visit `http://127.0.0.1:18781/intel/`. The demo uses synthetic offline activity, explicitly labeled in the header. Never expose its local-only authorization example as a deployed application. The dashboard mounted in your application never seeds demo records.
+
+Run `ruby spec/integration/engine.rb` against an installed package. To exercise the UI, install playwright-core in a development environment, point `CHROME_BIN` at Chromium, and run `node spec/integration/dashboard.cjs` while the demo is up.
+
+## Upgrading from 2.0 to 3.0
+
+1. Restart workers and start new resume journals. Existing 1.0 JSON reports, both Ruby require paths and CLI exit codes remain supported.
+2. Update CSV error filters from `error` to `failed`. History trend deltas are omitted for older snapshots missing scoring context. Compare now reports changes inside the classification object.
+3. The default reputation algorithm remains 1.3. Evaluate 2.0 on approved labeled data before opting in. Refit calibration bins when you change algorithms, sources or profiles. The signal model is optional.
+4. Enable PostgreSQL, authenticated delivery, the API and Rails separately. Nothing starts a server or forwards analysis results automatically. Keep the default offline Engine configuration until your privacy policy and provider access are confirmed.
 
 ## Migrating to 2.0
 
@@ -129,7 +195,7 @@ threat_intelligence cache stats --json
 threat_intelligence benchmark --iterations 500
 ```
 
-The new YAML file defaults to offline mode and path redaction. Pass it explicitly after the command. Command-line options are applied after YAML settings. Supported keys are `expanded_warnings`, `profile`, `offline`, `share_query`, `share_path`, `redact_paths`, `provider_concurrency`, `provider_queue_size`, `analysis_timeout`, `evidence_half_life`, `redis_namespace`, `local_feeds`, `import_memory_limit`, `feed_checksums`, `blocklist`, `allowlist` and `brands`. Keep secrets in the environment. By default provider health reports configuration only (`live_checked: false`). The benchmark runs offline.
+The new YAML file defaults to offline mode and path redaction. Pass it explicitly after the command. Command-line options are applied after YAML settings. Supported keys are `scoring_version`, `bulk_cache_size`, `expanded_warnings`, `profile`, `offline`, `share_query`, `share_path`, `redact_paths`, `provider_concurrency`, `provider_queue_size`, `analysis_timeout`, `evidence_half_life`, `redis_namespace`, `local_feeds`, `import_memory_limit`, `feed_checksums`, `blocklist`, `allowlist` and `brands`. Keep secrets in the environment. By default provider health reports configuration only (`live_checked: false`). The benchmark runs offline.
 
 Add an optional `environments` mapping to the file and select it with `--config settings.yml --environment ci`. The selected values override the base settings. Explicit flags take precedence.
 

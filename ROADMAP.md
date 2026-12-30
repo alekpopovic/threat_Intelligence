@@ -1,4 +1,21 @@
-# ThreatIntelligence roadmap after 2.0.0
+# ThreatIntelligence roadmap after 3.0.0
+
+See [Rails setup](README.md#rails-engine-and-dashboard) and the [upgrade guide](README.md#upgrading-from-20-to-30).
+
+- [x] Add an isolated Rails dashboard, authenticated Rack API and opt-in redacted activity storage.
+- [x] Support temporal model evaluation, scoring 2.0, authenticated audit records and local snapshot rollback.
+- [x] Test PostgreSQL with concurrent readers, Redis batching and local correlation of existing results.
+- [x] Provide explicit SIEM delivery and local CEF output. HTTP acknowledgements are tested using mocked collectors.
+- [ ] Validate third-party ingestion mappings on staging receivers. Evaluate native ECS and OCSF mappings and tenant-specific storage separately.
+- [ ] Evaluate a new, independently labeled temporal sample before publishing model quality claims.
+
+## Load checks
+
+A local run on Ruby 4.1.0 processed 50,000,000 distinct synthetic ASNs in **six independent SQLite files** in 128.517 seconds, including generation and verification. Total database size was 3,584,360,448 bytes. All six quick checks and sample lookups passed. A separate single-file attempt was interrupted before commit and has no throughput result.
+
+A five-minute local smoke test processed 1,985,408 synthetic offline observations on Ruby 4.1.0. Sampled resident memory was 51,288 KiB at baseline and peaked at 56,904 KiB. One thread remained at shutdown. Extend the run using `bundle exec ruby benchmark/soak.rb 7200`. Use `bundle exec ruby benchmark/shards.rb 50000000 6` on a Unix host to generate, import, reopen and verify six disjoint SQLite databases. This has a different workload from the single-index benchmark.
+
+## Earlier work on 2.0.0
 
 See [migration guidance](README.md#migrating-to-20) for service configuration and streaming.
 

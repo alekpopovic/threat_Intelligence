@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+export RUBYLIB="$PWD/lib${RUBYLIB:+:$RUBYLIB}"
+exec rackup -s puma -o 127.0.0.1 -p "${PORT:-18781}" examples/dashboard.ru

@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-30
+
+- Add an isolated, explicitly mounted Rails Engine, bounded activity storage and an interactive dashboard. Plain Ruby usage remains independent of Rails. See the Rails setup and upgrade guide.
+
 ## [2.9.0] - 2026-12-30
 
 - Ship an opt-in Rack API with token authentication, bounded JSON input, quotas and offline defaults. Add a non-root CLI container recipe.

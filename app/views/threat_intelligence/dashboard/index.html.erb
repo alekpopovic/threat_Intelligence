@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="turbo-visit-control" content="reload">
+  <title>Threat overview · Threat Intelligence</title>
+  <%= csrf_meta_tags %>
+  <link rel="stylesheet" href="<%= style_path %>">
+  <script defer src="<%= script_path %>"></script>
+</head>
+<body data-activity="<%= activity_path %>" data-analyze="<%= analyze_path %>">
+  <% icons = {
+    "overview"=>"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+    "list"=>"M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5",
+    "review"=>"M12 3 2 20h20L12 3zM12 9v4m0 3v.2",
+    "sources"=>"M4 5q8-5 16 0v14q-8 5-16 0zM4 5q8 5 16 0M4 12q8 5 16 0",
+    "activity"=>"M2 12h5l3-9 4 18 3-9h5",
+    "shield"=>"M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 9l6 6m0-6-6 6",
+    "safe"=>"M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 12l2.5 2.5 5-5",
+    "clock"=>"M12 3a9 9 0 1 1-.01 0M12 7v5l3 2",
+    "plus"=>"M12 4v16M4 12h16",
+    "calendar"=>"M4 5h16v16H4zM8 3v4m8-4v4M4 10h16",
+    "down"=>"m6 9 6 6 6-6",
+    "right"=>"m9 6 6 6-6 6",
+    "refresh"=>"M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6M4 14a8 8 0 0 0 14 4l3-3m0 6v-6h-6",
+    "moon"=>"M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11z",
+    "sun"=>"M12 7a5 5 0 1 1-.01 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
+    "search"=>"M10 3a7 7 0 1 1-.01 0M15 15l6 6",
+    "export"=>"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+    "globe"=>"M12 3a9 9 0 1 1-.01 0M3 12h18M12 3q-8 9 0 18 8-9 0-18",
+    "url"=>"m8 16 8-8m-6-1 3-3q7-4 8 4l-4 5m-3 4-3 3q-7 4-8-4l4-5",
+    "hash"=>"M9 3 6 21m12-18-3 18M4 9h17M3 15h17",
+    "ip"=>"M3 4h18v6H3zM3 14h18v6H3zM6 7h.5M6 17h.5",
+    "close"=>"m5 5 14 14M5 19 19 5",
+    "menu"=>"M3 5h18M3 12h18M3 19h18",
+    "help"=>"M12 3a9 9 0 1 1-.01 0M9 9a3 3 0 1 1 4 3q-1 .4-1 2m0 3v.1"
+  } %>
+  <svg class="sprite" aria-hidden="true"><defs>
+    <% icons.each do |id, path| %><symbol id="i-<%= id %>" viewBox="0 0 24 24"><path d="<%= path %>"/></symbol><% end %>
+  </defs></svg>
+  <% icon = ->(id) { tag.svg(tag.use(href: "#i-#{id}"), class: "ico", "aria-hidden": "true") } %>
+  <aside id="side">
+    <a href="#overview" class="brand"><svg width="34" height="38" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 11-15 19Q3 30 3 19V8Z" fill="#26d3bc" opacity=".14"/><path d="M18 37Q3 29 3 18V8l15-6 15 6v10q0 11-15 19Z" stroke="#48dfc5" stroke-width="2.6"/><path d="M10 15l8-4 8 4m-8-4v16" stroke="#48dfc5" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></svg><span>Threat<span>Intel</span></span></a>
+    <small class="section">Workspace</small>
+    <nav aria-label="Workspace">
+      <% [["overview","Overview"],["list","Analyses"],["review","Review queue"],["sources","Providers"]].each do |id,label| %>
+        <a href="#<%= id %>" data-nav="<%= id %>"><%= icon.call(id) %><%= label %><% if id=="review" %><span id="badge">0</span><% end %></a>
+      <% end %>
+    </nav>
+    <div class="spacer"></div>
+    <div class="system"><div class="row"><span class="dot"></span><b><%= @offline ? "Offline mode" : "Online mode" %></b></div><span><%= @offline ? "Local intelligence only" : "Remote lookups enabled" %></span></div>
+    <button id="help"><%= icon.call("help") %> Dashboard guide</button>
+    <footer>Threat Intelligence <span>v<%= ThreatIntelligence::VERSION %></span></footer>
+  </aside>
+  <button id="shade" aria-label="Dismiss navigation" hidden></button>
+  <main>
+    <header>
+      <button class="iconbtn" id="menu" aria-label="Open navigation"><%= icon.call("menu") %></button>
+      <span class="crumb">Workspace</span><%= icon.call("right") %><strong id="crumb">Overview</strong>
+      <div class="spacer"></div>
+      <% if @demo %><span class="demo">Demo data</span><% end %>
+      <span id="updated" role="status">Connecting…</span>
+      <button class="iconbtn" id="refresh" aria-label="Refresh data" title="Refresh data"><%= icon.call("refresh") %></button>
+      <button class="iconbtn" id="theme" aria-label="Toggle color mode" title="Toggle color mode"><%= icon.call("moon") %></button>
+    </header>
+    <div class="content">
+      <div class="titlebar">
+        <div><h1 id="title">Threat overview</h1><p id="subtitle">Monitor indicator activity and review potential threats.</p></div>
+        <div class="row actions">
+          <label class="select"><%= icon.call("calendar") %><select aria-label="Time range" id="range"><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option><option value="0">All retained</option></select><%= icon.call("down") %></label>
+          <button class="primary" id="open"><%= icon.call("plus") %>Analyze indicator</button>
+        </div>
+      </div>
+      <div id="error" role="alert" hidden></div>
+      <noscript>Enable JavaScript to view analysis results and charts.</noscript>
+      <section id="overview">
+        <div class="stats" id="stats"></div>
+        <div class="charts">
+          <article class="chart">
+            <div class="row head"><h2>Analysis activity</h2><div class="spacer"></div><div class="legend"><span>Analyzed</span><span>Flagged</span></div></div>
+            <div id="activity"></div>
+          </article>
+          <article><div class="head"><h2>Verdict breakdown</h2></div><div id="breakdown"></div></article>
+        </div>
+      </section>
+      <section id="sources" hidden></section>
+      <article id="records">
+        <div class="row head toolbar">
+          <h2 id="recordsTitle">Recent analyses</h2>
+          <div class="spacer"></div>
+          <label class="search"><%= icon.call("search") %><input type="search" placeholder="Search indicators" aria-label="Search indicators" id="search"></label>
+          <label class="select"><select id="verdict" aria-label="Filter by verdict"><option value="">All verdicts</option></select><%= icon.call("down") %></label>
+          <button class="iconbtn" id="export" title="Export filtered JSON" aria-label="Export filtered JSON"><%= icon.call("export") %></button>
+        </div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Indicator</th><th>Type</th><th>Verdict</th><th><button id="risk">Risk score ↕</button></th><th><button id="time">Analyzed ↓</button></th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div id="empty" hidden><%= icon.call("search") %><h2>No analyses yet</h2><p></p></div>
+        <div class="row pager"><span id="count"></span><div class="spacer"></div><button id="prev">Previous</button><button id="next">Next</button></div>
+      </article>
+      <div class="footnote" id="retention"></div>
+    </div>
+  </main>
+  <dialog id="scan" aria-labelledby="scanTitle">
+    <button aria-label="Close" class="iconbtn close"><%= icon.call("close") %></button>
+    <h2 id="scanTitle">Analyze indicator</h2>
+    <p>Check one IP, domain, URL, sender address, ASN or file hash.</p>
+    <form id="form">
+      <label for="indicator">Indicator</label>
+      <input id="indicator" required maxlength="4096" autocomplete="off" spellcheck="false" placeholder="example.org">
+      <p><%= @offline ? "Local analysis only. No external lookups." : "Online mode may share indicators with configured providers." %> URL paths and queries are hidden in activity.</p>
+      <p id="invalid" role="alert"></p>
+      <button class="primary" type="submit">Analyze</button>
+    </form>
+  </dialog>
+  <dialog id="detail" aria-labelledby="detailTitle">
+    <button aria-label="Close" class="iconbtn close"><%= icon.call("close") %></button>
+    <h2 id="detailTitle">Analysis details</h2><div id="detailBody"></div>
+  </dialog>
+</body>
+</html>

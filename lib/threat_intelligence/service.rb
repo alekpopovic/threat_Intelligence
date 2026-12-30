@@ -45,6 +45,7 @@ module ThreatIntelligence
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       result = finalize(dispatch(target, Deadline.new(@config.analysis_timeout)))
       @config.audit_log&.record(result)
+      @config.activity&.record(result)
       @config.history&.record(target, result)
       result
     ensure

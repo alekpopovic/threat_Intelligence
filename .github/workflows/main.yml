@@ -122,6 +122,8 @@ jobs:
         run: |
           gem install 'activejob:~> 8.1.0' 'activemodel:~> 8.1.0' 'sidekiq:~> 8.1.0' --no-document
           ruby spec/integration/jobs.rb
+          gem install rails -v "~> 8.1.0" --no-document
+          ruby spec/integration/engine.rb
           gem install sqlite3 -v "~> 2.0" --no-document
           ruby spec/integration/sqlite.rb
           gem install json_schemer -v "~> 2.5" --no-document

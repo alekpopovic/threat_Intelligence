@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+ThreatIntelligence::Engine.routes.draw do
+  root "dashboard#index"
+  get "activity", to: "dashboard#activity"
+  post "analyze", to: "dashboard#analyze"
+  get "style", to: "dashboard#style"
+  get "script", to: "dashboard#script"
+end
