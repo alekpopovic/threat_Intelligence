@@ -3,7 +3,7 @@
 module ThreatIntelligence
   # Supply settings before creating a service. Use offline mode to suppress remote lookups.
   class Config
-    attr_accessor :expanded_warnings, :rules
+    attr_accessor :signal_model, :expanded_warnings, :rules
     attr_accessor :calibration_by_type, :calibration, :history, :audit_log
     attr_accessor :import_memory_limit
     attr_accessor :feed_public_key
@@ -167,6 +167,7 @@ module ThreatIntelligence
     # Validate limits and integrations before opening clients.
     # @raise [ArgumentError] for invalid settings
     def validate!
+      raise ArgumentError if signal_model && !signal_model.is_a?(SignalModel)
       raise ArgumentError if rules && !rules.is_a?(Rules)
       raise ArgumentError if audit_log && !audit_log.is_a?(AuditLog)
       raise ArgumentError if history && !history.is_a?(History)

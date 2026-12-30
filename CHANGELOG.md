@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-30
+
+- Version URL warnings, optionally train a local Bernoulli model on labeled signals and measure performance on later unseen domains.
+
 ## [2.0.1] - 2026-12-30
 
 - Compare warning changes and suppress history deltas across incompatible scoring settings and policies. Failed CSV rows now use failed instead of error. Recommendations reflect rule and URL evidence.

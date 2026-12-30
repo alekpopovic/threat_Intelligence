@@ -3,6 +3,9 @@
 module ThreatIntelligence
   # Local URL warning rules. An absence of warnings cannot establish safety.
   class URLClassifier
+    # Version of the local lexical rules.
+    VERSION = "2.1"
+
     # Decode percent escapes while preserving literal plus signs on all supported Ruby versions.
     PATH_PARSER = URI::RFC2396_Parser.new
 
@@ -71,9 +74,12 @@ module ThreatIntelligence
       if uri.query && URI.decode_www_form(uri.query).any? { |k, v| k.match?(/\A(next|redirect|return_url)\z/i) && external_redirect?(host, v) }
         signals["External redirect parameter"] = 15
       end
+      model = @config.signal_model
+      signals["Local signal model"] = 25 if model&.warning?(signals.keys)
       signals.each { |key, weight| signals[key] = @config.signal_weights.fetch(key, weight) }
       score = [signals.values.sum, 100].min
       {
+        version: [VERSION, @config.expanded_warnings ? "expanded" : "default", model&.version].compact.join("/"),
         url: @config.privacy.display_url(uri),
         classification: score >= 25 ? "suspicious" : "no_strong_indicators",
         risk_score: score,

@@ -487,3 +487,9 @@ Run `bundle exec ruby benchmark/mixed.rb 1000000` with an optional list of autho
 ### Authorized provider checks
 
 Live contract smoke checks are excluded from RSpec and CI. Supply one authorized provider key and a provider-approved, non-sensitive test value using environment variables `TI_PROVIDER`, `TI_TYPE` and `TI_APPROVED_INDICATOR`. Run `TI_LIVE=1 bundle exec ruby spec/integration/live.rb`. Alternatively run `threat_intelligence providers health --live` with those three variables. This sends one explicitly selected fixture, bypasses cache, and rejects private hosts and URLs with queries or fragments. The output includes provider, UTC timestamp, success, evidence status and elapsed milliseconds. A failed lookup exits 2, invalid settings exit 1. Keep the result in a private verification log. No live verification is implied by passing offline CI.
+
+### Optional local signal model
+
+Pass labeled pairs of `[indicators, phishing_boolean]` from the unmodified classifier to `config.signal_model = ThreatIntelligence::SignalModel.new(samples, version: "training-1")`. This fits a Bernoulli naive Bayes model with Laplace smoothing. Each class needs 30 observations by default. A positive prediction adds a warning. The model is disabled by default and its output is uncalibrated. Never train on your own verdicts.
+
+For dated, independently labeled data use `bundle exec ruby benchmark/temporal.rb sample.csv 2026-01-01`. Supply CSV columns `date,URL,label` with ISO dates, 0 for phishing and 1 for legitimate. The benchmark discards future examples sharing training domains and compares the baseline and model on the same remaining rows. It emits aggregate metrics only. Historical PhiUSIIL results are not a temporal test.
