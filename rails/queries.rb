@@ -37,7 +37,7 @@ module ThreatIntelligence
         daily = base.group(:day, :verdict).count.map { |(date, verdict), n| [date.iso8601, verdict, n] }
         { daily: daily, reviews: base.where(review: true).count }
       end
-      if defined?(Rails) && Rails.cache
+      if defined?(Rails) && Rails.respond_to?(:cache) && Rails.cache
         key = ["ti-daily-v1", organization, Time.now.utc.to_date, days, base.maximum(:id)]
         result.merge!(Rails.cache.fetch(key, expires_in: 30) { totals.call })
       else
