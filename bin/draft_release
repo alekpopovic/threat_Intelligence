@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+[[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
+[[ "$GITHUB_SHA" == "$(git rev-parse HEAD)" && "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+version=$(ruby -r./lib/threat_intelligence/version -e 'print ThreatIntelligence::VERSION')
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+awk -v section="[$version]" '
+  $1 == "##" && found { exit }
+  $1 == "##" && $2 == section { found = 1; next }
+  found { print }
+' CHANGELOG.md > "$dir/notes.md"
+grep -q '[^[:space:]]' "$dir/notes.md"
+
+gh run download "$GITHUB_RUN_ID" --name "threat-intelligence-$GITHUB_SHA" --dir "$dir/pkg"
+cd "$dir/pkg"
+assets=("threat_Intelligence-$version.gem" sbom.cdx.json api.tar.gz)
+sha256sum "${assets[@]}" | diff -u SHA256SUMS -
+gh release create "v$version" "${assets[@]}" SHA256SUMS \
+  --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+  --title "ThreatIntelligence $version" --notes-file "$dir/notes.md"
