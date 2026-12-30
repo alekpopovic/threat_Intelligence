@@ -226,7 +226,7 @@ module ThreatIntelligence
     def each_result(targets, max_concurrency: 5)
       return enum_for(:each_result, targets, max_concurrency: max_concurrency) unless block_given?
 
-      BulkProcessor.new(self).run(targets, max_concurrency) { |result| yield result }
+      BulkProcessor.new(self, @config.bulk_cache_size).run(targets, max_concurrency) { |result| yield result }
     end
 
     private

@@ -15,6 +15,7 @@ config = ThreatIntelligence::Config.new
 config.offline = true
 config.blocklist = ["192.0.2.0/24"]
 clock = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+initial = GC.stat
 started = clock.call
 count = 0
 baseline = nil
@@ -37,4 +38,5 @@ ThreatIntelligence.with_service(config: config) do |service|
     break if clock.call - started >= seconds
   end
 end
-puts JSON.generate(seconds: seconds, rows: count, baseline_kib: baseline, peak_kib: peak, threads: Thread.list.size)
+puts JSON.generate(allocations: GC.stat(:total_allocated_objects) - initial[:total_allocated_objects],
+  gc_ms: GC.stat(:time) - initial[:time], seconds: seconds, rows: count, baseline_kib: baseline, peak_kib: peak, threads: Thread.list.size)

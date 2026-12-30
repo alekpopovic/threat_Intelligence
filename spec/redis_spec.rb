@@ -8,7 +8,8 @@ if ENV["TI_TEST_REDIS"]
       key = SecureRandom.uuid
       first = ThreatIntelligence::Cache.new(config: config)
       second = ThreatIntelligence::Cache.new(config: config)
-      first.set(key, { score: 80 })
+      first.set_many({ key => { score: 80 } })
+      expect(second.get_many([key, "absent-#{key}"])).to eq([{ score: 80 }, nil])
       expect(second.get(key)).to(eq(score: 80))
       first.delete(key)
       expect(second.get(key)).to(be_nil)

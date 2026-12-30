@@ -43,6 +43,7 @@ module ThreatIntelligence
 
   class Config
     PROFILES: Hash[Symbol, [Integer, Array[Integer]]]
+    attr_accessor bulk_cache_size: Integer
     attr_accessor scoring_version: String
     attr_accessor signal_model: SignalModel?
     attr_accessor expanded_warnings: bool
@@ -129,6 +130,8 @@ module ThreatIntelligence
   end
 
   class Cache
+    def get_many: (Array[String]) -> Array[data?]
+    def set_many: (Hash[String, data], ?ttl: Integer) -> void
     private
     def external?: () -> untyped
     def now: () -> Float
@@ -152,7 +155,7 @@ module ThreatIntelligence
   end
 
   class BulkProcessor
-    def initialize: (Service) -> void
+    def initialize: (Service, Integer) -> void
     def run: (Enumerable[String], Integer) { (Result) -> void } -> void
     private
     def worker_result: (untyped) -> Result

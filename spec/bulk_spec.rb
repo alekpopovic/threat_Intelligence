@@ -37,3 +37,20 @@ RSpec.describe("Bulk result isolation") do
     end.to(output(/WorkerError/).to_stdout)
   end
 end
+
+RSpec.describe("Cross-batch reuse") do
+  it "evicts old values and never shares mutable evidence or reuses incomplete analyses" do
+    config = ThreatIntelligence::Config.new
+    config.bulk_cache_size = 1
+    config.offline = true
+    config.blocklist = %w[a.test b.test]
+    ThreatIntelligence.with_service(config: config) do |service|
+      expect(service).to receive(:analyze).exactly(5).times.and_call_original
+      rows = service.bulk_analyze(%w[a.test a.test b.test a.test x.test x.test], max_concurrency: 1)
+      rows.first[:reputation].clear
+      expect(rows[1].risk_level).to eq("critical")
+    end
+    config.bulk_cache_size = -1
+    expect { config.validate! }.to raise_error(ArgumentError)
+  end
+end

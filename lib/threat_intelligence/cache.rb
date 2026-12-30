@@ -52,6 +52,27 @@ module ThreatIntelligence
       ThreatIntelligence.logger.warn("Cache write failed: #{e.class}")
     end
 
+    # Fetch multiple keys in order, retaining missing entries as nil.
+    def get_many(keys)
+      return keys.map { |key| get(key) } unless @redis && !keys.empty?
+
+      @redis.mget(*keys).map { |value| value && JSON.parse(value, symbolize_names: true) }
+    rescue StandardError
+      Array.new(keys.size)
+    end
+
+    # Group independent Redis writes into a single pipeline.
+    def set_many(entries, ttl: @ttl)
+      return if @disabled || ttl <= 0
+      return entries.each { |key, value| set(key, value, ttl: ttl) } unless @redis
+
+      @redis.pipelined do |pipeline|
+        entries.each { |key, value| pipeline.setex(key, ttl, value.to_json) }
+      end
+    rescue StandardError => e
+      ThreatIntelligence.logger.warn("Cache batch failed: #{e.class}")
+    end
+
     # Invalidate a single cache entry.
     def delete(key)
       return if @disabled

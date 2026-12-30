@@ -538,3 +538,7 @@ end
 ```
 
 Use `:elastic` or `:opensearch` with an index-specific bulk endpoint, `:splunk` with HEC, or `:sentinel` and `:webhook` for JSON arrays. Use a Splunk token or a bearer token respectively. URL paths and queries are omitted. HTTPS redirects are refused. Throttling retries honor bounded delays. Bulk retries reuse document IDs within the request. Partial failures stop the stream and report the batch offset, size and error class. Reconcile ambiguous outcomes before replay. Exactly-once delivery across runs is not guaranteed. Rotate credentials by replacing the client. Validate mappings on a staging collector before deploying. For QRadar or a local relay, `EventExport.new.cef(row, syslog: true)` returns a syslog-framed CEF string without sending it.
+
+### Batch reuse
+
+`config.bulk_cache_size` (also YAML) defaults to zero. Set 1–10,000 to retain that many successful results across batches of one enumeration. Exact repeated inputs reuse the original timestamp, decision, audit and history entry. Copies remain independently mutable. The cache lasts until eviction or end of enumeration. Leave disabled for changing feeds, long-running streams or per-occurrence accounting. Applications with Redis can use `Cache#get_many` and `Cache#set_many` for ordered reads and pipelined writes. The soak benchmark reports allocations and GC milliseconds.

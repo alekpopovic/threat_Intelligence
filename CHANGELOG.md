@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-30
+
+- Optionally reuse successful results across bounded batches. Add Redis multi-read and pipelined writes. Track GC work and allocations in soak measurements.
+
 ## [2.6.0] - 2026-12-30
 
 - Add explicit authenticated HTTPS batch delivery for SIEM ingestion and webhooks, bounded payloads, local CEF and syslog formatting.

@@ -3,7 +3,7 @@
 module ThreatIntelligence
   # Supply settings before creating a service. Use offline mode to suppress remote lookups.
   class Config
-    attr_accessor :scoring_version, :signal_model, :expanded_warnings, :rules
+    attr_accessor :bulk_cache_size, :scoring_version, :signal_model, :expanded_warnings, :rules
     attr_accessor :calibration_by_type, :calibration, :history, :audit_log
     attr_accessor :import_memory_limit
     attr_accessor :feed_public_key
@@ -32,6 +32,7 @@ module ThreatIntelligence
       :log_level
 
     def initialize
+      @bulk_cache_size = 0
       @scoring_version = "1.3"
       @conflict_threshold = 50
       @expanded_warnings = false
@@ -169,6 +170,7 @@ module ThreatIntelligence
     # Validate limits and integrations before opening clients.
     # @raise [ArgumentError] for invalid settings
     def validate!
+      raise ArgumentError unless bulk_cache_size.is_a?(Integer) && bulk_cache_size.between?(0, 10_000)
       raise ArgumentError unless %w[1.3 2.0].include?(scoring_version)
       raise ArgumentError if signal_model && !signal_model.is_a?(SignalModel)
       raise ArgumentError if rules && !rules.is_a?(Rules)

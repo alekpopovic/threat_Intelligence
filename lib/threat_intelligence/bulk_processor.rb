@@ -3,7 +3,8 @@
 module ThreatIntelligence
   # Run bounded batches while preserving row order and isolating duplicates.
   class BulkProcessor
-    def initialize(service)
+    def initialize(service, capacity)
+      @capacity = capacity
       @service = service
     end
 
@@ -14,12 +15,19 @@ module ThreatIntelligence
       end
 
       pool = Concurrent::FixedThreadPool.new(max_concurrency)
+      cache = Hash.new
       targets.each_slice(max_concurrency) do |batch|
-        tasks = batch.uniq.to_h do |value|
+        hits = cache.slice(*batch)
+        tasks = (batch.uniq - hits.keys).to_h do |value|
           [value, Concurrent::Promise.execute(executor: pool) { @service.analyze(value) }]
         end
         batch.each do |value|
-          result = worker_result(tasks.fetch(value))
+          result = hits[value] || worker_result(tasks.fetch(value))
+          if @capacity.positive? && result[:status] == "success"
+            cache.delete(value)
+            cache.shift if cache.size >= @capacity
+            cache[value] = result
+          end
           yield copy_result(result)
         end
       end

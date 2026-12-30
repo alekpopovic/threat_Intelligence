@@ -83,3 +83,25 @@ RSpec.describe("Negative cache policy") do
     client&.close
   end
 end
+
+RSpec.describe("Batch cache") do
+  it "preserves missing keys in memory and handles Redis failures" do
+    c = ThreatIntelligence::Config.new
+    c.cache_store = :memory
+    cache = ThreatIntelligence::Cache.new(config: c)
+    cache.set_many({ "a" => { score: 40 } })
+    expect(cache.get_many(%w[a b])).to eq([{ score: 40 }, nil])
+    c.cache_store = nil
+    c.redis_url = "redis://localhost"
+    redis = double
+    allow(Redis).to receive(:new).and_return(redis)
+    cache = ThreatIntelligence::Cache.new(config: c)
+    allow(redis).to receive(:mget).and_return(['{"score":40}', nil])
+    expect(cache.get_many(%w[a b])).to eq([{ score: 40 }, nil])
+    allow(redis).to receive(:pipelined).and_yield(redis)
+    expect(redis).to receive(:setex).and_raise(IOError)
+    cache.set_many({ "a" => {} })
+    allow(redis).to receive(:mget).and_raise(IOError)
+    expect(cache.get_many(%w[a])).to eq([nil])
+  end
+end
