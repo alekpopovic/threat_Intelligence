@@ -54,6 +54,11 @@ module ThreatIntelligence
       rescue JSON::ParserError, Psych::Exception, OptionParser::ParseError, ArgumentError, CSV::MalformedCSVError, SystemCallError, Redis::BaseError => e
         warn "Unable to complete command (#{e.class}). See threat_intelligence --help."
         exit(1)
+      rescue StandardError => e
+        raise unless defined?(SQLite3::Exception) && e.is_a?(SQLite3::Exception)
+
+        warn "Unable to use SQLite database. Check permissions and integrity."
+        exit(1)
       end
 
       private

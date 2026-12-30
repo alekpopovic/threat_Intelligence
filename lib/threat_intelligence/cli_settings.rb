@@ -69,6 +69,7 @@ module ThreatIntelligence
 
       config.scoring_profile = data.delete("profile").to_s.to_sym if data.key?("profile")
       data.each { |key, value| config.public_send("#{key}=", value) }
+      config.validate!
     end
 
     def init_settings(args)

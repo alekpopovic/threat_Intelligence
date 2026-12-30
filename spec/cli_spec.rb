@@ -213,3 +213,26 @@ RSpec.describe("Configuration environments") do
     end
   end
 end
+
+RSpec.describe("CLI storage failures") do
+  it "fails cleanly on a corrupt history file and leaves it untouched" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "private.db")
+      File.write(path, "not a database")
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("TI_HISTORY_KEY").and_return("k" * 32)
+      expect { ThreatIntelligence::CLI.run(["history", "::1", "--history", path]) }
+        .to raise_error(SystemExit) { |e| expect(e.status).to eq(1) }
+        .and output("Unable to use SQLite database. Check permissions and integrity.\n").to_stderr
+      expect(File.read(path)).to eq("not a database")
+    end
+  end
+
+  it "checks file types before consuming the configured feed list" do
+    Tempfile.create do |file|
+      file.write("local_feeds: false\n")
+      file.flush
+      expect { ThreatIntelligence::CLI.run(["feeds", "stats", "--config", file.path]) }.to raise_error(SystemExit)
+    end
+  end
+end
