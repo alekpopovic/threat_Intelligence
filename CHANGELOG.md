@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-30
+
+- Add explicit authenticated HTTPS batch delivery for SIEM ingestion and webhooks, bounded payloads, local CEF and syslog formatting.
+
 ## [2.5.0] - 2026-12-30
 
 - Correlate existing rows by host, observed IP, ASN, hash and local provenance. Summarize repeated observations without additional network calls.

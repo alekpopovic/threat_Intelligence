@@ -257,7 +257,7 @@ module ThreatIntelligence
   class EventExport
     FORMATS: Array[String]
     def stream: (Enumerable[data], untyped, String) -> void
-    private
+    def cef: (data, ?syslog: bool) -> String
     def event: (data) -> data
   end
 end
@@ -302,5 +302,15 @@ module ThreatIntelligence
     def analyze: (Enumerable[data]) -> data
     private
     def keys: (data) -> Array[[Symbol, String]]
+  end
+end
+
+module ThreatIntelligence
+  class Delivery < Clients::BaseAPI
+    def initialize: (endpoint: String, format: Symbol, token: String, ?config: Config, ?failures: untyped) -> void
+    def deliver: (Enumerable[data], ?batch_size: Integer, ?max_bytes: Integer) -> Integer
+    private
+    def payload: (Array[data]) -> String
+    def transmit: (String) -> void
   end
 end

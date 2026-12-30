@@ -522,3 +522,19 @@ Use `service.reload_local_feeds!(paths)` explicitly to replace all rows and `ser
 ### Evidence correlation
 
 Use `threat_intelligence correlate results.jsonl` on trusted local JSONL reports, or `ThreatIntelligence::Correlation.new.analyze(rows)` on service results. The output lists one-based row numbers sharing hosts, DNS addresses, ASNs, hashes and local sources. Shared infrastructure or a common feed alone does not establish malicious activity. A timeline aggregates displayed targets, available timestamps and verdicts. Redacted URLs can merge distinct observations. Memory grows with the supplied batch. No additional lookups occur.
+
+### Optional delivery
+
+Only explicit calls to `Delivery#deliver` send data. Use approved service results and an authorized destination. Offline mode rejects delivery.
+
+```ruby
+sink = ThreatIntelligence::Delivery.new(endpoint: ENV.fetch("TI_INGEST_URL"),
+  format: :splunk, token: ENV.fetch("TI_INGEST_TOKEN"), failures: $stderr)
+begin
+  sink.deliver(rows, batch_size: 50, max_bytes: 500_000)
+ensure
+  sink.close
+end
+```
+
+Use `:elastic` or `:opensearch` with an index-specific bulk endpoint, `:splunk` with HEC, or `:sentinel` and `:webhook` for JSON arrays. Use a Splunk token or a bearer token respectively. URL paths and queries are omitted. HTTPS redirects are refused. Throttling retries honor bounded delays. Bulk retries reuse document IDs within the request. Partial failures stop the stream and report the batch offset, size and error class. Reconcile ambiguous outcomes before replay. Exactly-once delivery across runs is not guaranteed. Rotate credentials by replacing the client. Validate mappings on a staging collector before deploying. For QRadar or a local relay, `EventExport.new.cef(row, syslog: true)` returns a syslog-framed CEF string without sending it.

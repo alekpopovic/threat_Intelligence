@@ -30,8 +30,18 @@ module ThreatIntelligence
       io << "]\n" if format == "sentinel"
     end
 
-    private
+    # Format a CEF record for a local syslog relay. Strip URL paths before forwarding.
+    def cef(row, syslog: false)
+      fields = event(row)
+      value = fields[:target].to_s
+      value = Target.redact(Target.url(value) || raise(ArgumentError), hide_path: true) if row[:url]
+      safe = value.gsub(/[=\\|[:cntrl:]]/) { |char| "%%%02X" % char.ord }
+      severity = { malicious: 9, suspicious: 6, inconclusive: 5 }.fetch(fields[:verdict], 2)
+      line = "CEF:0|ThreatIntelligence|Ruby|#{VERSION}|#{fields[:verdict]}|Indicator review|#{severity}|cs1Label=Target cs1=#{safe}"
+      syslog ? "<134>1 #{Time.now.utc.iso8601} - threat-intelligence - - - #{line}" : line
+    end
 
+    # Select the public decision fields of a service result.
     def event(row)
       result = Result.new(row)
       kind = [:url, :domain, :ip, :hash, :asn].find { |key| result[key] }
