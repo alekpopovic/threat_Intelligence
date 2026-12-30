@@ -146,3 +146,14 @@ RSpec.describe("HTML controls") do
     expect(html).not_to include("<script")
   end
 end
+
+RSpec.describe("Reputation changes") do
+  it "reports contribution changes and numeric deltas in occurrence order" do
+    build = lambda do |value|
+      { "schema_version" => "1.0", "details" => { "schema_version" => "1.0", "ip" => "::1",
+        "reputation" => { "overall_score" => value, "explanation" => [{ "provider" => "a", "contribution" => value }] } } }
+    end
+    delta = ThreatIntelligence::ReportComparison.new.compare(build.call(25), build.call(65)).first
+    expect(delta[:changes].first).to include(score_delta: 40, fields: ["overall_score", "sources"])
+  end
+end

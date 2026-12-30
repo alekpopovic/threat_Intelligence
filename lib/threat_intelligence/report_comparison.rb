@@ -8,11 +8,26 @@ module ThreatIntelligence
       (left.keys | right.keys).filter_map do |key|
         next if left[key] == right[key]
 
-        { type: key.first, target: key.last, before: left.fetch(key, []), after: right.fetch(key, []) }
+        a = left.fetch(key, [])
+        b = right.fetch(key, [])
+        { type: key.first, target: key.last, before: a, after: b, changes: changes(a, b) }
       end
     end
 
     private
+
+    def changes(before, after)
+      Array.new([before.length, after.length].max) do |i|
+        a = before[i]
+        b = after[i]
+        next { occurrence: i + 1, change: a ? "removed" : "added" } unless a && b
+
+        old = a.fetch("overall_score", nil)
+        current = b.fetch("overall_score", nil)
+        fields = (a.keys | b.keys).select { |key| a[key] != b[key] }
+        { occurrence: i + 1, fields: fields, score_delta: old.is_a?(Numeric) && current.is_a?(Numeric) ? (current - old).round(2) : nil }
+      end
+    end
 
     def index(report)
       raise ArgumentError unless report.is_a?(Hash) && report["schema_version"] == Result::SCHEMA_VERSION
@@ -30,8 +45,11 @@ module ThreatIntelligence
         score = row["reputation"] || {}
         raise ArgumentError unless score.is_a?(Hash)
 
-        snapshot = score.slice("risk_level", "overall_score", "confidence", "conflicting_evidence", "scoring_version")
-        snapshot.merge!(row.slice("status", "policy", "url_redacted"))
+        snapshot = score.slice("risk_level", "overall_score", "confidence", "conflicting_evidence", "scoring_version", "thresholds", "minimum_sources", "profile")
+        snapshot["sources"] = Array(score["explanation"]).filter_map do |entry|
+          entry.slice("provider", "status", "reputation", "weight", "contribution") if entry.is_a?(Hash)
+        end
+        snapshot.merge!(row.slice("status", "policy", "url_redacted", "rule_matches"))
         snapshot["classification"] = row.dig("classification", "classification") if row["classification"].is_a?(Hash)
         (groups[[type, value]] ||= []) << snapshot
       end
