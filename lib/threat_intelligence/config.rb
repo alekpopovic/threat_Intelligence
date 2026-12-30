@@ -3,7 +3,7 @@
 module ThreatIntelligence
   class Config
     attr_accessor :rules
-    attr_accessor :calibration, :history
+    attr_accessor :calibration, :history, :audit_log
     attr_accessor :import_memory_limit
     attr_accessor :feed_public_key
     attr_accessor :feed_checksums, :conflict_threshold
@@ -140,6 +140,7 @@ module ThreatIntelligence
 
     def validate!
       raise ArgumentError if rules && !rules.is_a?(Rules)
+      raise ArgumentError if audit_log && !audit_log.is_a?(AuditLog)
       raise ArgumentError if history && !history.is_a?(History)
       raise ArgumentError if calibration && !calibration.is_a?(Calibration)
       if import_memory_limit && !(import_memory_limit.is_a?(Integer) && import_memory_limit.positive?)

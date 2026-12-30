@@ -199,3 +199,19 @@ RSpec.describe("Confidential settings") do
     client&.close
   end
 end
+
+RSpec.describe("Audit log") do
+  it "writes exactly one line per analysis with no targets, explanations or credentials" do
+    io = StringIO.new
+    config = ThreatIntelligence::Config.new
+    config.offline = true
+    config.audit_log = ThreatIntelligence::AuditLog.new(io)
+    ThreatIntelligence.with_service(config: config) do |service|
+      service.bulk_analyze(["https://secret.test/SECRET", "SECRET@secret.test", "SECRET"])
+    end
+    events = io.string.lines.map { |line| JSON.parse(line) }
+    expect(events.size).to eq(3)
+    expect(events.map { |e| e["status"] }).to include("failed")
+    expect(io.string.downcase).not_to include("secret")
+  end
+end
