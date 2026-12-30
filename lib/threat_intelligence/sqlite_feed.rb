@@ -12,6 +12,7 @@ module ThreatIntelligence
       @db.busy_timeout(5000)
       @db.execute("CREATE TABLE IF NOT EXISTS ti_entries_v1 (kind TEXT, literal TEXT, source TEXT, score INTEGER, expiry INTEGER)")
       @db.execute("CREATE INDEX IF NOT EXISTS ti_lookup_v1 ON ti_entries_v1(kind, literal)")
+      @db.execute("CREATE UNIQUE INDEX IF NOT EXISTS ti_record_v1 ON ti_entries_v1(kind, literal, source, score, IFNULL(expiry, 'none'))")
       replace(paths) unless paths.empty?
     rescue StandardError
       @db&.close
@@ -19,18 +20,20 @@ module ThreatIntelligence
     end
 
     def replace(paths)
-      snapshot = LocalFeed.new(paths)
+      count = 0
       @mutex.synchronize do
         @db.transaction do
           @db.execute("DELETE FROM ti_entries_v1")
-          @db.prepare("INSERT INTO ti_entries_v1 VALUES (?, ?, ?, ?, ?)") do |statement|
-            snapshot.each_entry do |type, value, record|
+          @db.prepare("INSERT OR IGNORE INTO ti_entries_v1 VALUES (?, ?, ?, ?, ?)") do |statement|
+            FeedReader.new(paths).each do |type, value, record|
+              value = "#{value}/#{value.prefix}" if type == :cidr
               statement.execute!(type.to_s, value, record[:source], record[:score], record[:expires_at])
             end
           end
+          count = @db.get_first_value("SELECT COUNT(*) FROM (SELECT DISTINCT kind, literal FROM ti_entries_v1)")
         end
       end
-      snapshot.size
+      count
     end
 
     def lookup(type, value)

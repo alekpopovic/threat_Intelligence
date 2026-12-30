@@ -49,3 +49,16 @@ RSpec.describe("Storage failures") do
     expect(ThreatIntelligence::Cache.new(config: config).delete("key")).to(be_nil)
   end
 end
+
+RSpec.describe("SQLite streaming") do
+  it "deduplicates while importing multiple records per key" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "list.csv")
+      File.write(path, "type,value,source\ndomain,example.test,a\ndomain,example.test,b\ndomain,example.test,a\n")
+      store = ThreatIntelligence::SQLiteFeed.new(":memory:", [])
+      expect(store.replace([path])).to eq(1)
+      expect(store.lookup(:domain, "example.test")[:sources]).to contain_exactly("a", "b")
+      store.close
+    end
+  end
+end
