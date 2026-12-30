@@ -32,15 +32,59 @@ module ThreatIntelligence
         meter,table{width:100%}table{border-collapse:collapse;table-layout:fixed}
         th,td{padding:.45rem;border-bottom:1px solid #cad9e0;text-align:left;overflow-wrap:anywhere}
         strong{color:#8d3200}p{overflow-wrap:anywhere}
-        svg{max-width:38rem;width:100%;display:block}label{padding:.5rem;cursor:pointer}input:checked + label{font-weight:bold}\n        @media screen{#{rules} #review:checked ~ article[data-review="false"]{display:none}}\n        @media print{label,input{display:none}body{margin:0;background:white}article{break-inside:avoid}section{display:flex;flex-wrap:wrap}}
+        svg{max-width:38rem;width:100%;display:block}label{padding:.5rem;cursor:pointer}input:checked + label{font-weight:bold}\n        @media screen{#{rules} #review:checked ~ article[data-review="false"]{display:none}}\n        .tools{display:flex;gap:1rem;flex-wrap:wrap;align-items:center;margin:1rem 0}
+        .tools input,select{padding:.65rem;border:1px solid #708995;border-radius:6px;font:inherit;max-width:100%}
+        @media screen{article[data-hidden="true"]{display:none}}
+        @media print{label,input,.tools,h2.filters{display:none}body{margin:0;background:white}article{break-inside:avoid}section{display:flex;flex-wrap:wrap}}
         </style></head><body><header><h1>Threat Intelligence</h1>
         <p>#{rows.size} results · #{Time.now.utc.iso8601}</p></header>
         <section aria-label="Risk distribution">#{cards}</section>
         <svg role="img" aria-label="Risk percentages" viewBox="0 0 560 #{23 * levels.size}">#{chart}</svg>
-        <h2>Filter results</h2>
+        <h2 class="filters">Filter results</h2>
+        <div class="tools" hidden style="display:none">
+          <label>Search <input type="search" id="search" autocomplete="off"></label>
+          <label>Order <select id="sort"><option value="original">Input order</option><option value="risk">Highest risk</option>
+          <option value="target">Target A–Z</option><option value="confidence">Highest confidence</option></select></label>
+          <output aria-live="polite"></output>
+        </div>
         <input type="checkbox" id="review"><label for="review">Review only</label>
         <input type="radio" name="risk" id="show-all" checked><label for="show-all">All</label>#{filters}
         #{rows.each_with_index.map { |row, i| html_result(row, i + 1) }.join}
+        <script>
+        (() => {
+          const tools = document.querySelector('.tools');
+          const search = document.getElementById('search');
+          const order = document.getElementById('sort');
+          const items = Array.from(document.querySelectorAll('article'), (node, i) => ({
+            node, i, target: node.querySelector('h2').textContent.replace(/^[0-9]+[.] /, ''),
+            text: node.textContent.toLowerCase()
+          }));
+          const update = () => {
+            const pattern = search.value.toLowerCase();
+            for (const item of items) {
+              item.node.dataset.hidden = String(!item.text.includes(pattern));
+            }
+            const count = items.filter(item => item.node.getClientRects().length).length;
+            tools.querySelector('output').textContent = count + ' of ' + items.length;
+          };
+          order.addEventListener('change', () => {
+            const field = order.value;
+            const sorted = items.slice().sort((a, b) => {
+              if (field === 'target') return a.target.localeCompare(b.target) || a.i - b.i;
+              if (field === 'original') return a.i - b.i;
+              const key = field === 'risk' ? 'score' : 'confidence';
+              return Number(b.node.dataset[key]) - Number(a.node.dataset[key]) || a.i - b.i;
+            });
+            const fragment = document.createDocumentFragment();
+            sorted.forEach(item => fragment.append(item.node));
+            document.body.append(fragment);
+          });
+          document.addEventListener('input', update);
+          tools.hidden = false;
+          tools.style.display = '';
+          update();
+        })();
+        </script>
         </body></html>
       HTML
     end
@@ -57,7 +101,7 @@ module ThreatIntelligence
       end.join
       notes = [summary[:message], *result.indicators, *generate_recommendations(row)].compact
       <<~HTML
-        <article data-risk="#{escape(row[:error] || row[:status] == "failed" ? "errors" : result.risk_level)}" data-review="#{result.requires_review?}"><h2>#{index}. #{escape(summary[:target] || "Invalid input")}</h2>
+        <article data-score="#{escape(result.risk_score || -1)}" data-confidence="#{escape(result.confidence)}" data-risk="#{escape(row[:error] || row[:status] == "failed" ? "errors" : result.risk_level)}" data-review="#{result.requires_review?}"><h2>#{index}. #{escape(summary[:target] || "Invalid input")}</h2>
         <p>#{escape(summary[:status])} · <strong>#{escape(result.verdict)}</strong> · Risk #{escape(result.risk_level)}
         #{result.requires_review? ? " · Review required" : ""}</p>
         <p>Confidence #{escape(result.confidence)}% · Coverage #{escape(result.coverage)}%</p>

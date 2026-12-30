@@ -18,7 +18,7 @@ RSpec.describe(ThreatIntelligence::ReportGenerator) do
   end
 
   it "escapes untrusted output and rejects unsupported formats" do
-    expect(generator.generate({ error: "<script>" }, format: :html)).not_to(include("<script>"))
+    expect(generator.generate({ error: "<script>" }, format: :html)).to(include("&lt;script&gt;"))
     expect(generator.generate({ error: "=SUM(A1)" }, format: :csv)).to(include("'=SUM"))
     expect { generator.generate(rows, format: :xml) }.to(raise_error(ArgumentError))
   end
@@ -140,10 +140,13 @@ RSpec.describe(ThreatIntelligence::ReportComparison) do
 end
 
 RSpec.describe("HTML controls") do
-  it "provides a self-contained chart and labels without interpolating unescaped input" do
+  it "provides local controls with a static script and no interpolated executable content" do
     html = ThreatIntelligence::ReportGenerator.new.generate([{ error: "invalid" }, { status: "success", reputation: { risk_level: "low" } }], format: :html)
     expect(html).to include("Risk percentages", "50.0%", 'id="show-low"', 'data-risk="errors"', 'data-review="false"', "Review only")
-    expect(html).not_to include("<script")
+    expect(html).to include('id="search"', 'id="sort"')
+    other = ThreatIntelligence::ReportGenerator.new.generate([{ domain: "</script><script>bad()</script>" }], format: :html)
+    expect(other.scan(%r{<script>.*?</script>}m)).to eq(html.scan(%r{<script>.*?</script>}m))
+    expect(other).not_to include("innerHTML", "<script>bad()")
   end
 end
 
