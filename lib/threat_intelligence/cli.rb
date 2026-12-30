@@ -13,6 +13,7 @@ module ThreatIntelligence
         original = args.dup
         load_settings(config, args)
         case command
+        when "history" then show_history(args)
         when "compare"
           raise ArgumentError unless args.size == 2
 
@@ -56,6 +57,7 @@ module ThreatIntelligence
 
       def usage
         <<~USAGE
+          threat_intelligence history TARGET --history DATABASE
           threat_intelligence compare OLD.json NEW.json
           threat_intelligence completion bash|zsh|fish
           threat_intelligence check TARGET [options]
@@ -108,6 +110,7 @@ module ThreatIntelligence
       def analyze(command, args, config, original)
         options = { concurrency: 5 }
         OptionParser.new do |parser|
+          parser.on("--history PATH") { |path| options[:history] = path }
           parser.on("--profile PROFILE", Config::PROFILES.keys.map(&:to_s)) { |value| config.scoring_profile = value.to_sym }
           parser.on("--fail-on-review") { options[:fail_review] = true }
           parser.on("--resume") { options[:resume] = true }
@@ -155,6 +158,10 @@ module ThreatIntelligence
         format = "json" if format.empty?
         raise ArgumentError unless ReportGenerator::FORMATS.include?(format)
 
+        if options[:history]
+          history = open_history(options[:history])
+          config.history = history
+        end
         service = Service.new(config: config)
         if options[:resume]
           raise ArgumentError unless command == "bulk" && file && file != "-" && output && format == "jsonl"
@@ -175,6 +182,7 @@ module ThreatIntelligence
       ensure
         input.close if input && input != $stdin
         io.close if io && io != $stdout
+        history&.close
         service&.close
       end
 

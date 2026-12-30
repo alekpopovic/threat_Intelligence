@@ -7,10 +7,26 @@ module ThreatIntelligence
 
     private
 
+    def open_history(path)
+      History.new(path, key: ENV["TI_HISTORY_KEY"])
+    rescue LoadError
+      raise ArgumentError, "History requires sqlite3"
+    end
+
+    def show_history(args)
+      target, option, path = args
+      raise ArgumentError unless args.size == 3 && option == "--history" && File.file?(path)
+
+      history = open_history(path)
+      puts JSON.generate(history.entries(target))
+    ensure
+      history&.close
+    end
+
     def completion(args)
       raise ArgumentError unless args.size == 1
 
-      commands = %w[help version check bulk providers config doctor feeds cache benchmark completion compare]
+      commands = %w[help version check bulk providers config doctor feeds cache benchmark completion compare history]
       flags = usage.scan(/--[a-z-]+/).uniq
       words = (commands + flags).join(" ")
       case args.first

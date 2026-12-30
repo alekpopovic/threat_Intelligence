@@ -184,3 +184,17 @@ RSpec.describe("Offline local search") do
     end
   end
 end
+
+RSpec.describe("CLI history") do
+  it "requires an environment key and emits only the selected history" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "history.db")
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("TI_HISTORY_KEY").and_return("k" * 32)
+      expect { ThreatIntelligence::CLI.run(["check", "::1", "--offline", "--history", path]) }.to output(/unknown/).to_stdout
+      expect { ThreatIntelligence::CLI.run(["history", "::1", "--history", path]) }.to output(/verdict/).to_stdout
+      expect { ThreatIntelligence::CLI.run(["history", "AS99", "--history", path]) }.to output("[]\n").to_stdout
+      expect { ThreatIntelligence::CLI.run(["history", "AS99"]) }.to raise_error(SystemExit)
+    end
+  end
+end
