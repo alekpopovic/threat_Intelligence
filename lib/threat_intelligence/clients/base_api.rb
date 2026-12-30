@@ -19,6 +19,7 @@ module ThreatIntelligence
         @negative_ttl = options.fetch(:negative_cache_ttl, @ttl)
         @timeout = options.fetch(:timeout, config.timeout)
         @pool = ConnectionPool.new(size: 5, timeout: @timeout) { {} }
+        @recovery = Mutex.new
         @failures = Concurrent::AtomicFixnum.new
         @unavailable_until = Concurrent::AtomicReference.new(0)
       end
@@ -38,7 +39,9 @@ module ThreatIntelligence
         when :virustotal then @config.virustotal_api_key
         when :abuseipdb then @config.abuseipdb_api_key
         end
-        cache_key = "#{@config.cache_prefix}#{Digest::SHA256.hexdigest(["verified", identity, cache_key, @negative_ttl == @ttl ? nil : @negative_ttl].compact.to_json)}"
+        parts = ["verified", identity, cache_key]
+        parts << @negative_ttl if @negative_ttl != @ttl
+        cache_key = "#{@config.cache_prefix}#{Digest::SHA256.hexdigest(parts.to_json)}"
         @locks[cache_key.hash % @locks.size].synchronize do
           cached = @cache.get(cache_key)
           observe(cached.is_a?(Hash) ? :cache_hit : :cache_miss)
@@ -71,8 +74,22 @@ module ThreatIntelligence
 
       def request_json(uri, headers = {}, body: nil)
         raise ConfigurationError, "Offline" if @config.offline
-        raise ProviderUnavailable, "Provider temporarily unavailable" if @unavailable_until.get > monotonic
+        until_time = @unavailable_until.get
+        if until_time.positive?
+          raise ProviderUnavailable, "Provider temporarily unavailable" if until_time > monotonic
+          probe = @recovery.try_lock
+          raise ProviderUnavailable, "Recovery probe in progress" unless probe
+          raise ProviderUnavailable, "Provider temporarily unavailable" if @unavailable_until.get > monotonic
+        end
 
+        data = perform_request(uri, headers, body)
+        @unavailable_until.compare_and_set(until_time, 0) if probe
+        data
+      ensure
+        @recovery.unlock if probe
+      end
+
+      def perform_request(uri, headers, body)
         attempts = 0
         begin
           retry_after = nil

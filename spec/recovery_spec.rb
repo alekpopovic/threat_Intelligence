@@ -46,3 +46,20 @@ RSpec.describe("Recovery") do
     client&.close
   end
 end
+
+RSpec.describe("Recovery probe") do
+  it "does not start a second request while a recovering provider is being checked" do
+    client = ThreatIntelligence::Clients::BaseAPI.new(provider: :fixture)
+    client.instance_variable_get(:@unavailable_until).set(1)
+    allow(client).to receive(:monotonic).and_return(2)
+    uri = URI("https://example.test/")
+    allow(client).to receive(:exchange) do
+      expect { client.send(:request_json, uri) }.to raise_error(ThreatIntelligence::Clients::ProviderUnavailable)
+      [200, nil, "{}"]
+    end
+    expect(client.send(:request_json, uri)).to eq({})
+    expect(client.instance_variable_get(:@unavailable_until).get).to eq(0)
+  ensure
+    client&.close
+  end
+end
