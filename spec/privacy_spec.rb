@@ -158,3 +158,26 @@ RSpec.describe(ThreatIntelligence::Privacy) do
     expect(config.privacy.permits_url?(URI("https://example.test/?q=1"), share_query: true)).to(be(false))
   end
 end
+
+RSpec.describe("Report privacy matrix") do
+  it "omits sensitive fields and rejected inputs across exports and streaming" do
+    config = ThreatIntelligence::Config.new
+    config.offline = config.redact_paths = true
+    config.virustotal_api_key = "SECRET_KEY"
+    config.provider_options = { custom: { key: "SECRET_OTHER" } }
+    targets = ["https://example.test/SECRET_PATH?SECRET_QUERY#SECRET_FRAGMENT", "SECRET_SENDER@example.test",
+               "https://SECRET_USER@example.test", "SECRET_INPUT", "192.0.2.2"]
+    rows = ThreatIntelligence.with_service(config: config) { |service| service.bulk_analyze(targets) }
+    generator = ThreatIntelligence::ReportGenerator.new
+    ThreatIntelligence::ReportGenerator::FORMATS.each do |format|
+      [rows, *rows].each do |data|
+        expect(generator.generate(data, format: format)).not_to include("SECRET")
+      end
+    end
+    %w[json csv jsonl].each do |format|
+      stream = StringIO.new
+      generator.stream(rows, stream, format: format)
+      expect(stream.string).not_to include("SECRET")
+    end
+  end
+end
