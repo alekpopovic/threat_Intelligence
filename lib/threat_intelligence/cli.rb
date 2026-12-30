@@ -13,6 +13,7 @@ module ThreatIntelligence
         original = args.dup
         load_settings(config, args)
         case command
+        when "completion" then completion(args)
         when "help", "--help", "-h" then puts usage
         when "version", "--version", "-v" then puts VERSION
         when "providers"
@@ -51,6 +52,7 @@ module ThreatIntelligence
 
       def usage
         <<~USAGE
+          threat_intelligence completion bash|zsh|fish
           threat_intelligence check TARGET [options]
           threat_intelligence bulk TARGET... | --file INPUT [options]
           threat_intelligence providers [--status] | config [validate] | doctor | version | benchmark

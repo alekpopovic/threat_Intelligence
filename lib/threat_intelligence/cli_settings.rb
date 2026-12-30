@@ -7,6 +7,22 @@ module ThreatIntelligence
 
     private
 
+    def completion(args)
+      raise ArgumentError unless args.size == 1
+
+      commands = %w[help version check bulk providers config doctor feeds cache benchmark completion]
+      flags = usage.scan(/--[a-z-]+/).uniq
+      words = (commands + flags).join(" ")
+      case args.first
+      when "bash" then puts "complete -W '#{words}' threat_intelligence"
+      when "zsh" then puts "compdef '_values command #{words.gsub("--", "\\\\-\\\\-")}' threat_intelligence"
+      when "fish"
+        puts "complete -c threat_intelligence -f -a '#{commands.join(" ")}'"
+        flags.each { |flag| puts "complete -c threat_intelligence -l #{flag.delete_prefix("--")}" }
+      else raise ArgumentError
+      end
+    end
+
     def load_settings(config, args)
       index = args.index("--config")
       return unless index

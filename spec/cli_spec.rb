@@ -150,3 +150,11 @@ RSpec.describe("Time estimates") do
       .to output(/total_analyzed/).to_stdout.and(output(/2\/2 .*ETA 0s/).to_stderr)
   end
 end
+
+RSpec.describe("Shell completions") do
+  it "provides each supported shell with commands and flags" do
+    %w[bash zsh fish].each do |shell|
+      expect { ThreatIntelligence::CLI.run(["completion", shell]) }.to output(/bulk.*resume/m).to_stdout
+    end
+  end
+end
