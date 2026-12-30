@@ -198,3 +198,18 @@ RSpec.describe("CLI history") do
     end
   end
 end
+
+RSpec.describe("Configuration environments") do
+  it "merges the selected profile and preserves explicit flags" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "config.yml")
+      File.write(path, "offline: true\nenvironments:\n  build:\n    profile: strict\n    redact_paths: false\n")
+      args = ["check", "https://example.test/SECRET", "--environment", "build", "--config", path, "--redact-paths"]
+      expect { ThreatIntelligence::CLI.run(args) }.to output(/strict/).to_stdout
+      expect { ThreatIntelligence::CLI.run(["config", "--environment", "invalid", "--config", path]) }.to raise_error(SystemExit)
+      expect { ThreatIntelligence::CLI.run(["config", "--environment", "build"]) }.to raise_error(SystemExit)
+      File.write(path, "environments: invalid")
+      expect { ThreatIntelligence::CLI.run(["config", "--config", path]) }.to raise_error(SystemExit)
+    end
+  end
+end

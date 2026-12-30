@@ -40,6 +40,11 @@ module ThreatIntelligence
     end
 
     def load_settings(config, args)
+      env_index = args.index("--environment")
+      if env_index
+        environment = args.slice!(env_index, 2).last
+        raise ArgumentError if environment == "--environment" || !args.include?("--config")
+      end
       index = args.index("--config")
       return unless index
 
@@ -47,7 +52,18 @@ module ThreatIntelligence
       raise ArgumentError if path == "--config"
 
       data = YAML.safe_load_file(path, aliases: false)
-      raise ArgumentError unless data.is_a?(Hash) && (data.keys - KEYS - ["profile"]).empty?
+      raise ArgumentError unless data.is_a?(Hash)
+
+      environments = data.delete("environments") { {} }
+      raise ArgumentError unless environments.is_a?(Hash)
+
+      [data, *environments.values].each do |settings|
+        raise ArgumentError unless settings.is_a?(Hash) && (settings.keys - KEYS - ["profile"]).empty?
+      end
+      if environment
+        overrides = environments.fetch(environment) { raise ArgumentError, "Unknown environment" }
+        data.merge!(overrides)
+      end
 
       config.scoring_profile = data.delete("profile").to_s.to_sym if data.key?("profile")
       data.each { |key, value| config.public_send("#{key}=", value) }
