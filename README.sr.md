@@ -6,6 +6,22 @@ Odsustvo lokalnog upozorenja ne potvrđuje bezbednost URL-a.
 
 ## Instalacija
 
+Za Ruby 3.2 ili noviji instalirajte gem sa [RubyGems.org](https://rubygems.org/gems/threat_intelligence).
+
+```sh
+gem install threat_intelligence -v 4.0.0
+threat_intelligence check example.org --offline
+```
+
+U Gemfile dodajte `gem "threat_intelligence", "~> 4.0"`. Ako koristite
+[GitHub Packages](https://github.com/users/alekpopovic/packages/rubygems/package/threat_intelligence),
+[podesite Bundler i pristup registru](README.md#installation). Oba registra
+nude identične pakete pod imenom `threat_intelligence`.
+
+### Ručna instalacija sa GitHub izdanja
+
+Originalni paketi zadržavaju ime `threat_Intelligence`. Sadržaj gema je isti,
+ali se metapodaci i SHA-256 razlikuju od paketa u registrima.
 Sa [GitHub izdanja](https://github.com/alekpopovic/threat_Intelligence/releases/tag/v4.0.0)
 preuzmite gem i datoteku SHA256SUMS u prazan direktorijum.
 
@@ -24,8 +40,8 @@ Za trajne podatke montirajte Engine u svojoj aplikaciji.
 
 ## Rails aplikacija
 
-1. Napravite rezervnu kopiju baze. U Gemfile uključite gem sa
-   `require: "threat_intelligence/engine"`.
+1. Napravite rezervnu kopiju baze. Za Rails Engine u Gemfile koristite
+   `gem "threat_intelligence", "~> 4.0", require: "threat_intelligence/engine"`.
 2. Pokrenite `bin/rails generate threat_intelligence:install --skip` pa
    `bin/rails db:migrate`. Proverite prethodno prilagođene inicijalizatore.
 3. U `config/initializers/threat_intelligence.rb` povežite pristup sa prijavom

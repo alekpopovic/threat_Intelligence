@@ -8,12 +8,40 @@ Ruby library and CLI for defensive reputation checks. Analyze IP addresses, doma
 
 ## Installation
 
-Runtime support starts at Ruby 3.2. The checkout selects Ruby 4.1.0 and Bundler 4.1.4. Install from Git in your Gemfile or build locally.
+Ruby 3.2 or newer is required. Install from [RubyGems.org](https://rubygems.org/gems/threat_intelligence) and try an offline lookup.
+
+```sh
+gem install threat_intelligence -v 4.0.0
+threat_intelligence check example.org --offline
+```
+
+For a Bundler project using RubyGems.org, add this line to your Gemfile.
+
+```ruby
+gem "threat_intelligence", "~> 4.0"
+```
+
+To use [GitHub Packages](https://github.com/users/alekpopovic/packages/rubygems/package/threat_intelligence) instead, [configure Bundler authentication](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-rubygems-registry) with a classic token scoped to `read:packages`. Keep credentials outside the Gemfile. Use a scoped source for this gem.
+
+```ruby
+source "https://rubygems.org"
+source "https://rubygems.pkg.github.com/alekpopovic" do
+  gem "threat_intelligence", "~> 4.0"
+end
+```
+
+Both registries serve identical archives. The Git checkout and original GitHub Release files retain the historical name `threat_Intelligence`. The registry archives contain the same files with updated package metadata, so use each source's own SHA-256 checksums. Choose one installation source per project.
+
+### Installing from Git or a local build
+
+The checkout selects Ruby 4.1.0 and Bundler 4.1.4. To use Git directly, add the following to your Gemfile.
 
 ```ruby
 gem "threat_Intelligence", git: "https://github.com/alekpopovic/threat_Intelligence.git",
   require: "threat_intelligence"
 ```
+
+To build and install from a checkout, run
 
 ```sh
 gem build threat_Intelligence.gemspec
@@ -25,7 +53,7 @@ The installed gem retains the legacy `require "threat_Intelligence"`. Use lowerc
 
 ## Upgrading to 4.0
 
-Download `threat_Intelligence-4.0.0.gem`, `SHA256SUMS` and any other desired
+If installing from GitHub Releases, download `threat_Intelligence-4.0.0.gem`, `SHA256SUMS` and any other desired
 assets from the [4.0.0 release](https://github.com/alekpopovic/threat_Intelligence/releases/tag/v4.0.0).
 In a new folder containing the downloads run
 
@@ -74,8 +102,7 @@ The dashboard is optional. It uses the host application's sessions, self-hosted 
 Load the Engine during boot so Rails can discover its controllers, views and routes. In the host Gemfile use the Engine entry point in place of the plain library entry point.
 
 ```ruby
-gem "threat_Intelligence", git: "https://github.com/alekpopovic/threat_Intelligence.git",
-  require: "threat_intelligence/engine"
+gem "threat_intelligence", "~> 4.0", require: "threat_intelligence/engine"
 ```
 
 Add the following to `config/initializers/threat_intelligence.rb`. This example uses an existing Warden session and the host user's `admin?` predicate. Replace it with your host's authorization logic. The default denies every request. Keep the host's session and CSRF middleware enabled.
@@ -507,11 +534,7 @@ CI runs tests with at least 98% line and 95% branch coverage, linting, an isolat
 
 The soak test checks worker cleanup and result consistency. On Linux it also bounds RSS growth. CI runs a short smoke test. The mutation runner applies 57 selected changes in separate processes and requires an assertion failure for each. RBS describes the public API. Steep uses local dependency declarations for libraries with incomplete type information. YARD renders the API reference under `doc/api/`.
 
-After successful tests on main, GitHub Actions archives the gem, a CycloneDX 1.6 inventory of resolved runtime dependencies, the YARD archive and SHA-256 checksums. Local release preparation writes the gem, inventory and checksums under `pkg/`. Optional integrations installed separately are outside this inventory. Packaging uses read-only repository permissions. To create an unpublished draft, manually run the Ruby workflow on main with `draft_release` selected. Only the manually selected release job requests write access. It verifies that run's artifacts and uses the matching changelog section. Check the draft before publication. For a new version choose only
-`publish_release` in a manual run on main to publish verified artifacts
-directly. The job refuses simultaneous draft and publish options and
-checks that main still points at the tested commit. Ordinary pushes
-only prepare artifacts. RubyGems publication is separate.
+After successful tests on main, GitHub Actions archives the gem, a CycloneDX 1.6 inventory of resolved runtime dependencies, the YARD archive and SHA-256 checksums. Local release preparation writes the gem, inventory and checksums under `pkg/`. Optional integrations installed separately are outside this inventory. Ordinary pushes only prepare artifacts. See the [release instructions](CONTRIBUTING.md#publishing-releases) for publishing a draft, a stable GitHub Release, GitHub Packages and RubyGems.org.
 
 See [changes](CHANGELOG.md), [conduct](CODE_OF_CONDUCT.md) and the [MIT license](LICENSE.txt).
 
