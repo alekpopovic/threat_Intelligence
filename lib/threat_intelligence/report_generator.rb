@@ -6,7 +6,7 @@ module ThreatIntelligence
   class ReportGenerator
     include HTMLReport
 
-    FORMATS = %w[json jsonl csv yaml html stix markdown md pdf].freeze
+    FORMATS = %w[json jsonl csv yaml html stix markdown md pdf github].freeze
 
     def generate(analysis_result, format: :json)
       rows = analysis_result.is_a?(Array) ? analysis_result : [analysis_result]
@@ -15,6 +15,7 @@ module ThreatIntelligence
       when "csv" then return csv(rows)
       when "stix" then return stix(rows)
       when "yaml" then return YAML.dump(JSON.parse(generate(analysis_result)))
+      when "github" then return github_summary(rows)
       when "md", "markdown" then return markdown(rows)
       when "pdf" then return pdf_report(rows)
       when "html" then return html_report(rows)
@@ -104,6 +105,16 @@ module ThreatIntelligence
       pdf.render
     rescue LoadError
       raise ArgumentError, "PDF export requires prawn"
+    end
+
+    def github_summary(rows)
+      totals = empty_summary
+      rows.each { |row| count_row(totals, row) }
+      review = rows.count { |row| Decision.new(row).requires_review? }
+      lines = ["## Threat Intelligence", "", "**#{rows.size} analyzed** · #{review} for review", "",
+               "| Risk | Count |", "| --- | ---: |"]
+      totals.each { |level, count| lines << "| #{level.capitalize} | #{count} |" }
+      lines.join("\n") + "\n"
     end
 
     def markdown(rows)

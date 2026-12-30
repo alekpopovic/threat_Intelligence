@@ -174,3 +174,11 @@ RSpec.describe("PDF reports") do
     end
   end
 end
+
+RSpec.describe("GitHub Actions output") do
+  it "limits job summaries to counters without rendering untrusted target text" do
+    report = ThreatIntelligence::ReportGenerator.new.generate([{ domain: "SECRET", error: "bad" }], format: :github)
+    expect(report).to include("1 analyzed", "1 for review", "| Errors | 1 |")
+    expect(report).not_to include("SECRET")
+  end
+end
