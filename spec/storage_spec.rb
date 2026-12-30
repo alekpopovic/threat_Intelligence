@@ -95,3 +95,30 @@ RSpec.describe("Feed allocations") do
     expect(first).to be_frozen
   end
 end
+
+RSpec.describe("Checkpointed replacements") do
+  it "survives a process restart, verifies content and leaves the previous data readable" do
+    Dir.mktmpdir do |dir|
+      db = File.join(dir, "feed.db")
+      path = File.join(dir, "items.csv")
+      File.write(path, "type,value\nasn,1\n")
+      store = ThreatIntelligence::SQLiteFeed.new(db, [path])
+      data = "type,value\ncidr,192.0.2.0/24\nasn,2\nasn,3\n"
+      File.write(path, data)
+      expect { store.resume_import([path], batch_size: 2) { raise "stop" } }.to raise_error("stop")
+      store.close
+      store = ThreatIntelligence::SQLiteFeed.new(db, [])
+      expect(store.lookup(:asn, "1")).not_to be_nil
+      File.write(path, data + "asn,4\n")
+      expect { store.resume_import([path]) }.to raise_error(ArgumentError)
+      File.write(path, data)
+      positions = []
+      expect(store.resume_import([path], batch_size: 1) { |n| positions << n }).to eq(3)
+      expect(positions).to eq([3])
+      expect(store.lookup(:ip, "192.0.2.9")).not_to be_nil
+      expect(store.lookup(:asn, "1")).to be_nil
+      expect { store.resume_import([], batch_size: 0) }.to raise_error(ArgumentError)
+      store.close
+    end
+  end
+end

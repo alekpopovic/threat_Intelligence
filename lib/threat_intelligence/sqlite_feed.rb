@@ -66,6 +66,51 @@ module ThreatIntelligence
       changed
     end
 
+    def resume_import(paths, batch_size: 1000, restart: false)
+      raise ArgumentError unless batch_size.is_a?(Integer) && batch_size.between?(1, 10_000) && !paths.empty?
+
+      hashes = paths.to_h { |path| [path, Digest::SHA256.file(path).hexdigest] }
+      fingerprint = Digest::SHA256.hexdigest(JSON.generate([VERSION, paths, hashes]))
+      pins = @checksums.empty? ? hashes : @checksums
+      raise ArgumentError unless hashes.all? { |path, sum| pins[path] == sum }
+
+      offset = 0
+      @mutex.synchronize do
+        @db.transaction(:immediate) do
+          @db.execute("CREATE TABLE IF NOT EXISTS ti_pending AS SELECT * FROM ti_entries_v1 WHERE 0")
+          @db.execute("CREATE TABLE IF NOT EXISTS ti_import (fingerprint TEXT, position INTEGER)")
+          previous = @db.get_first_row("SELECT fingerprint, position FROM ti_import")
+          if previous && !restart
+            raise ArgumentError, "Import inputs changed" unless previous.first == fingerprint
+            offset = previous.last
+          else
+            clear_import
+            @db.execute("INSERT INTO ti_import VALUES (?,0)", [fingerprint])
+          end
+        end
+      end
+      reader = FeedReader.new(paths, checksums: pins)
+      reader.lazy.drop(offset).each_slice(batch_size) do |batch|
+        checkpoint(fingerprint, offset) do
+          @db.prepare("INSERT INTO ti_pending VALUES (?, ?, ?, ?, ?, ?)") do |statement|
+            batch.each do |type, value, record|
+              value = "#{value}/#{value.prefix}" if type == :cidr
+              statement.execute!(type.to_s, value, record[:source], record[:score], record[:expires_at], record[:observed_at])
+            end
+          end
+          offset += batch.length
+          @db.execute("UPDATE ti_import SET position=?", [offset])
+        end
+        yield offset if block_given?
+      end
+      checkpoint(fingerprint, offset) do
+        @db.execute("DELETE FROM ti_entries_v1")
+        @db.execute("INSERT OR IGNORE INTO ti_entries_v1 SELECT * FROM ti_pending")
+        clear_import
+      end
+      offset
+    end
+
     def lookup(type, value)
       sql = "SELECT source, score, expiry, observed FROM ti_entries_v1 WHERE (kind = ? AND literal = ?)"
       params = [type.to_s, value]
@@ -80,6 +125,23 @@ module ThreatIntelligence
       rows = @mutex.synchronize { @db.execute(sql, params) }
       @parser.summarize(rows.map { |source, score, expiry, observed| { observed_at: observed, source: source, score: score, expires_at: expiry } })
     end
+
+    def checkpoint(fingerprint, position)
+      @mutex.synchronize do
+        @db.transaction(:immediate) do
+          current = @db.get_first_row("SELECT fingerprint, position FROM ti_import")
+          raise ArgumentError, "Concurrent import" unless current == [fingerprint, position]
+
+          yield
+        end
+      end
+    end
+
+    def clear_import
+      @db.execute("DELETE FROM ti_pending")
+      @db.execute("DELETE FROM ti_import")
+    end
+    private :checkpoint, :clear_import
 
     def close
       @mutex.synchronize { @db.close unless @db.closed? }
