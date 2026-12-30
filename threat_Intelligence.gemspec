@@ -33,5 +33,5 @@ Gem::Specification.new do |spec|
   spec.add_dependency("erb", ">= 4", "< 8")
   spec.add_dependency("logger", "~> 1.5")
   spec.add_dependency("public_suffix", ">= 5", "< 9")
-  spec.add_dependency("redis", "~> 5.0")
+  spec.add_dependency("redis", ">= 5", "< 7")
 end

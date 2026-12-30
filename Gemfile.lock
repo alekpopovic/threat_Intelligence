@@ -10,7 +10,7 @@ PATH
       erb (>= 4, < 8)
       logger (~> 1.5)
       public_suffix (>= 5, < 9)
-      redis (~> 5.0)
+      redis (>= 5, < 7)
 
 GEM
   remote: https://rubygems.org/
@@ -81,9 +81,9 @@ GEM
       prism (>= 1.6.0)
       rbs (>= 4.0.0)
       tsort
-    redis (5.4.1)
-      redis-client (>= 0.22.0)
-    redis-client (0.32.0)
+    redis (6.1.1)
+      redis-client (= 0.31.0)
+    redis-client (0.31.0)
       connection_pool
     regexp_parser (2.13.4)
     reline (0.8.0)
