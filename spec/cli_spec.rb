@@ -117,3 +117,29 @@ RSpec.describe("CLI configuration") do
     expect { ThreatIntelligence::CLI.run(["benchmark", "--iterations", "3"]) }.to(output(/"rows":3,/).to_stdout)
   end
 end
+
+RSpec.describe("Resumable JSONL") do
+  it "recovers an interrupted tail, preserves exits and rejects changed inputs and edited reports" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "targets.txt")
+      output = File.join(dir, "rows.jsonl")
+      File.write(path, "::1\nAS99\n")
+      args = ["bulk", "--file", path, "--offline", "--output", output, "--resume", "--fail-on-review"]
+      run = ->(code) { expect { ThreatIntelligence::CLI.run(args.dup) }.to raise_error(SystemExit) { |e| expect(e.status).to eq(code) } }
+      run.call(4)
+      original = File.readlines(output)
+      expect(original.size).to eq(2)
+      journal = "#{output}.resume"
+      File.write(journal, File.readlines(journal).first(2).join)
+      File.write(output, original.first + "{")
+      run.call(4)
+      run.call(4)
+      expect(File.readlines(output).size).to eq(2)
+      File.write(path, "::1\n")
+      run.call(1)
+      File.write(path, "::1\nAS99\n")
+      File.write(output, "{}\n")
+      run.call(1)
+    end
+  end
+end

@@ -10,6 +10,7 @@ module ThreatIntelligence
       def run(args)
         command = args.shift
         config = ThreatIntelligence.config.dup
+        original = args.dup
         load_settings(config, args)
         case command
         when "help", "--help", "-h" then puts usage
@@ -36,7 +37,7 @@ module ThreatIntelligence
           ThreatIntelligence.with_service(config: config) { |_| nil } if args == ["validate"]
 
           diagnostics(config.validate!, command)
-        when "check", "bulk" then analyze(command, args, config)
+        when "check", "bulk" then analyze(command, args, config, original)
         else
           warn usage
           exit(1)
@@ -58,7 +59,7 @@ module ThreatIntelligence
           threat_intelligence feeds list | feeds validate FILE | feeds stats [FILE]
           threat_intelligence config init [PATH] | providers health | benchmark --iterations N
           Options: --profile balanced|strict|conservative --fail-on-review --config PATH --quiet
-                   --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
+                   --resume --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
                    --feed PATH --provider-concurrency N
           Options: --offline --redact-paths --no-share-path --verbose --concurrency N --output NEW_FILE
                    --format #{ReportGenerator::FORMATS.join("|")}
@@ -96,11 +97,12 @@ module ThreatIntelligence
         redis&.close
       end
 
-      def analyze(command, args, config)
+      def analyze(command, args, config, original)
         options = { concurrency: 5 }
         OptionParser.new do |parser|
           parser.on("--profile PROFILE", Config::PROFILES.keys.map(&:to_s)) { |value| config.scoring_profile = value.to_sym }
           parser.on("--fail-on-review") { options[:fail_review] = true }
+          parser.on("--resume") { options[:resume] = true }
           parser.on("--quiet") { options[:quiet] = true }
           parser.on("--explain") { options[:explain] = true }
           parser.on("--timeout SECONDS", Float) { |n| config.analysis_timeout = n }
@@ -135,8 +137,20 @@ module ThreatIntelligence
         raise ArgumentError unless ReportGenerator::FORMATS.include?(format)
 
         service = Service.new(config: config)
-        io = output ? File.open(output, "wx", 0o600) : $stdout
+        if options[:resume]
+          raise ArgumentError unless command == "bulk" && file && file != "-" && output && format == "jsonl"
+          settings = original.index("--config")
+          paths = [file, *config.local_feeds]
+          paths << original[settings + 1] if settings
+          hashes = paths.map { |path| Digest::SHA256.file(path).hexdigest }
+          fingerprint = Digest::SHA256.hexdigest(JSON.generate([VERSION, original, hashes, providers(config)]))
+          io = Resume.new(output, fingerprint)
+          targets = targets.drop(io.count)
+        else
+          io = output ? File.open(output, "wx", 0o600) : $stdout
+        end
         stream = service.each_result(targets, max_concurrency: options[:concurrency])
+        stream = io.replay(stream) if options[:resume]
         code = emit(stream, io, command, format, options)
         exit(code) unless code.zero?
       ensure
@@ -164,6 +178,7 @@ module ThreatIntelligence
           result
         end
         if command == "bulk" && %w[json csv jsonl].include?(format)
+          checked = checked.drop(io.count) if options[:resume]
           generator.stream(checked, io, format: format)
         else
           rows = checked.to_a
