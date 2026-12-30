@@ -43,6 +43,9 @@ module ThreatIntelligence
       statuses = {}
       # @type var freshness: Array[Float]
       freshness = []
+      # @type var quality_factors: Hash[Symbol, Float]
+      quality_factors = {}
+      enhanced = @config.scoring_version == "2.0"
       providers.each do |name, data|
         evidence = Evidence.new(name, data, now: now, max_age: @config.max_age)
         value = evidence.score
@@ -54,9 +57,15 @@ module ThreatIntelligence
         scores[name] = value.to_f
         options = @config.provider_options.fetch(name, Hash.new)
         weights[name] = options.fetch(:weight, 1.0) * options.fetch(:reliability, 1.0)
+        if enhanced
+          rate = options.fetch(:reliability_by_type, Hash.new).fetch(type, options.fetch(:reliability, 1.0)).to_f
+          weights[name] = options.fetch(:weight, 1.0) * rate
+          quality_factors[name] = rate
+        end
         if evidence.age && @config.evidence_half_life
           periods = evidence.age.fdiv(@config.evidence_half_life)
           weights[name] *= 0.5**[periods, 40].min
+          quality_factors[name] *= 0.5**[periods, 40].min if enhanced
         end
         reasons << "#{name} reputation #{value}"
       end
@@ -85,6 +94,10 @@ module ThreatIntelligence
       coverage = 100 * count.fdiv([eligible_count, @config.min_sources].max)
       quality = (100 * freshness.sum / freshness.size).round unless freshness.empty?
       confidence = conflict ? coverage / 2 : coverage
+      if enhanced && count.positive?
+        support = groups.values.sum { |members| members.map { |key| quality_factors.fetch(key) }.max.to_f }
+        confidence *= support.fdiv(count)
+      end
       score = nil
       level = "unknown"
       if count >= @config.min_sources
@@ -106,6 +119,7 @@ module ThreatIntelligence
         # @type var entry: data
         entry = { provider: name, status: state }
         if scores.key?(name)
+          entry[:quality_factor] = quality_factors[name] if enhanced
           share = weights[name].fdiv(total_weight)
           entry.merge!(reputation: scores[name], weight: weights[name], share: share.round(6),
             contribution: score && (scores[name] * share).round(6))
@@ -114,7 +128,8 @@ module ThreatIntelligence
       end
       model = type && @config.calibration_by_type[type]
       calibration = (model || @config.calibration)&.estimate(confidence.round) if score && !conflict
-      { calibration: calibration, scoring_version: VERSION, profile: @config.scoring_profile, thresholds: @config.thresholds.dup,
+      calibration = calibration.merge(Calibration.interval(calibration)) if enhanced && calibration
+      { calibration: calibration, scoring_version: @config.scoring_version, profile: @config.scoring_profile, thresholds: @config.thresholds.dup,
         minimum_sources: @config.min_sources, conflict_threshold: @config.conflict_threshold,
         conflict_sources: conflict_sources, spread: spread, explanation: explanation, overall_score: score, risk_level: level, risk_score: score && (100 - score).round(2),
         coverage: coverage.round, evidence_quality: quality, dated_sources: freshness.size,

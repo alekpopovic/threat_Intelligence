@@ -493,3 +493,7 @@ Live contract smoke checks are excluded from RSpec and CI. Supply one authorized
 Pass labeled pairs of `[indicators, phishing_boolean]` from the unmodified classifier to `config.signal_model = ThreatIntelligence::SignalModel.new(samples, version: "training-1")`. This fits a Bernoulli naive Bayes model with Laplace smoothing. Each class needs 30 observations by default. A positive prediction adds a warning. The model is disabled by default and its output is uncalibrated. Never train on your own verdicts.
 
 For dated, independently labeled data use `bundle exec ruby benchmark/temporal.rb sample.csv 2026-01-01`. Supply CSV columns `date,URL,label` with ISO dates, 0 for phishing and 1 for legitimate. The benchmark discards future examples sharing training domains and compares the baseline and model on the same remaining rows. It emits aggregate metrics only. Historical PhiUSIIL results are not a temporal test.
+
+### Scoring 2.0 preview
+
+Set `config.scoring_version = "2.0"` (YAML requires quotes). Configure e.g. `config.provider_options[:virustotal] = { reliability_by_type: { ip: 0.8, domain: 0.9 } }`. Per-type reliability replaces the provider default for score weighting. Confidence additionally scales coverage by the mean of the best reliability × time decay in each contributing group. Conflict still halves confidence. Calibrated bins include approximate Wilson 95% bounds. Fit separate calibration samples for the selected version and use independently verified outcomes. Version 1.3 remains the default.

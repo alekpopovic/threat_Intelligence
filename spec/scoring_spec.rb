@@ -188,3 +188,22 @@ RSpec.describe("Scoring contracts at partial coverage") do
     expect(expired[:reasons]).to include("a evidence expired", "Insufficient evidence")
   end
 end
+
+RSpec.describe("Scoring 2.0") do
+  it "uses independent support, reliability by type, age and calibration bounds" do
+    c = ThreatIntelligence::Config.new
+    c.scoring_version = "2.0"
+    c.provider_options = { a: { reliability_by_type: { ip: 0.5 } }, b: { reliability: 1.0 } }
+    c.calibration = ThreatIntelligence::Calibration.new([[75, true]] * 40)
+    c.evidence_half_life = 100
+    engine = ThreatIntelligence::ScoringEngine.new(c.validate!)
+    sources = { a: { reputation_score: 30 }, b: { reputation_score: 60 } }
+    ip = engine.evaluate_for(:ip, sources)
+    expect(ip).to include(overall_score: 50, coverage: 100, confidence: 75, scoring_version: "2.0")
+    expect(ip.dig(:calibration, :interval_95)).to eq([91.24, 100.0])
+    expect(engine.evaluate_for(:domain, sources)[:confidence]).to eq(100)
+    expect(engine.evaluate_for(:ip, a: { reputation_score: 30, last_analysis_date: Time.now.to_i - 100 })[:confidence]).to be_within(1).of(25)
+    c.provider_options[:a][:reliability_by_type][:ip] = -1
+    expect { c.validate! }.to raise_error(ArgumentError)
+  end
+end

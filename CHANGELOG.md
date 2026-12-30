@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-30
+
+- Opt into scoring 2.0 with type-specific source reliability, group-adjusted confidence and Wilson intervals. Existing installations keep 1.3 by default.
+
 ## [2.1.0] - 2026-12-30
 
 - Version URL warnings, optionally train a local Bernoulli model on labeled signals and measure performance on later unseen domains.

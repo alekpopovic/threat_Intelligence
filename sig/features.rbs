@@ -5,6 +5,7 @@ module ThreatIntelligence
   end
 
   class Calibration
+    def self.interval: (data) -> data
     def initialize: (Enumerable[[Integer, bool]], ?minimum: Integer) -> void
     def estimate: (Integer) -> data?
     private
@@ -42,6 +43,7 @@ module ThreatIntelligence
 
   class Config
     PROFILES: Hash[Symbol, [Integer, Array[Integer]]]
+    attr_accessor scoring_version: String
     attr_accessor signal_model: SignalModel?
     attr_accessor expanded_warnings: bool
     attr_accessor rules: Rules?

@@ -3,7 +3,7 @@
 module ThreatIntelligence
   # Supply settings before creating a service. Use offline mode to suppress remote lookups.
   class Config
-    attr_accessor :signal_model, :expanded_warnings, :rules
+    attr_accessor :scoring_version, :signal_model, :expanded_warnings, :rules
     attr_accessor :calibration_by_type, :calibration, :history, :audit_log
     attr_accessor :import_memory_limit
     attr_accessor :feed_public_key
@@ -31,6 +31,7 @@ module ThreatIntelligence
       :log_level
 
     def initialize
+      @scoring_version = "1.3"
       @conflict_threshold = 50
       @expanded_warnings = false
       @calibration_by_type = {}
@@ -167,6 +168,7 @@ module ThreatIntelligence
     # Validate limits and integrations before opening clients.
     # @raise [ArgumentError] for invalid settings
     def validate!
+      raise ArgumentError unless %w[1.3 2.0].include?(scoring_version)
       raise ArgumentError if signal_model && !signal_model.is_a?(SignalModel)
       raise ArgumentError if rules && !rules.is_a?(Rules)
       raise ArgumentError if audit_log && !audit_log.is_a?(AuditLog)
@@ -232,6 +234,10 @@ module ThreatIntelligence
         raise ArgumentError, "Invalid limit" unless options.fetch(:limit, 1).is_a?(Integer)
         if options.key?(:source_group) && !options[:source_group].to_s.match?(/\A[a-z0-9_-]{1,64}\z/i)
           raise ArgumentError, "Invalid source group"
+        end
+        rates = options.fetch(:reliability_by_type, Hash.new)
+        unless rates.is_a?(Hash) && rates.all? { |type, r| [:ip, :domain, :url, :hash, :asn].include?(type) && r.is_a?(Numeric) && r.real? && r.between?(0.000001, 1) }
+          raise ArgumentError, "Invalid type reliability"
         end
         reliability = options.fetch(:reliability, 1)
         unless reliability.is_a?(Numeric) && reliability.real? && reliability.between?(0.000001, 1)

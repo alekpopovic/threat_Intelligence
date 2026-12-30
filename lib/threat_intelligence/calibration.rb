@@ -25,6 +25,19 @@ module ThreatIntelligence
       { accuracy: (100 * correct.fdiv(count)).round(2), samples: count }
     end
 
+    class << self
+      # Wilson 95% interval for independently verified predictions in the bin.
+      def interval(estimate)
+        n = estimate.fetch(:samples).to_f
+        p = estimate.fetch(:accuracy) / 100.0
+        z = 1.96
+        scale = 1 + z**2 / n
+        center = (p + z**2 / (2 * n)) / scale
+        width = z * Math.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / scale
+        { interval_95: [((center - width) * 100).round(2), ((center + width) * 100).round(2)] }
+      end
+    end
+
     private
 
     def index(score)
