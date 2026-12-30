@@ -68,7 +68,7 @@ module ThreatIntelligence
   end
 
   class SQLiteFeed
-    def initialize: (String, Array[String], ?checksums: Hash[String, String], ?max_age: Integer?, ?public_key: String?, ?memory_limit: Integer?) -> void
+    def initialize: (String, Array[String], ?read_only: bool, ?checksums: Hash[String, String], ?max_age: Integer?, ?public_key: String?, ?memory_limit: Integer?) -> void
     def update: (?add: Array[String], ?remove: Array[String]) -> Integer
     def lookup: (Symbol, String) -> data?
     def replace: (Array[String]) -> Integer
@@ -195,7 +195,7 @@ module ThreatIntelligence
   end
 
   class Metrics
-    def initialize: (?io: untyped, ?tracer: untyped, ?notifications: untyped) -> void
+    def initialize: (?io: untyped, ?tracer: untyped, ?notifications: untyped, ?histogram: untyped) -> void
     def call: (data) -> untyped
     def prometheus: () -> String
   end

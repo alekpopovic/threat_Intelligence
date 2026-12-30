@@ -175,8 +175,8 @@ module ThreatIntelligence
       unless redis_namespace.is_a?(String) && redis_namespace.match?(/\A[a-zA-Z0-9_-]{1,64}\z/)
         raise ArgumentError, "Invalid Redis namespace"
       end
-      raise ArgumentError, "Invalid storage" unless [:memory, :sqlite].include?(storage)
-      if storage == :sqlite && !(database_path.is_a?(String) && !database_path.strip.empty?)
+      raise ArgumentError, "Invalid storage" unless [:memory, :sqlite, :sqlite_readonly].include?(storage)
+      if storage != :memory && !(database_path.is_a?(String) && !database_path.strip.empty?)
         raise ArgumentError, "SQLite requires database_path"
       end
       raise ArgumentError, "Invalid provider queue size" unless provider_queue_size.is_a?(Integer) && provider_queue_size.positive?
@@ -184,6 +184,7 @@ module ThreatIntelligence
         raise ArgumentError, "Invalid half-life"
       end
       raise ArgumentError, "Invalid local feeds" unless local_feeds.is_a?(Array) && local_feeds.all? { |path| path.is_a?(String) && !path.empty? }
+      raise ArgumentError, "Read-only indexes cannot import files" if storage == :sqlite_readonly && !local_feeds.empty?
       raise ArgumentError, "Invalid provider concurrency" unless provider_concurrency.is_a?(Integer) && (1..32).cover?(provider_concurrency)
       [cache_capacity, cache_ttl, rate_limit_per_minute, max_input_bytes, max_response_bytes, min_sources, max_age].each do |n|
         raise ArgumentError, "Expected positive integer" unless n.is_a?(Integer) && n.positive?

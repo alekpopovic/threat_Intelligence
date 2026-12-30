@@ -83,7 +83,7 @@ module ThreatIntelligence
           threat_intelligence feeds list | feeds validate FILE | feeds stats [FILE]
           threat_intelligence config init [PATH] [--interactive] | providers health [--live] | benchmark --iterations N
           Options: --profile balanced|strict|conservative --fail-on-review --config PATH --environment NAME --quiet
-                   --expanded-warnings --extended --resume --eta --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
+                   --metrics json|prometheus --expanded-warnings --extended --resume --eta --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
                    --feed PATH --provider-concurrency N --history DATABASE
           Options: --offline --redact-paths --no-share-path --verbose --concurrency N --output NEW_FILE
                    --format #{ReportGenerator::FORMATS.join("|")}
@@ -128,6 +128,7 @@ module ThreatIntelligence
           parser.on("--history PATH") { |path| options[:history] = path }
           parser.on("--profile PROFILE", Config::PROFILES.keys.map(&:to_s)) { |value| config.scoring_profile = value.to_sym }
           parser.on("--fail-on-review") { options[:fail_review] = true }
+          parser.on("--metrics FORMAT", %w[json prometheus]) { |format| options[:metrics] = format }
           parser.on("--expanded-warnings") { config.expanded_warnings = true }
           parser.on("--extended") { options[:extended] = true }
           parser.on("--resume") { options[:resume] = true }
@@ -180,6 +181,10 @@ module ThreatIntelligence
           history = open_history(options[:history])
           config.history = history
         end
+        if options[:metrics]
+          metrics = Metrics.new
+          config.observer = metrics
+        end
         service = Service.new(config: config)
         if options[:resume]
           raise ArgumentError unless command == "bulk" && file && file != "-" && output && format == "jsonl"
@@ -196,6 +201,9 @@ module ThreatIntelligence
         stream = service.each_result(targets, max_concurrency: options[:concurrency])
         stream = io.replay(stream) if io.is_a?(Resume)
         code = emit(stream, io, command, format, options)
+        if metrics
+          warn(options[:metrics] == "json" ? JSON.generate(metrics.snapshot) : metrics.prometheus)
+        end
         exit(code) unless code.zero?
       ensure
         input.close if input && input != $stdin

@@ -89,6 +89,7 @@ module ThreatIntelligence
   end
 
   class Metrics
+    def snapshot: () -> Array[data]
     BUCKETS: Array[Numeric]
   end
 

@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-30
+
+- Open existing SQLite indexes in read-only mode. Add bounded latency percentiles, optional histogram recording and CLI metrics on stderr.
+
 ## [1.7.0] - 2026-12-30
 
 - Support per-indicator calibration models and an explicit single-provider health check with sanitized output.

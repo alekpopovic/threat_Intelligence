@@ -20,7 +20,9 @@ module ThreatIntelligence
         end
       end
       @reload_lock = Mutex.new
-      snapshot = if config.storage == :sqlite
+      snapshot = if config.storage == :sqlite_readonly
+        SQLiteFeed.new(config.database_path.to_s, [], read_only: true, max_age: config.max_age)
+      elsif config.storage == :sqlite
         SQLiteFeed.new(config.database_path.to_s, config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age, public_key: config.feed_public_key, memory_limit: config.import_memory_limit)
       else
         LocalFeed.new(config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age, public_key: config.feed_public_key, memory_limit: config.import_memory_limit)

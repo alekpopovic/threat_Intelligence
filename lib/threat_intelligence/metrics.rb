@@ -6,7 +6,9 @@ module ThreatIntelligence
     # Upper latency bounds in seconds.
     BUCKETS = [0.01, 0.05, 0.1, 0.5, 1, 5, 10, 30].freeze
 
-    def initialize(io: nil, tracer: nil, notifications: nil)
+    def initialize(io: nil, tracer: nil, notifications: nil, histogram: nil)
+      @instrument = histogram
+      @windows = Hash.new
       @io = io
       @tracer = tracer
       @notifications = notifications
@@ -26,6 +28,9 @@ module ThreatIntelligence
         @counters[[name, provider]] += 1
         if event[:seconds]
           duration = event[:seconds]
+          window = (@windows[[name, provider]] ||= Array.new)
+          window.shift if window.size >= 1024
+          window << duration
           @counters[[:duration_seconds, provider]] += duration
           histogram = (@histograms[[name, provider]] ||= Hash.new(0))
           BUCKETS.each { |limit| histogram[limit] += 1 if duration <= limit }
@@ -37,9 +42,31 @@ module ThreatIntelligence
         end
         @io&.puts(event.to_json)
       end
+      if event[:seconds]
+        @instrument&.record(event[:seconds], attributes: { "event" => name.to_s, "provider" => provider.to_s })
+      end
       @notifications&.instrument("threat_intelligence.#{name}", event)
       @tracer&.in_span("threat_intelligence.#{name}") do |span|
         event.each { |key, value| span.set_attribute(key.to_s, value.to_s) }
+      end
+    end
+
+    # Nearest-rank percentiles for the latest 1,024 durations per series.
+    def snapshot
+      @mutex.synchronize do
+        @counters.map do |(name, provider), count|
+          # @type var row: data
+          row = { event: name, provider: provider, total: count }
+          window = @windows[[name, provider]]
+          if window
+            values = window.sort
+            row[:samples] = values.size
+            row[:p50_seconds] = values[(values.size * 0.50).ceil - 1]
+            row[:p95_seconds] = values[(values.size * 0.95).ceil - 1]
+            row[:p99_seconds] = values[(values.size * 0.99).ceil - 1]
+          end
+          row
+        end
       end
     end
 

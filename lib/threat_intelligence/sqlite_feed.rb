@@ -34,7 +34,7 @@ module ThreatIntelligence
       end
     end
 
-    def initialize(path, paths, checksums: {}, max_age: nil, public_key: nil, memory_limit: nil)
+    def initialize(path, paths, read_only: false, checksums: {}, max_age: nil, public_key: nil, memory_limit: nil)
       @memory_limit = memory_limit
       @public_key = public_key&.dup
       @checksums = checksums.dup
@@ -42,6 +42,17 @@ module ThreatIntelligence
 
       @mutex = Mutex.new
       @parser = LocalFeed.new([], max_age: max_age)
+      @read_only = read_only
+      if read_only
+        raise ArgumentError unless paths.empty? && File.file?(path)
+
+        @db = SQLite3::Database.new(path, readonly: true)
+        @db.busy_timeout(5000)
+        columns = @db.table_info("ti_entries_v1").map { |col| col["name"] }
+        raise ArgumentError, "Incompatible SQLite feed" unless columns == %w[kind literal source score expiry observed]
+
+        return
+      end
       File.open(path, File::WRONLY | File::CREAT, 0o600, &:close) unless path == ":memory:"
       @db = SQLite3::Database.new(path)
       @db.busy_timeout(5000)
@@ -67,6 +78,8 @@ module ThreatIntelligence
 
     # @return [Integer] number of expired records deleted
     def prune_expired!
+      raise ArgumentError, "Read-only SQLite feed" if @read_only
+
       @mutex.synchronize do
         @db.execute("DELETE FROM ti_entries_v1 WHERE expiry IS NOT NULL AND expiry <= ?", [Time.now.to_i])
         @db.changes
@@ -75,6 +88,8 @@ module ThreatIntelligence
 
     # Stream all records into a replacement transaction.
     def replace(paths)
+      raise ArgumentError, "Read-only SQLite feed" if @read_only
+
       count = 0
       @mutex.synchronize do
         @db.transaction do
@@ -93,6 +108,8 @@ module ThreatIntelligence
 
     # Apply removals and additions in one transaction.
     def update(add: [], remove: [])
+      raise ArgumentError, "Read-only SQLite feed" if @read_only
+
       changed = 0
       @mutex.synchronize do
         @db.transaction do
@@ -117,6 +134,8 @@ module ThreatIntelligence
     # @yieldparam offset [Integer] number of staged rows
     # @return [Integer] input rows including duplicates
     def resume_import(paths, batch_size: 1000, restart: false)
+      raise ArgumentError, "Read-only SQLite feed" if @read_only
+
       raise ArgumentError unless batch_size.is_a?(Integer) && batch_size.between?(1, 10_000) && !paths.empty?
 
       hashes = paths.to_h { |path| [path, Digest::SHA256.file(path).hexdigest] }

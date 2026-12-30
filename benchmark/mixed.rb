@@ -12,7 +12,7 @@ Dir.mktmpdir do |dir|
   header = "type,value,source"
   File.write(path, "#{header}\nasn,1,old\nasn,1,shared\n")
   writer = ThreatIntelligence::SQLiteFeed.new(db, [path])
-  readers = Array.new(3) { ThreatIntelligence::SQLiteFeed.new(db, []) }
+  readers = Array.new(3) { ThreatIntelligence::SQLiteFeed.new(db, [], read_only: true) }
   File.open(path, "w") do |io|
     io.puts(header, "asn,1,new", "asn,1,shared")
     rows.times do |i|

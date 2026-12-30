@@ -56,3 +56,21 @@ RSpec.describe("Observer isolation") do
     expect(ThreatIntelligence.logger).to(have_received(:warn).at_least(:twice))
   end
 end
+
+RSpec.describe("Latency monitoring") do
+  it "bounds each window, retains cumulative counts and exports durations with limited labels" do
+    histogram = double
+    allow(histogram).to receive(:record)
+    metrics = ThreatIntelligence::Metrics.new(histogram: histogram)
+    1025.times { |i| metrics.call(event: :analysis, provider: :service, seconds: i) }
+    expect(metrics.snapshot.first).to include(samples: 1024, total: 1025, p50_seconds: 512, p95_seconds: 973, p99_seconds: 1014)
+    expect(histogram).to have_received(:record).with(1024, attributes: { "event" => "analysis", "provider" => "service" })
+  end
+
+  it "separates the report on stdout from metrics on stderr" do
+    %w[json prometheus].each do |format|
+      expect { ThreatIntelligence::CLI.run(["check", "example.org", "--offline", "--metrics", format]) }
+        .to output(/example.org/).to_stdout.and(output(/analysis/).to_stderr)
+    end
+  end
+end

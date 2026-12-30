@@ -188,3 +188,38 @@ RSpec.describe("Feed database recovery") do
     end
   end
 end
+
+RSpec.describe("Read-only SQLite feed") do
+  before { require "sqlite3" }
+
+  it "avoids startup migration, refuses writes and observes committed changes" do
+    Dir.mktmpdir do |dir|
+      config = ThreatIntelligence::Config.new
+      config.storage = :sqlite_readonly
+      config.offline = true
+      path = config.database_path = File.join(dir, "read.db")
+      feed = ThreatIntelligence::SQLiteFeed
+      expect { feed.new(path, [], read_only: true) }.to raise_error(ArgumentError)
+      expect(File.exist?(path)).to be(false)
+      SQLite3::Database.new(path).close
+      expect { feed.new(path, [], read_only: true) }.to raise_error(ArgumentError)
+      csv = File.join(dir, "feed.csv")
+      File.write(csv, "type,value\ndomain,example.org\n")
+      writer = feed.new(path, [])
+      reader = feed.new(path, [], read_only: true)
+      expect(reader.lookup(:domain, "example.org")).to be_nil
+      writer.replace([csv])
+      expect(reader.lookup(:domain, "example.org")).to include(matched: true)
+      expect { reader.replace([csv]) }.to raise_error(ArgumentError)
+      expect { reader.update }.to raise_error(ArgumentError)
+      expect { reader.prune_expired! }.to raise_error(ArgumentError)
+      expect { reader.resume_import([csv]) }.to raise_error(ArgumentError)
+      expect(ThreatIntelligence.analyze("example.org", config: config)).to be_malicious
+      config.local_feeds = [csv]
+      expect { config.validate! }.to raise_error(ArgumentError)
+    ensure
+      reader&.close
+      writer&.close
+    end
+  end
+end
