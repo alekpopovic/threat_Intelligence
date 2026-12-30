@@ -69,6 +69,9 @@ module ThreatIntelligence
         raise InvalidResponseError, "Invalid response data" unless data["data"].is_a?(Hash)
 
         identifier = data["data"]["id"]
+        if @provider == :virustotal && data["data"].key?("id") && !(identifier.is_a?(String) && !identifier.empty?)
+          raise InvalidResponseError, "Invalid indicator identifier"
+        end
         if @provider == :virustotal && identifier && !uri.path.to_s.include?("/urls/")
           expected = uri.path.to_s.split("/").last
           aliases = data["data"]["attributes"]

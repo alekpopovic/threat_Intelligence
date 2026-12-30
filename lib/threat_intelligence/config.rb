@@ -182,7 +182,7 @@ module ThreatIntelligence
       [cache_capacity, cache_ttl, rate_limit_per_minute, max_input_bytes, max_response_bytes, min_sources, max_age].each do |n|
         raise ArgumentError, "Expected positive integer" unless n.is_a?(Integer) && n.positive?
       end
-      raise ArgumentError, "Invalid timeout" unless timeout.is_a?(Numeric) && timeout.finite? && timeout.positive?
+      raise ArgumentError, "Invalid timeout" unless timeout.is_a?(Numeric) && timeout.real? && timeout.finite? && timeout.positive?
       unless analysis_timeout.nil? || (analysis_timeout.is_a?(Numeric) && analysis_timeout.real? && analysis_timeout.finite? && analysis_timeout.positive?)
         raise ArgumentError, "Invalid analysis timeout"
       end
@@ -231,7 +231,7 @@ module ThreatIntelligence
         validate_endpoint(options[:endpoint], ["https"]) if name == :misp && options[:enabled]
         [:weight, :timeout, :limit].each do |key|
           n = options.fetch(key, 1)
-          raise ArgumentError, "Invalid provider #{key}" unless n.is_a?(Numeric) && n.finite? && n.positive?
+          raise ArgumentError, "Invalid provider #{key}" unless n.is_a?(Numeric) && n.real? && n.finite? && n.positive?
         end
       end
       self

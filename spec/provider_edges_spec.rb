@@ -84,3 +84,30 @@ RSpec.describe("Checker isolation") do
     expect(checker.check("example.org", vt: {})[:dns_info]).to eq(error: "Lookup failed")
   end
 end
+
+RSpec.describe("Provider input validation") do
+  it "rejects malformed optional identities without caching a clean verdict" do
+    config = ThreatIntelligence::Config.new
+    config.virustotal_api_key = "fixture"
+    config.cache_store = :memory
+    client = ThreatIntelligence::Clients::VirusTotal.new(config: config)
+    url = "https://example.test/"
+    stats = { last_analysis_stats: { harmless: 1 } }
+    responses = [{ id: false, attributes: stats }, { attributes: stats.merge(url: nil) }, { attributes: stats.merge(url: url) }]
+    request = stub_request(:get, %r{/urls/}).to_return(*responses.map { |data| { body: JSON.generate(data: data) } })
+    2.times { expect(client.analyze_url(url)).to include(error_type: "InvalidResponseError") }
+    expect(client.analyze_url(url)).to include(reputation_score: 100)
+    expect(request).to have_been_requested.times(3)
+  ensure
+    client&.close
+  end
+
+  it "reports invalid numeric options consistently" do
+    config = ThreatIntelligence::Config.new
+    config.timeout = Complex(1, 2)
+    expect { config.validate! }.to raise_error(ArgumentError)
+    config.timeout = 1
+    config.provider_options[:virustotal] = { weight: Complex(1, 1) }
+    expect { config.validate! }.to raise_error(ArgumentError)
+  end
+end

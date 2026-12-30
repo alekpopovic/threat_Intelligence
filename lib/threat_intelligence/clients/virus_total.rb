@@ -43,8 +43,10 @@ module ThreatIntelligence
           headers = { "x-apikey" => @config.virustotal_api_key }
 
           result = make_request(uri, headers)
-          returned_url = result.dig("data", "attributes", "url") if result["data"]["attributes"].is_a?(Hash)
-          raise InvalidResponseError, "Unrelated URL" if returned_url && returned_url != url
+          attributes = result["data"]["attributes"]
+          if attributes.is_a?(Hash) && attributes.key?("url") && attributes["url"] != url
+            raise InvalidResponseError, "Unrelated URL"
+          end
 
           parse_url_response(result)
         end
