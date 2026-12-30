@@ -20,3 +20,19 @@ RSpec.describe("Empirical accuracy") do
     expect(model.estimate(50)).to eq(accuracy: 75.0, samples: 4)
   end
 end
+
+RSpec.describe("Calibration by indicator type") do
+  it "keeps sparse cohorts separate and leaves raw scores unchanged" do
+    config = ThreatIntelligence::Config.new
+    config.calibration = ThreatIntelligence::Calibration.new([[100, false]], minimum: 1)
+    config.calibration_by_type[:ip] = ThreatIntelligence::Calibration.new([[100, true]], minimum: 1)
+    config.calibration_by_type[:domain] = ThreatIntelligence::Calibration.new([])
+    engine = ThreatIntelligence::ScoringEngine.new(config.validate!)
+    data = { example: { reputation_score: 80 } }
+    expect(engine.evaluate_for(:ip, data)).to include(overall_score: 80, calibration: { accuracy: 100, samples: 1 })
+    expect(engine.evaluate_for(:domain, data)[:calibration]).to be_nil
+    expect(engine.evaluate_for(:url, data)[:calibration][:accuracy]).to eq(0)
+    config.calibration_by_type[:bad] = nil
+    expect { config.validate! }.to raise_error(ArgumentError)
+  end
+end

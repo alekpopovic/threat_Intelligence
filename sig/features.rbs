@@ -45,6 +45,7 @@ module ThreatIntelligence
     attr_accessor rules: Rules?
     attr_accessor audit_log: AuditLog?
     attr_accessor history: History?
+    attr_accessor calibration_by_type: Hash[Symbol, Calibration]
     attr_accessor calibration: Calibration?
     attr_accessor feed_public_key: String?
     attr_accessor import_memory_limit: Integer?
@@ -92,7 +93,8 @@ module ThreatIntelligence
   end
 
   class ScoringEngine
-    def evaluate_at: (Hash[Symbol, data], Integer) -> data
+    def evaluate_for: (Symbol?, Hash[Symbol, data]) -> data
+    def evaluate_at: (Hash[Symbol, data], Integer, ?Symbol?) -> data
   end
 
   class URLClassifier
@@ -210,5 +212,15 @@ module ThreatIntelligence
     def self.diagnostics: (Config, String) -> void
     def self.analyze: (String, Array[String], Config, Array[String]) -> void
     def self.emit: (untyped, untyped, String, String, data) -> Integer
+  end
+end
+
+module ThreatIntelligence
+  class ProviderHealth
+    def initialize: (Config) -> void
+    def check: (Symbol, Symbol, String) -> data
+    private
+    def valid?: (Symbol, Symbol, String) -> bool
+    def lookup: (Symbol, Symbol, String) -> data
   end
 end

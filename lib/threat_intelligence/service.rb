@@ -93,7 +93,7 @@ module ThreatIntelligence
       candidate = data.delete(:local_value) || data[type]
       local = @local_feed.get.lookup(type, candidate) unless data[:policy]
       sources[:local_feed] = local if local
-      reputation = data[:reputation].merge(@engine.evaluate(sources))
+      reputation = data[:reputation].merge(@engine.evaluate_for(type, sources))
       statuses = reputation.fetch(:provider_statuses)
       sources.each do |name, evidence|
         sources[name] = evidence.merge(status: statuses.fetch(name))

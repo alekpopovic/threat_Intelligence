@@ -4,7 +4,7 @@ module ThreatIntelligence
   # Supply settings before creating a service. Use offline mode to suppress remote lookups.
   class Config
     attr_accessor :expanded_warnings, :rules
-    attr_accessor :calibration, :history, :audit_log
+    attr_accessor :calibration_by_type, :calibration, :history, :audit_log
     attr_accessor :import_memory_limit
     attr_accessor :feed_public_key
     attr_accessor :feed_checksums, :conflict_threshold
@@ -33,6 +33,7 @@ module ThreatIntelligence
     def initialize
       @conflict_threshold = 50
       @expanded_warnings = false
+      @calibration_by_type = {}
       @offline = false
       @local_feeds = []
       @feed_checksums = {}
@@ -94,6 +95,7 @@ module ThreatIntelligence
     # Copy privacy settings, provider option maps and feed checksums.
     def initialize_copy(original)
       super
+      @calibration_by_type = original.calibration_by_type.dup
       @privacy = original.privacy.dup
       @provider_options = original.provider_options.transform_values(&:dup)
       @feed_checksums = original.feed_checksums.dup
@@ -156,6 +158,9 @@ module ThreatIntelligence
       raise ArgumentError if rules && !rules.is_a?(Rules)
       raise ArgumentError if audit_log && !audit_log.is_a?(AuditLog)
       raise ArgumentError if history && !history.is_a?(History)
+      unless calibration_by_type.is_a?(Hash) && calibration_by_type.all? { |k, model| [:ip, :domain, :hash, :asn, :url].include?(k) && model.is_a?(Calibration) }
+        raise ArgumentError, "Invalid calibration models"
+      end
       raise ArgumentError if calibration && !calibration.is_a?(Calibration)
       if import_memory_limit && !(import_memory_limit.is_a?(Integer) && import_memory_limit.positive?)
         raise ArgumentError, "Invalid import memory limit"

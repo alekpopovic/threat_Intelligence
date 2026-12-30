@@ -25,9 +25,14 @@ module ThreatIntelligence
       evaluate_at(providers, Time.now.to_i)
     end
 
+    # Apply a type-specific calibration without changing provider weights.
+    def evaluate_for(type, providers)
+      evaluate_at(providers, Time.now.to_i, type)
+    end
+
     protected
 
-    def evaluate_at(providers, now)
+    def evaluate_at(providers, now, type = nil)
       # @type var reasons: Array[String]
       reasons = []
       # @type var scores: Hash[Symbol, Float]
@@ -107,7 +112,8 @@ module ThreatIntelligence
         end
         entry
       end
-      calibration = @config.calibration&.estimate(confidence.round) if score && !conflict
+      model = type && @config.calibration_by_type[type]
+      calibration = (model || @config.calibration)&.estimate(confidence.round) if score && !conflict
       { calibration: calibration, scoring_version: VERSION, profile: @config.scoring_profile, thresholds: @config.thresholds.dup,
         minimum_sources: @config.min_sources, conflict_threshold: @config.conflict_threshold,
         conflict_sources: conflict_sources, spread: spread, explanation: explanation, overall_score: score, risk_level: level, risk_score: score && (100 - score).round(2),

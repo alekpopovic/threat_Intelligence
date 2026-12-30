@@ -92,7 +92,7 @@ threat_intelligence cache stats --json
 threat_intelligence benchmark --iterations 500
 ```
 
-The new YAML file defaults to offline mode and path redaction. Pass it explicitly after the command. Command-line options are applied after YAML settings. Supported keys are `expanded_warnings`, `profile`, `offline`, `share_query`, `share_path`, `redact_paths`, `provider_concurrency`, `provider_queue_size`, `analysis_timeout`, `evidence_half_life`, `redis_namespace`, `local_feeds`, `import_memory_limit`, `feed_checksums`, `blocklist`, `allowlist` and `brands`. Keep secrets in the environment. Provider health reports configuration only (`live_checked: false`). The benchmark runs offline.
+The new YAML file defaults to offline mode and path redaction. Pass it explicitly after the command. Command-line options are applied after YAML settings. Supported keys are `expanded_warnings`, `profile`, `offline`, `share_query`, `share_path`, `redact_paths`, `provider_concurrency`, `provider_queue_size`, `analysis_timeout`, `evidence_half_life`, `redis_namespace`, `local_feeds`, `import_memory_limit`, `feed_checksums`, `blocklist`, `allowlist` and `brands`. Keep secrets in the environment. By default provider health reports configuration only (`live_checked: false`). The benchmark runs offline.
 
 Add an optional `environments` mapping to the file and select it with `--config settings.yml --environment ci`. The selected values override the base settings. Explicit flags take precedence.
 
@@ -329,7 +329,7 @@ config.rules = rules
 
 Simulation evaluates an existing result without a new lookup or mutation. Set rules before creating a service to apply them. Conditions within a rule must all match. A review requests manual triage. A flag can raise a suspicious verdict. Explicit host policies, conflicts and malicious verdicts retain priority.
 
-For historical calibration, supply pairs of integer confidence and independently verified correctness, such as `[85, true]`, to `config.calibration = ThreatIntelligence::Calibration.new(samples, minimum: 30)`. Read `result.dig(:reputation, :calibration)` for sample count and accuracy percentage in the matching ten-point bin. The last bin includes 100. Sparse bins, missing scores and conflicts yield nil. Estimates leave the verdict unchanged.
+For historical calibration, supply pairs of integer confidence and independently verified correctness, such as `[85, true]`, to `config.calibration = ThreatIntelligence::Calibration.new(samples, minimum: 30)`. Read `result.dig(:reputation, :calibration)` for sample count and accuracy percentage in the matching ten-point bin. The last bin includes 100. Sparse bins, missing scores and conflicts yield nil. Estimates leave the verdict unchanged. Raw confidence measures coverage adjusted for conflicts. It is not a probability. For separate populations use `config.calibration_by_type[:url] = ThreatIntelligence::Calibration.new(url_samples)` and similarly for `:domain`, `:ip`, `:hash` or `:asn`. An explicit model with insufficient samples returns nil. Only unconfigured types use the global model. Collect samples for the same scoring profile and provider mix.
 
 ## Operations
 
@@ -447,4 +447,4 @@ Run `bundle exec ruby benchmark/mixed.rb 1000000` with an optional list of autho
 
 ### Authorized provider checks
 
-Live contract smoke checks are excluded from RSpec and CI. Supply one authorized provider key and a provider-approved, non-sensitive test value using environment variables `TI_PROVIDER`, `TI_TYPE` and `TI_APPROVED_INDICATOR`. Run `TI_LIVE=1 bundle exec ruby spec/integration/live.rb`. The output records provider, UTC timestamp and success only. Keep the result in a private verification log. No live verification is implied by passing offline CI.
+Live contract smoke checks are excluded from RSpec and CI. Supply one authorized provider key and a provider-approved, non-sensitive test value using environment variables `TI_PROVIDER`, `TI_TYPE` and `TI_APPROVED_INDICATOR`. Run `TI_LIVE=1 bundle exec ruby spec/integration/live.rb`. Alternatively run `threat_intelligence providers health --live` with those three variables. This sends one explicitly selected fixture, bypasses cache, and rejects private hosts and URLs with queries or fragments. The output includes provider, UTC timestamp, success, evidence status and elapsed milliseconds. A failed lookup exits 2, invalid settings exit 1. Keep the result in a private verification log. No live verification is implied by passing offline CI.

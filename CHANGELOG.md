@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-30
+
+- Support per-indicator calibration models and an explicit single-provider health check with sanitized output.
+
 ## [1.6.0] - 2026-12-30
 
 - Detect account prompts on complex hosts and add opt-in broader URL review. Recheck warning policies before upgrading. See README for evaluation limits.

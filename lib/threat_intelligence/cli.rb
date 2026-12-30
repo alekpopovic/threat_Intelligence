@@ -25,6 +25,12 @@ module ThreatIntelligence
         when "help", "--help", "-h" then puts usage
         when "version", "--version", "-v" then puts VERSION
         when "providers"
+          if args == ["health", "--live"]
+            report = ProviderHealth.new(config).check(ENV["TI_PROVIDER"].to_s.to_sym, ENV["TI_TYPE"].to_s.to_sym, ENV["TI_APPROVED_INDICATOR"].to_s)
+            puts JSON.generate(report)
+            exit(2) unless report[:success]
+            return
+          end
           if args == ["health"]
             return puts JSON.generate(configured: providers(config.validate!), live_checked: false)
           end
@@ -75,7 +81,7 @@ module ThreatIntelligence
           threat_intelligence feeds import FILE... [--output NEW.jsonl]
           threat_intelligence cache stats | cache clear --yes
           threat_intelligence feeds list | feeds validate FILE | feeds stats [FILE]
-          threat_intelligence config init [PATH] [--interactive] | providers health | benchmark --iterations N
+          threat_intelligence config init [PATH] [--interactive] | providers health [--live] | benchmark --iterations N
           Options: --profile balanced|strict|conservative --fail-on-review --config PATH --environment NAME --quiet
                    --expanded-warnings --extended --resume --eta --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
                    --feed PATH --provider-concurrency N --history DATABASE
