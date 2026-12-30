@@ -43,6 +43,15 @@ module ThreatIntelligence
   end
 
   module Target
+    def self.ip: (String) -> IPAddr?
+    def self.local?: (IPAddr) -> bool
+    def self.normalize: (String) -> String
+    def self.network: (String) -> IPAddr
+    def self.policy_host: (String) -> String
+    def self.domain?: (String) -> bool
+    def self.private_host?: (String, Config) -> bool
+    def self.job_host: (String) -> String
+    def self.url: (String) -> URI::HTTP?
     def self.redact: (URI::HTTP, ?hide_path: bool) -> String
   end
 
@@ -59,13 +68,16 @@ module ThreatIntelligence
   end
 
   class SQLiteFeed
-    def initialize: (String, Array[String]) -> void
+    def initialize: (String, Array[String], ?checksums: Hash[String, String]) -> void
+    def update: (?add: Array[String], ?remove: Array[String]) -> Integer
     def lookup: (Symbol, String) -> data?
     def replace: (Array[String]) -> Integer
     def close: () -> void
   end
 
   class Config
+    attr_accessor feed_checksums: Hash[String, String]
+    def inspect: () -> String
     attr_accessor conflict_threshold: Integer
     attr_accessor provider_queue_size: Integer
     attr_accessor scoring_profile: Symbol
@@ -131,7 +143,9 @@ module ThreatIntelligence
   end
 
   class LocalFeed
-    def initialize: (Array[String]) -> void
+    def initialize: (Array[String], ?checksums: Hash[String, String]) -> void
+    def each_entry: () { (Symbol, String, data) -> void } -> untyped
+    def summarize: (Enumerable[data]) -> data?
     def size: () -> Integer
     def write_jsonl: (untyped) -> untyped
     def lookup: (Symbol, String) -> data?
@@ -140,6 +154,7 @@ module ThreatIntelligence
   class Service
     def initialize: (?config: Config, ?registry: Registry?) -> void
     def analyze: (String) -> Result
+    def update_local_feeds!: (?add: Array[String], ?remove: Array[String]) -> Integer
     def reload_local_feeds!: (?Array[String]) -> Integer
     def analyze_url: (String) -> Result
     def bulk_analyze: (Enumerable[String], ?max_concurrency: Integer) -> Array[Result]

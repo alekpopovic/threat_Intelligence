@@ -1,0 +1,159 @@
+module ThreatIntelligence
+  type document = Hash[String, untyped]
+  module CLISettings
+  end
+
+  module HTMLReport
+  end
+
+  class ReportComparison
+    def compare: (document, document) -> Array[data]
+  end
+
+  class Resume
+    attr_reader count: Integer
+    def initialize: (String, String) -> void
+    def puts: (String) -> void
+    def replay: (Enumerable[Result]) -> Enumerator[Result, untyped]
+    def close: () -> void
+  end
+
+  class FeedReader
+    def initialize: (Array[String], ?checksums: Hash[String, String]) -> void
+    def each: () -> Enumerator[[Symbol, String | IPAddr, data], untyped]
+            | () { (Symbol, String | IPAddr, data) -> void } -> void
+    def parse: (document, Integer) -> [[Symbol, String | IPAddr], data]
+  end
+
+  class HostList
+    def initialize: (Array[String]) -> void
+    def include?: (String) -> bool
+  end
+
+  class NetworkIndex
+    def add: (IPAddr, ?untyped) -> untyped
+    def matches: (IPAddr?) -> Array[untyped]
+    def empty?: () -> bool
+  end
+
+  module Reputation
+    def self.summarize: (*Numeric?) -> data
+  end
+
+  class Cache
+    def initialize: (?config: Config) -> void
+    def get: (String) -> data?
+    def set: (String, data, ?ttl: Integer) -> untyped
+    def delete: (String) -> untyped
+    def close: () -> void
+  end
+
+  class RateLimiter
+    def initialize: (Integer, ?clock: ^() -> Numeric, ?sleeper: untyped) -> void
+    def wait_if_needed: () -> void
+  end
+
+  class DistributedLimiter
+    def initialize: (String, Symbol, Integer, ?namespace: String) -> void
+    def wait_if_needed: () -> void
+    def close: () -> void
+  end
+
+  module Checkers
+    class IPReputation
+      def initialize: (?vt_client: Clients::VirusTotal, ?abuse_client: Clients::AbuseIPDB) -> void
+      def check: (String, ?deadline: Deadline, ?vt: data?, ?abuse: data?) -> data
+    end
+    class DomainReputation
+      def initialize: (?config: Config, ?vt_client: Clients::VirusTotal) -> void
+      def check: (String, ?deadline: Deadline, ?vt: data?) -> data
+    end
+  end
+
+  module Clients
+    class BaseAPI
+      def initialize: (?config: Config, ?provider: Symbol?) -> void
+      def close: () -> void
+    end
+    class VirusTotal < BaseAPI
+      def analyze_domain: (String) -> data
+      def analyze_ip: (String) -> data
+      def analyze_url: (String) -> data
+      def indicator: (Symbol, String) -> data
+    end
+    class AbuseIPDB < BaseAPI
+      def check_ip: (String) -> data
+    end
+    class Feed < BaseAPI
+      def initialize: (config: Config, provider: Symbol) -> void
+      def lookup: (Symbol, String) -> data
+    end
+    module Feeds
+      module GreyNoise
+      end
+      module MalwareBazaar
+      end
+      module MISP
+      end
+      module OTX
+      end
+      module PhishTank
+      end
+      module SafeBrowsing
+      end
+      module Spamhaus
+      end
+      module ThreatFox
+      end
+      module URLhaus
+      end
+    end
+    class APIError < StandardError
+    end
+    class ProviderTimeout < APIError
+    end
+    class NetworkError < APIError
+    end
+    class InvalidResponseError < APIError
+    end
+    class ProviderUnavailable < APIError
+    end
+    class HTTPError < APIError
+    end
+    class CacheError < APIError
+    end
+    class ConfigurationError < APIError
+    end
+    class TemporaryError < APIError
+    end
+    class AuthenticationError < APIError
+    end
+    class RateLimitError < TemporaryError
+    end
+  end
+
+  module STIX
+    def self.import: (document, untyped, source: String, reputation_score: Integer) -> Integer
+  end
+
+  class TAXII < Clients::BaseAPI
+    def initialize: (endpoint: String, ?token: String?, ?config: Config) -> void
+    def inspect: () -> String
+    def each_bundle: (?max_pages: Integer) -> Enumerator[document, untyped]
+                   | (?max_pages: Integer) { (document) -> void } -> void
+  end
+
+  class ReputationValidator
+    def validate_each: (untyped, Symbol, String) -> void
+  end
+  class AnalysisJob
+    def self.enqueue_host: (String) -> untyped
+    def self.perform_later: (String) -> untyped
+    def perform: (String) -> Result
+  end
+  class AnalysisWorker
+    def self.enqueue_host: (String) -> String?
+    def self.perform_async: (String) -> String?
+    def perform: (String) -> Result
+  end
+end

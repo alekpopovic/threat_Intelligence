@@ -70,7 +70,9 @@ jobs:
         run: bundle exec rake
       - name: Type-check public API examples and core decision classes
         if: matrix.ruby == '4.1.0'
-        run: bundle exec steep check -j 2
+        run: |
+          bundle exec rbs -r uri -r ipaddr -I sig validate
+          bundle exec steep check -j 2
       - name: Check classifier regression budgets
         if: matrix.ruby == '4.1.0'
         run: bundle exec ruby benchmark/quality.rb

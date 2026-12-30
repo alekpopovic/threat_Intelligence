@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 target :public_api do
-  library "timeout", "uri", "json"
+  library "timeout", "uri", "json", "ipaddr"
   signature "sig", "examples"
   check "examples"
   check "lib/threat_intelligence/decision.rb"
