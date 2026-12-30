@@ -134,6 +134,9 @@ RSpec.describe("Concurrent SQLite access") do
       end
       writer = ThreatIntelligence::SQLiteFeed.new(db, [files.first])
       reader = ThreatIntelligence::SQLiteFeed.new(db, [])
+      SQLite3::Database.new(db, readonly: true) do |connection|
+        expect(connection.get_first_value("PRAGMA journal_mode")).to eq("wal")
+      end
       read = -> { reader.lookup(:asn, "1").fetch(:sources).sort }
       progress = []
       writer.resume_import([files.last], batch_size: 1) { progress << Thread.new { read.call }.value }

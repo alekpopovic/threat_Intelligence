@@ -45,6 +45,8 @@ module ThreatIntelligence
       File.open(path, File::WRONLY | File::CREAT, 0o600, &:close) unless path == ":memory:"
       @db = SQLite3::Database.new(path)
       @db.busy_timeout(5000)
+      # Keep committed snapshots readable while a large replacement spills to disk.
+      @db.execute("PRAGMA journal_mode=WAL") unless path == ":memory:"
       @db.execute("CREATE TABLE IF NOT EXISTS ti_entries_v1 (kind TEXT, literal TEXT, source TEXT, score INTEGER, expiry INTEGER)")
       @db.execute("PRAGMA temp_store=FILE")
       @db.execute("PRAGMA cache_size=-2048")

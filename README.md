@@ -187,7 +187,7 @@ Set `config.local_feeds = ["local.csv"]` or repeat `--feed PATH`. CSV headers, J
 
 By default the service indexes files in memory on construction. Call `service.reload_local_feeds!` after changes or pass a nonempty array of replacement paths. A successful reload returns the number of unique indicators. A failed reload leaves the previous snapshot available. Files are deduplicated and active matches contribute the lowest reputation as one `local_feed` source. Unmatched and expired entries contribute nothing. Import without `--output` validates and counts unique indicators only. Exported JSONL also retains expiry information. Explicit block rules take precedence over allow rules, then feeds. CIDR prefixes must use network addresses with zero host bits. Local feeds can be combined with remote sources. Use `--offline` to prevent remote disclosure.
 
-For persistent storage, add `gem "sqlite3", "~> 2.0"` to the application. Use a dedicated, writable database.
+For persistent storage, add `gem "sqlite3", "~> 2.0"` to the application. Use a dedicated, writable database on local storage. File-backed indexes use SQLite WAL mode so independent readers can continue during replacement. Keep the database and its `-wal` and `-shm` files together. Use the SQLite backup API or close all connections before copying. Coordinate writers and avoid network filesystems.
 
 ```ruby
 config = ThreatIntelligence::Config.new
