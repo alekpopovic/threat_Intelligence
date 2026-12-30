@@ -63,6 +63,10 @@ Dir.mktmpdir do |root|
   end
   2.times { store.escalate! }
   raise unless saved.reload.priority == "critical"
+  store.lifecycle(store.scope(models::Indicator).first.id, "disputed")
+  store.scope(models::Analysis).update_all(observed_at: Time.now.utc - 900_000)
+  count = store.cleanup(days: 1)
+  raise unless count.positive? && store.cleanup(days: 1, apply: true) == count
   context.down(0)
   puts "Generated installer, reversible migration, persistence, privacy and organization scopes passed"
 ensure

@@ -28,6 +28,8 @@ request.call("bulk", 200, token, targets: ["::1", "example.org"])
 request.call("bulk", 400, token, targets: ["::1"] * 101)
 id = request.call("indicators").first.fetch("id")
 request.call("indicators/#{id}/history")
+request.call("indicators/#{id}/lifecycle", 200, token, { state: "revoked" }, "PATCH")
+raise unless request.call("indicators/#{id}")["state"] == "revoked"
 request.call("indicators/#{id}", 404, reader)
 raise unless request.call("indicators", 200, reader).empty?
 alert = request.call("alerts").first

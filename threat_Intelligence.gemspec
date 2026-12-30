@@ -18,7 +18,7 @@ Gem::Specification.new do |spec|
 
   spec.files = Dir.chdir(__dir__) do
     Dir["rails/**/*.rb", "rails/*.tt", "app/**/*.rb", "app/**/*.erb", "config/routes.rb", "dashboard/*.css", "dashboard/*.js",
-      "lib/threat_intelligence/report-v1.json", "lib/**/*.rb", "compat/**/*.rb", "sig/**/*.rbs", "exe/*", "examples/*.rb", "examples/*.ru",
+      "lib/threat_intelligence/report-v1.json", "lib/**/*.rb", "lib/tasks/*.rake", "compat/**/*.rb", "sig/**/*.rbs", "exe/*", "examples/*.rb", "examples/*.ru",
       "ARCHITECTURE.md", "BENCHMARKS.md", "CONTRIBUTING.md", "ROADMAP.md",
       "README.md", "LICENSE.txt", "SECURITY.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md"].sort
   end

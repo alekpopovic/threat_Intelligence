@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-30
+
+- Schedule signed, conditional HTTPS feed synchronization with quarantine and rollback. Add lifecycle management, bounded version retention and Rails maintenance tasks.
+
 ## [3.6.0] - 2026-12-30
 
 - Sign and verify model snapshots, track training provenance, roll back by digest, surface reviewed outcomes and measure temporal Brier score and prevalence shift.

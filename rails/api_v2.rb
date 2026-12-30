@@ -64,7 +64,7 @@ module ThreatIntelligence
       "read" => %w[indicators indicators/{id} indicators/{id}/history alerts reports statistics quality providers feeds jobs/{id} openapi.json],
       "monitor" => %w[health readiness version metrics],
       "analyze" => %w[analyze bulk jobs],
-      "manage" => %w[alerts/{id}],
+      "manage" => %w[alerts/{id} indicators/{id}/lifecycle],
     }.freeze
 
     class << self
@@ -96,6 +96,7 @@ module ThreatIntelligence
             end
             if method != "get"
               properties = case route
+              when "indicators/{id}/lifecycle" then { state: { type: "string" } }
               when "bulk" then { targets: { type: "array", items: { type: "string" }, maxItems: 100 } }
               when "alerts/{id}" then { lock_version: { type: "integer" }, status: { type: "string", enum: Records::Case::STATUSES } }
               else { target: { type: "string" } }
@@ -173,7 +174,8 @@ module ThreatIntelligence
       when "readiness" then { ready: Records::Analysis.table_exists? }
       when "version" then { version: VERSION }
       when "providers" then ([:virustotal, :abuseipdb] + Clients::Feed::TYPES.keys).to_h { |n| [n, @config.enabled?(n)] }
-      when "feeds" then { storage: @config.storage, configured: @config.local_feeds.size }
+      when "feeds"
+        @store.scope(Records::Feed).order(:name).limit(100).select(:name, :status, :version, :active, :expired, :stale).as_json
       when "statistics", "metrics" then { verdicts: @store.scope(Records::Analysis).group(:verdict).count }
       when "quality" then { reviews: @store.quality }
       when "reports" then @store.page("days" => 0, "page" => page, "summary" => false)
@@ -188,6 +190,10 @@ module ThreatIntelligence
     end
 
     def write(route, id, input)
+      if route == "indicators/{id}/lifecycle"
+        @store.lifecycle(Integer(id), input.fetch("state"))
+        return reply(200, saved: true)
+      end
       if route == "alerts/{id}"
         alert = @store.scope(Records::Case).where(kind: "alert").find(Integer(id))
         return reply(200, version: @store.update_case(alert.id, input).lock_version)

@@ -743,3 +743,36 @@ The temporal benchmark includes Brier score and label prevalence shift on
 unseen domains. The case editor records human outcomes separately. API v2
 `GET /quality` groups reviewed observations by outcome and original verdict.
 These labels are self-selected and never automatically retrain the model.
+
+### Feed automation and maintenance
+
+Require `threat_intelligence/automation` on web and worker hosts. Register
+only approved HTTPS sources, from trusted server configuration.
+
+```ruby
+ThreatIntelligence::FeedSync.sources = {
+  ["operations", "approved"] => {
+    url: "https://feeds.example.org/list.csv", directory: "/srv/private/ti",
+    public_key: File.read("/etc/ti/feed.pub"), keep: 5, max_bytes: 20_000_000
+  }
+}
+ThreatIntelligence::FeedSyncJob.perform_later("operations", "approved")
+```
+
+The publisher must provide the detached Ed25519 signature described above as
+a Base64 `X-Feed-Signature` header. Redirects are rejected. The source must
+be configured even when using the job runner. Configure Active Job with
+your durable queue adapter and schedule from the host. No timer starts at
+load. A private shared POSIX directory stores signed-input imports,
+conditional HTTP state is in SQL, and the most recent rejected payload
+is quarantined locally. Use `FeedSync.new(org, name).path` as a trusted
+local feed in a fresh service. Roll back using `rollback(digest)`.
+Indicator lifecycle is review metadata and never overrides scoring.
+
+With `TI_ORGANIZATION` set, run `bin/rails threat_intelligence:doctor`,
+`threat_intelligence:stats`, `threat_intelligence:escalate` or set
+`TI_FEED` and run `threat_intelligence:feeds:sync`. Preview cleanup with
+`TI_RETENTION_DAYS` and `threat_intelligence:cleanup`. Explicitly set
+`TI_APPLY=yes` after backup to delete eligible analyses and cascading
+evidence and reviews. Cases retain their latest linked analysis. Notes,
+audit records and indicators have separate operator-managed retention.

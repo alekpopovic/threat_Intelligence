@@ -26,6 +26,12 @@ module ThreatIntelligence
     end
   end
 
+  module Records
+    class Feed < ActiveRecord::Base
+      self.table_name = "ti_feeds"
+    end
+  end
+
   # Bind one store to one trusted host identity. Never read organization from request parameters.
   class RecordStore < Activity
     attr_reader :organization, :actor
@@ -45,6 +51,28 @@ module ThreatIntelligence
 
     def audit(action, subject)
       scope(Records::AuditEvent).create!(actor: actor, action: action, subject: subject.to_s)
+    end
+
+    def cleanup(days:, apply: false)
+      raise ArgumentError unless days.is_a?(Integer) && days.positive?
+
+      candidates = scope(Records::Analysis).where(observed_at: ...(Time.now.utc - days * 86_400))
+        .where.not(uid: scope(Records::Case).select(:uid))
+      return candidates.count unless apply
+
+      removed = candidates.in_batches.sum(&:delete_all)
+      audit("retention.deleted", removed)
+      removed
+    end
+
+    def lifecycle(id, state)
+      raise ArgumentError unless %w[new active stale expired disputed revoked].include?(state)
+
+      item = scope(Records::Indicator).find(id)
+      item.with_lock do
+        item.update!(state: state)
+        audit("indicator.#{state}", id)
+      end
     end
 
     def recent
