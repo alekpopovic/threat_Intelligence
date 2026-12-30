@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-30
+
+- Compare warning changes and suppress history deltas across incompatible scoring settings and policies. Failed CSV rows now use failed instead of error. Recommendations reflect rule and URL evidence.
+
 ## [2.0.0] - 2026-12-30
 
 - Services now snapshot settings at construction. Create a new service after changing configuration. Existing report defaults, exit codes and both require paths remain supported. Start new resume journals after upgrading.

@@ -47,14 +47,17 @@ module ThreatIntelligence
         score = row["reputation"] || {}
         raise ArgumentError unless score.is_a?(Hash)
 
-        snapshot = score.slice("risk_level", "overall_score", "confidence", "conflicting_evidence", "scoring_version", "thresholds", "minimum_sources", "profile")
+        snapshot = score.slice("risk_level", "overall_score", "confidence", "conflicting_evidence", "scoring_version", "thresholds", "minimum_sources", "profile",
+          "coverage", "evidence_quality", "independent_sources", "calibration", "provider_statuses", "conflict_threshold")
         # @type var explanation: Array[untyped]
         explanation = Array(score["explanation"])
         snapshot["sources"] = explanation.filter_map do |entry|
           entry.slice("provider", "status", "reputation", "weight", "contribution") if entry.is_a?(Hash)
         end
         snapshot.merge!(row.slice("status", "policy", "url_redacted", "rule_matches"))
-        snapshot["classification"] = row.dig("classification", "classification") if row["classification"].is_a?(Hash)
+        if row["classification"].is_a?(Hash)
+          snapshot["classification"] = row["classification"].slice("classification", "risk_score", "signal_weights", "indicators", "version")
+        end
         (groups[[type, value]] ||= []) << snapshot
       end
     end

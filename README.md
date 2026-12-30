@@ -64,7 +64,7 @@ threat_intelligence bulk --file indicators.csv --concurrency 4 --output new-repo
 
 Use one target per line or a CSV file with a `target` header. Output files must be new unless continuing a checkpointed run. JSON is the default. Use `--format` or the output extension to select JSON, JSONL, CSV, YAML, Markdown (`md` or `markdown`), interactive HTML, PDF, GitHub summaries or STIX. Bulk JSON, CSV, JSONL, summary and SIEM formats stream in input order. Other formats accumulate the batch in memory. CSV contains summary fields. STIX exports an [observable bundle](https://docs.oasis-open.org/cti/stix/v2.1/cs03/stix-v2.1-cs03.html) without verdicts and skips invalid rows and redacted URLs. For collection imports, see [STIX and TAXII](#stix-and-taxii).
 
-Use `--summary` for one compact JSON decision per line. Use `history TARGET --history DATABASE --trend` to summarize retained observations. A positive delta means improved reputation. Scores must exist at both ends and share one scoring version throughout the window. Compare runs using the same profile and providers.
+Use `--summary` for one compact JSON decision per line. Use `history TARGET --history DATABASE --trend` to summarize retained observations. A positive delta means improved reputation. Scores must exist at both ends. Older records without context or changes in policy, provider names, scoring profile, thresholds, quorum or algorithm version suppress the delta. Compare runs using the same profile and providers.
 
 ### Local SIEM exports
 

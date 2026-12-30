@@ -32,7 +32,12 @@ module ThreatIntelligence
       return if result[:error]
 
       ref = identifier(target)
-      snapshot = { at: Time.now.utc.iso8601, verdict: result.verdict, status: result[:status],
+      score = result[:reputation]
+      context = score.slice(:profile, :thresholds, :minimum_sources, :conflict_threshold, :scoring_version)
+      context[:policy] = result[:policy]
+      context[:classifier] = result.dig(:classification, :version)
+      context[:providers] = score.fetch(:provider_statuses, Hash.new).keys.map(&:to_s).sort
+      snapshot = { context: context, at: Time.now.utc.iso8601, verdict: result.verdict, status: result[:status],
                    reputation: result[:reputation].slice(:risk_level, :overall_score, :confidence, :scoring_version) }
       @mutex.synchronize do
         @db.transaction do
@@ -52,9 +57,7 @@ module ThreatIntelligence
       oldest = rows.fetch(-1)
       a = oldest.dig(:reputation, :overall_score)
       b = latest.dig(:reputation, :overall_score)
-      comparable = rows.size > 1 && a && b && rows.all? do |row|
-        row.dig(:reputation, :scoring_version) == latest.dig(:reputation, :scoring_version)
-      end
+      comparable = rows.size > 1 && a && b && latest[:context] && rows.all? { |row| row[:context] == latest[:context] }
       { samples: rows.size, from: oldest[:at], to: latest[:at], verdict: latest[:verdict],
         verdict_changes: rows.each_cons(2).count { |pair| pair.fetch(0)[:verdict] != pair.fetch(1)[:verdict] },
         reputation_delta: comparable ? (b - a).round(2) : nil }

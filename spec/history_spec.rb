@@ -28,7 +28,7 @@ RSpec.describe(ThreatIntelligence::History) do
 end
 
 RSpec.describe("Retained reputation trend") do
-  it "compares oldest and newest comparable scores and counts transitions" do
+  it "withholds deltas when a policy changes and counts transitions" do
     config = ThreatIntelligence::Config.new
     config.offline = true
     history = config.history = ThreatIntelligence::History.new(":memory:", key: "k" * 32)
@@ -38,7 +38,12 @@ RSpec.describe("Retained reputation trend") do
     expect(history.trend("example.org")[:reputation_delta]).to be_nil
     config.blocklist = ["example.org"]
     ThreatIntelligence.analyze("example.org", config: config)
-    expect(history.trend("example.org")).to include(samples: 2, verdict_changes: 1, reputation_delta: -100)
+    expect(history.trend("example.org")).to include(samples: 2, verdict_changes: 1, reputation_delta: nil)
+    2.times { ThreatIntelligence.analyze("other.org", config: config) }
+    expect(history.trend("other.org")[:reputation_delta]).to be_nil
+    config.allowlist = ["ok.org"]
+    2.times { ThreatIntelligence.analyze("ok.org", config: config) }
+    expect(history.trend("ok.org")[:reputation_delta]).to eq(0)
   ensure
     history&.close
   end

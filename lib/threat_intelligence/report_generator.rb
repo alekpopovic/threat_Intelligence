@@ -203,7 +203,7 @@ module ThreatIntelligence
     end
 
     def generate_summary(result)
-      return { status: "error", message: result[:error], verdict: :unknown, requires_review: true, decision_reasons: Decision.new(result).reasons } if result[:error]
+      return { status: "failed", message: result[:error], verdict: :unknown, requires_review: true, decision_reasons: Decision.new(result).reasons } if result[:error]
 
       decision = Decision.new(result)
       risk_level = result.dig(:reputation, :risk_level) || "unknown"
@@ -230,7 +230,14 @@ module ThreatIntelligence
       return [] if result[:error]
 
       decision = Decision.new(result)
-      return ["Review the risk level, URL warnings and flagged rules before proceeding"] if decision.verdict == :suspicious
+      if decision.verdict == :suspicious
+        # @type var advice: Array[String]
+        advice = []
+        advice << "Inspect the URL warning indicators" if decision.reasons.include?("url_warning")
+        advice << "Review the matched policy rules" if result[:rule_matches]&.any?
+        advice << "Collect more evidence before acting" unless result[:status] == "success"
+        return advice.empty? ? ["Review the elevated reputation risk"] : advice
+      end
       return ["Insufficient evidence. Verify with additional sources"] if decision.verdict == :unknown
 
       risk_level = result.dig(:reputation, :risk_level)

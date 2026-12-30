@@ -182,3 +182,20 @@ RSpec.describe("GitHub Actions output") do
     expect(report).not_to include("SECRET")
   end
 end
+
+RSpec.describe("Comparable reports") do
+  it "tracks score-only warning changes and reports specific reasons" do
+    c = ThreatIntelligence::Config.new
+    c.offline = true
+    generator = ThreatIntelligence::ReportGenerator.new
+    reports = [25, 70].map do |n|
+      c.signal_weights = { "Unencrypted account access" => n }
+      JSON.parse(generator.generate(ThreatIntelligence.analyze("http://example.org/login", config: c)))
+    end
+    expect(ThreatIntelligence::ReportComparison.new.compare(*reports).first[:changes].first[:fields]).to include("classification")
+    c.rules = ThreatIntelligence::Rules.new([{ name: "thin", confidence_below: 60, action: :flag }])
+    report = JSON.parse(generator.generate(ThreatIntelligence.analyze("example.org", config: c)))
+    expect(report["recommendations"].join).not_to include("URL")
+    expect(generator.generate({ error: "invalid" }, format: :csv)).to include(",failed,")
+  end
+end
