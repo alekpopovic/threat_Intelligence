@@ -21,7 +21,9 @@ module ThreatIntelligence
         end
       end
       @reload_lock = Mutex.new
-      snapshot = if config.storage == :sqlite_readonly
+      snapshot = if config.storage == :postgresql
+        PostgresFeed.new(config)
+      elsif config.storage == :sqlite_readonly
         SQLiteFeed.new(config.database_path.to_s, [], read_only: true, max_age: config.max_age)
       elsif config.storage == :sqlite
         SQLiteFeed.new(config.database_path.to_s, config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age, public_key: config.feed_public_key, memory_limit: config.import_memory_limit)
@@ -56,7 +58,7 @@ module ThreatIntelligence
 
       @reload_lock.synchronize do
         current = @local_feed.get
-        return current.replace(paths) if current.is_a?(SQLiteFeed)
+        return current.replace(paths) if current.respond_to?(:replace)
 
         snapshot = LocalFeed.new(paths, checksums: @config.feed_checksums, max_age: @config.max_age, public_key: @config.feed_public_key, memory_limit: @config.import_memory_limit)
         @local_feed.set(snapshot)
@@ -64,12 +66,12 @@ module ThreatIntelligence
       end
     end
 
-    # Remove source-specific records before adding records in one SQLite transaction.
+    # Remove source-specific records before adding records in one storage transaction.
     # @return [Integer] number of changed database rows
     def update_local_feeds!(add: [], remove: [])
       @reload_lock.synchronize do
         store = @local_feed.get
-        raise ArgumentError, "Incremental imports require SQLite" unless store.is_a?(SQLiteFeed)
+        raise ArgumentError, "Incremental imports require SQLite or PostgreSQL" unless store.respond_to?(:update)
 
         store.update(add: add, remove: remove)
       end

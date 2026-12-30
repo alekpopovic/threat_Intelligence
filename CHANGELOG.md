@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-30
+
+- Add an optional pooled PostgreSQL feed store with explicit transactional replacement, deltas, retention and IPv4/IPv6 network matches.
+
 ## [2.3.0] - 2026-12-30
 
 - Manage immutable normalized feed versions, verify and roll back snapshots, preview imports and prune expired records.

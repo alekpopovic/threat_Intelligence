@@ -72,6 +72,8 @@ require_relative "threat_intelligence/cli"
 
 # Local heuristics, optional reputation providers and reporting for defensive indicator analysis.
 module ThreatIntelligence
+  autoload :PostgresFeed, "threat_intelligence/postgres_feed"
+
   # Base exception for gem errors.
   class Error < StandardError; end
   class << self

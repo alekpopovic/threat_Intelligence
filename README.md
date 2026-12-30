@@ -512,3 +512,9 @@ threat_intelligence feeds rollback versions SAVED_DIGEST
 ```
 
 Save the version returned by each update. The current symlink switches atomically. Reload long-lived services explicitly. Status reports distinct indicators and active, expired and stale record counts. Pruning writes a new version without expired rows. Archive or delete unneeded inactive versions according to retention requirements. Input pins and signatures apply before normalization. Output digests detect corruption and do not authenticate the publisher. This manager builds snapshots in memory. Use SQLite imports for larger sources.
+
+### PostgreSQL feed storage
+
+Install the optional `pg` gem. Set `config.storage = :postgresql`, `config.database_url = ENV.fetch("TI_DATABASE_URL")` and leave `local_feeds` empty. Use a dedicated schema with a trusted search path, a restricted role and verified TLS for remote deployments. PostgreSQL requires network access and is rejected in offline mode. The adapter creates its versioned table and indexes on first use. Reuse a service to share the five-connection pool.
+
+Use `service.reload_local_feeds!(paths)` explicitly to replace all rows and `service.update_local_feeds!(add: additions, remove: removals)` for deltas. For maintenance use `ThreatIntelligence::PostgresFeed.new(config.validate!)`, call `prune_expired!` and close the store. Back up the schema using pg_dump and test pg_restore into an isolated database before switching readers. PostgreSQL stores feed entries only. Local analysis history remains separate.

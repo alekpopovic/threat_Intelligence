@@ -21,6 +21,7 @@ module ThreatIntelligence
       :cache_capacity,
       :local_feeds,
       :storage,
+      :database_url,
       :database_path,
       :timeout,
       :analysis_timeout,
@@ -190,8 +191,12 @@ module ThreatIntelligence
       unless redis_namespace.is_a?(String) && redis_namespace.match?(/\A[a-zA-Z0-9_-]{1,64}\z/)
         raise ArgumentError, "Invalid Redis namespace"
       end
-      raise ArgumentError, "Invalid storage" unless [:memory, :sqlite, :sqlite_readonly].include?(storage)
-      if storage != :memory && !(database_path.is_a?(String) && !database_path.strip.empty?)
+      raise ArgumentError, "Invalid storage" unless [:memory, :sqlite, :sqlite_readonly, :postgresql].include?(storage)
+      if storage == :postgresql
+        raise ArgumentError, "PostgreSQL requires online mode and explicit imports" if offline || local_feeds != []
+        validate_endpoint(database_url, %w[postgres postgresql])
+      end
+      if [:sqlite, :sqlite_readonly].include?(storage) && !(database_path.is_a?(String) && !database_path.strip.empty?)
         raise ArgumentError, "SQLite requires database_path"
       end
       raise ArgumentError, "Invalid provider queue size" unless provider_queue_size.is_a?(Integer) && provider_queue_size.positive?

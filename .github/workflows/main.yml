@@ -126,6 +126,14 @@ jobs:
           ruby spec/integration/sqlite.rb
           gem install json_schemer -v "~> 2.5" --no-document
           ruby spec/integration/schema.rb
+      - name: Check PostgreSQL feed replacement and concurrent readers
+        if: matrix.ruby == '3.4'
+        run: |
+          gem install pg --no-document
+          password="$(openssl rand -hex 24)"
+          docker run -d --rm --name ti-postgres -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD="$password" postgres:17-alpine
+          for i in {1..30}; do docker exec ti-postgres pg_isready -h 127.0.0.1 -U postgres && break || sleep 1; done
+          PGPASSWORD="$password" TI_TEST_POSTGRES=postgresql://postgres@127.0.0.1/postgres ruby spec/integration/postgres.rb
       - name: Validate STIX 2.1 export independently
         if: matrix.ruby == '3.4'
         run: |
