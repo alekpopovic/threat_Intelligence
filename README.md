@@ -548,3 +548,18 @@ Use `:elastic` or `:opensearch` with an index-specific bulk endpoint, `:splunk` 
 `Metrics.new(max_series: 256)` bounds event/provider pairs and forwards only the event identity, numeric durations, delays and worker gauges. Use stable labels. New series are dropped at the limit.
 
 For authenticated JSONL use `AuditLog.new(io, key: key)` with a secret of at least 32 bytes from your secret manager. Use a single writer per stream. Flush the file and save `log.head` in separate trusted storage. Verify from the beginning with `AuditLog.verify(io, key: key, expected_head: saved_head)` and resume appending only after verification using `head: saved_head`. Use separate streams for rotated keys. Authentication does not encrypt data. Restrict read access to the log and the checkpoint.
+
+### Optional Rack API and CLI image
+
+Install Rack, rackup and Puma in the host project. Supply `TI_API_TOKEN` from a secret manager (32–512 printable non-space ASCII characters) and run `rackup -o 127.0.0.1 examples/api.ru`. Requests require an Authorization header with the Bearer token. The sample runs offline. Provide an explicit Config to API.new to opt into online analysis. Paths and queries are withheld. Use TLS at the reverse proxy, suppress body logging and impose upstream connection, time and aggregate quota limits. Each process permits 60 authenticated requests per rolling minute by default. Rotate the token by replacing the Rack app and close its service on shutdown.
+
+| Route | Input |
+| --- | --- |
+| POST /api/v1/analyze | JSON `{"target":"example.org"}` |
+| POST /api/v1/bulk | JSON `{"targets":["::1","example.org"]}` |
+| GET /api/v1/health | Process status and offline mode |
+| GET /api/v1/providers | Configured sources, no live checks |
+| GET /api/v1/metrics | Per-process counters and latency summaries |
+| GET /api/v1/version | Library version |
+
+The input limit is 64 KiB and 100 indicators. Inspect each result's status and verdict even with HTTP 200. For an isolated CLI run, build `docker build -t ti-cli .` then run `docker run --rm --network none ti-cli check example.org --offline --summary`.

@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-30
+
+- Ship an opt-in Rack API with token authentication, bounded JSON input, quotas and offline defaults. Add a non-root CLI container recipe.
+
 ## [2.8.0] - 2026-12-30
 
 - Bound telemetry series and attributes. Add optional chained authentication for audit streams, with explicit verification and external head checkpoints.

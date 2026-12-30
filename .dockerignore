@@ -1,0 +1,9 @@
+.git
+pkg
+tmp
+coverage
+.bundle
+.yardoc
+doc
+.env*
+vendor
