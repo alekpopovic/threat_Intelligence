@@ -1,3 +1,7 @@
+![ThreatIntelligence](brand/banner.png)
+
+[Dokumentacija](https://www.alekpopovic.com/threat_Intelligence/) · [Wiki](https://github.com/alekpopovic/threat_Intelligence/wiki) · [English](README.md)
+
 # ThreatIntelligence 4.0.0
 
 Gem za odbrambenu proveru reputacije indikatora. Radi kao Ruby biblioteka,
@@ -15,7 +19,7 @@ threat_intelligence check example.org --offline
 
 U Gemfile dodajte `gem "threat_intelligence", "~> 4.0"`. Ako koristite
 [GitHub Packages](https://github.com/users/alekpopovic/packages/rubygems/package/threat_intelligence),
-[podesite Bundler i pristup registru](README.md#installation). Oba registra
+[podesite Bundler i pristup registru](guide/Manual.md#installation). Oba registra
 nude identične pakete pod imenom `threat_intelligence`.
 
 ### Ručna instalacija sa GitHub izdanja
@@ -40,6 +44,8 @@ Za trajne podatke montirajte Engine u svojoj aplikaciji.
 
 ## Rails aplikacija
 
+![Prikaz Rails aplikacije](guide/dashboard.png)
+
 1. Napravite rezervnu kopiju baze. Za Rails Engine u Gemfile koristite
    `gem "threat_intelligence", "~> 4.0", require: "threat_intelligence/engine"`.
 2. Pokrenite `bin/rails generate threat_intelligence:install --skip` pa
@@ -53,4 +59,4 @@ Za trajne podatke montirajte Engine u svojoj aplikaciji.
 U prikazu Alerts dodelite odgovornu osobu, rok i prioritet. Potvrđene
 ishode unosite odvojeno od prvobitne procene. Beleške se čuvaju doslovno,
 pa izostavite poverljive podatke. Za pokretanje spoljnih servisa, obradu
-podataka i povratak na raniju verziju pogledajte [detaljan vodič](README.md).
+podataka i povratak na raniju verziju pogledajte [detaljan vodič](guide/Manual.md).

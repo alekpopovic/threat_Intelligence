@@ -1,6 +1,6 @@
 # ThreatIntelligence roadmap after 4.0.0
 
-See [Rails setup](README.md#rails-engine-and-dashboard) and the [upgrade guide](README.md#upgrading-to-40).
+See [Rails setup](guide/Manual.md#rails-engine-and-dashboard) and the [upgrade guide](guide/Manual.md#upgrading-to-40).
 
 - [x] Ship an optional Active Record workspace, host roles and organization-scoped activity.
 - [x] Provide review workflows, authenticated API v2, host checks and signed feed updates.
@@ -23,7 +23,7 @@ A five-minute local smoke test processed 1,985,408 synthetic offline observation
 
 ## Earlier work on 2.0.0
 
-See [migration guidance](README.md#migrating-to-20) for service configuration and streaming.
+See [migration guidance](guide/Manual.md#migrating-to-20) for service configuration and streaming.
 
 - [x] Preserve review decisions in extended reports, provide local SIEM exports and separate report writers from CLI status handling.
 - [x] Add opt-in expanded warnings, type-specific calibration, explicit provider probes, latency monitoring and read-only SQLite workers.
@@ -34,14 +34,14 @@ See [migration guidance](README.md#migrating-to-20) for service configuration an
 
 See the [upgrade guide](CHANGELOG.md#upgrade-from-140) for SQLite and URL warning changes.
 
-- [x] Split the [PhiUSIIL evaluation](README.md#classifier-regression-data) by registrable domain and improve holdout recall from 1.60% to 9.22%. False alarms increased from two to nine.
+- [x] Split the [PhiUSIIL evaluation](guide/Manual.md#classifier-regression-data) by registrable domain and improve holdout recall from 1.60% to 9.22%. False alarms increased from two to nine.
 - [x] Exercise concurrent readers during a large mixed import and add a smaller repeatable CI check.
 - [ ] Evaluate further detection improvements on a fresh, independently labeled sample. Most phishing URLs still receive no local warning.
 - [ ] Verify live provider contracts when approved test indicators and dedicated credentials are available. The default checks replay local responses.
 
 ## Local measurements for 1.5.0
 
-The original SQLite journal mode produced busy errors during replacement of 360,000 records. With WAL enabled, three independent readers observed complete snapshots while loading one million synthetic records and 235,773 host records derived offline from the [licensed PhiUSIIL sample](README.md#classifier-regression-data). The resulting database contained 1,220,070 unique indicators including the snapshot marker. The local run took 40.693 seconds and completed 1,242 snapshot reads. The maximum measured lookup duration was 0.5 ms. Timing excludes input generation and the final integrity check. Scheduling delays before a read starts are outside this measurement.
+The original SQLite journal mode produced busy errors during replacement of 360,000 records. With WAL enabled, three independent readers observed complete snapshots while loading one million synthetic records and 235,773 host records derived offline from the [licensed PhiUSIIL sample](guide/Manual.md#classifier-regression-data). The resulting database contained 1,220,070 unique indicators including the snapshot marker. The local run took 40.693 seconds and completed 1,242 snapshot reads. The maximum measured lookup duration was 0.5 ms. Timing excludes input generation and the final integrity check. Scheduling delays before a read starts are outside this measurement.
 
 ## Local measurements for 1.4.0
 
@@ -113,7 +113,7 @@ Local Ruby 4.1.0 sample from [the bulk benchmark](benchmark/bulk.rb), 200 rows w
 - [x] Evaluate the [URL classifier](lib/threat_intelligence/url_classifier.rb) on a versioned, labeled dataset. Report false positives and missed threats separately for international domains, brand lookalikes and ordinary search URLs.
 - [x] Compare proposed scoring changes with 1.0.0 on the same inputs. Document changed verdicts and threshold choices in the [changelog](CHANGELOG.md).
 - [x] Test the installed gem with supported Ruby versions, validate exported STIX bundles independently, and exercise Rails and Sidekiq adapters in CI.
-- [x] Run the [development checks](README.md#development), review dependency advisories and include migration examples for any changed JSON fields or CLI exit codes.
+- [x] Run the [development checks](guide/Manual.md#development), review dependency advisories and include migration examples for any changed JSON fields or CLI exit codes.
 
 ### Ten million indicator workload
 

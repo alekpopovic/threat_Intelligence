@@ -116,7 +116,7 @@
 
 ### Upgrade from 1.4.0
 
-- File-backed SQLite feed indexes now use WAL to keep existing reader connections responsive during large writes. Stop writers and back up before upgrading. Use local storage with space for SQLite sidecar files. Review [storage and backup guidance](README.md#local-indicators-and-automation).
+- File-backed SQLite feed indexes now use WAL to keep existing reader connections responsive during large writes. Stop writers and back up before upgrading. Use local storage with space for SQLite sidecar files. Review [storage and backup guidance](guide/Manual.md#local-indicators-and-automation).
 - Review the new URL warning signals and any automation using suspicious verdicts. The default classifier flagged 6,524 additional phishing URLs and 42 additional legitimate URLs on PhiUSIIL. It still missed 92,763 valid phishing URLs. Report schema and reputation scoring version are unchanged.
 - Invalid provider identifiers and non-real limits fail validation. CLI commands report storage errors without exposing database paths and reject malformed feed settings before reading.
 - The benchmark suite now measures independent domain cohorts and checks concurrent reads across mixed SQLite replacements. Remote provider checks remain opt-in.
@@ -126,10 +126,10 @@
 ### Upgrade from 1.3.0
 
 - Back up SQLite databases and stop older writers before the first open. The migration adds the observation timestamp, replaces indexes and prunes expired entries. Start fresh bulk and staged import checkpoints when changing versions.
-- Local feeds now support optional `observed_at`, streamed JSON arrays, Ed25519 signatures, Linux memory checks, resumable SQLite imports and integrity checks. See [local storage](README.md#local-indicators-and-automation).
+- Local feeds now support optional `observed_at`, streamed JSON arrays, Ed25519 signatures, Linux memory checks, resumable SQLite imports and integrity checks. See [local storage](guide/Manual.md#local-indicators-and-automation).
 - Add optional history with SQLite and a caller-managed key, an audit stream, empirical calibration and review or flag rules with simulation. The default reputation scoring version remains 1.3. The report schema version and CLI exit codes are unchanged.
 - Use `feeds lookup`, `history`, `--history` and `--environment`. Compare occurrence-level score and provider changes. Search and sort HTML reports, export aggregate GitHub summaries or install Prawn for PDF.
-- URL warnings recognize additional educational paths, international labels and normalized characters. The synthetic v5 benchmark has 2,006 fewer false alarms. On [PhiUSIIL](README.md#classifier-regression-data), the default classifier caught two fewer phishing URLs and recall was only 1.62%. Do not use a missing warning to approve a URL.
+- URL warnings recognize additional educational paths, international labels and normalized characters. The synthetic v5 benchmark has 2,006 fewer false alarms. On [PhiUSIIL](guide/Manual.md#classifier-regression-data), the default classifier caught two fewer phishing URLs and recall was only 1.62%. Do not use a missing warning to approve a URL.
 
 ### Verification and packaging
 
@@ -140,11 +140,11 @@
 
 ### Upgrade from 1.2.0
 
-- URL warnings now consider all IDN labels, exact protected brand matches, compact account-related affixes and additional learning paths. Re-evaluate local overrides against your own traffic. The [synthetic v4 benchmark](README.md#classifier-regression-data) has a 4% false alarm rate.
+- URL warnings now consider all IDN labels, exact protected brand matches, compact account-related affixes and additional learning paths. Re-evaluate local overrides against your own traffic. The [synthetic v4 benchmark](guide/Manual.md#classifier-regression-data) has a 4% false alarm rate.
 - Scoring version 1.3 adds optional provider reliability, manually designated source groups and an adjustable conflict threshold. Default weights, risk thresholds and the JSON schema version are unchanged. Compare profiles with `ScoringEngine#compare`. Inspect decision reasons before automating actions.
 - SQLite streams CSV and JSONL replacements, supports transactional deltas and creates a unique index on first open. Allow space for index creation. Local evidence now includes per-source provenance. Optional SHA-256 pins apply to every imported file.
 - Set per-provider negative cache lifetimes for explicit misses. A provider resuming after a cooldown admits one probe. Provider contract checks use local fixtures.
-- Import supported STIX observables with an explicit score and source. Read authorized TAXII collections with bounded pagination. See [exchange limits](README.md#stix-and-taxii).
+- Import supported STIX observables with an explicit score and source. Read authorized TAXII collections with bounded pagination. See [exchange limits](guide/Manual.md#stix-and-taxii).
 - Start bulk JSONL with `--resume` to make later continuation possible. Add `--eta` for file jobs. Use `compare` for JSON report changes, `completion` for shell setup and `config init --interactive` for guided settings. HTML reports now offer a risk chart and filters.
 
 ### Verification and packaging
@@ -156,11 +156,11 @@
 
 ### Upgrade from 1.1.0
 
-- Keep the default balanced scoring thresholds or select a [profile](README.md#scoring-profiles-and-freshness). Age weighting is opt-in. Read coverage, dated source counts and evidence freshness separately from confidence.
+- Keep the default balanced scoring thresholds or select a [profile](guide/Manual.md#scoring-profiles-and-freshness). Age weighting is opt-in. Read coverage, dated source counts and evidence freshness separately from confidence.
 - Check `result.verdict` before taking action. Conflicting evidence now yields false from `malicious?` and is rejected by Rails with `reject_unknown: true`. Policy decisions take precedence in recommendations. CLI exit 4 is opt-in via `--fail-on-review`. Numeric `--fail-on` retains precedence.
 - Accept the new `schema_version` field on JSON envelopes and result rows. Use the bundled report schema to validate exports. URLs with removed components carry `url_redacted` and are omitted from STIX. Review path and query sharing for each provider.
 - Check custom providers for invalid dates, duplicate JSON keys and oversized or malformed values. Explicitly disabled registry clients are skipped. See [the provider example](examples/provider.rb) for the optional base class.
-- Recheck local URL rules against application traffic. Host matching now normalizes trailing dots and mapped IP addresses. Path, redirect and brand signals have changed. See the [synthetic results](README.md#classifier-regression-data) for error rates.
+- Recheck local URL rules against application traffic. Host matching now normalizes trailing dots and mapped IP addresses. Path, redirect and brand signals have changed. See the [synthetic results](guide/Manual.md#classifier-regression-data) for error rates.
 
 ### Operations
 
