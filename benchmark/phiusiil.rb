@@ -48,4 +48,11 @@ module PhiUSIIL
   end
 end
 
-puts JSON.generate(PhiUSIIL.evaluate(ARGV.fetch(0), subset: ARGV.fetch(1, "all"))) if $PROGRAM_NAME == __FILE__
+if $PROGRAM_NAME == __FILE__
+  path = ARGV.fetch(0)
+  subset = ARGV.fetch(1, "all")
+  metadata = { subset: subset, input_sha256: Digest::SHA256.file(path).hexdigest,
+               gem: ThreatIntelligence::VERSION, ruby: RUBY_VERSION, public_suffix: PublicSuffix::VERSION,
+               uri: URI::VERSION, addressable: Addressable::VERSION::STRING }
+  puts JSON.generate(PhiUSIIL.evaluate(path, subset: subset).merge(environment: metadata))
+end

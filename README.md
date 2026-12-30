@@ -431,6 +431,8 @@ Version 1.5.0 added warnings for cleartext account access, embedded domain names
 
 Append `development` or `holdout` to the PhiUSIIL command to reproduce the split introduced for 1.5.0. A fixed SHA-256 partition groups registrable domains, falling back to hosts and then to the raw input for rejected rows. Roughly one in five groups goes to the holdout. Earlier aggregate results were already known. The holdout contains 17,740 valid phishing URLs and 26,860 legitimate URLs. Five additional phishing inputs were rejected. Re-evaluate on fresh labeled traffic before relying on these warnings.
 
+For exact comparisons use the repository lockfile and the same CSV. The benchmark reports versions and the input checksum under `environment`. The reference run used Ruby 4.1.0, public_suffix 7.1.0, URI 1.1.4, Addressable 2.10.0 and CSV SHA-256 `a236549cd369cd80bd478ff8e1779cbf44c58d5c3f79f7a51a1adbed7d06d1c6`. Public suffix updates can move hosts between cohorts. On Ruby 4.0.5 changing only public_suffix from 7.0.5 to 7.1.0 reproduced the reference holdout counts.
+
 ### Mixed SQLite workload
 
 Run `bundle exec ruby benchmark/mixed.rb 1000000` with an optional list of authorized local feed paths after the count. The benchmark uses a temporary database and three independent readers, checks the previous and replacement snapshots, then checks database integrity. It generates domain, IP, CIDR, URL, file digest and ASN records. Reserve ASN 1 for snapshot checks. No remote provider is contacted.
