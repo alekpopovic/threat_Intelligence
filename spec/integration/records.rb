@@ -50,8 +50,9 @@ Dir.mktmpdir do |root|
   2.times { ThreatIntelligence.analyze("blocked.example.org", config: config) }
   alert = store.cases("alert").find { |row| row["target"] == "blocked.example.org" }
   raise unless alert["occurrences"] == 2 && other.cases("alert").empty?
-  saved = store.update_case(alert["id"], alert.merge("ti_note" => "Review", "promote" => "incident",
+  saved = store.update_case(alert["id"], alert.merge("ti_note" => "Review", "label" => "malicious", "promote" => "incident",
     "owner" => "analyst", "due_at" => (Time.now.utc - 50).iso8601))
+  raise unless store.quality.first[:label] == "malicious" && other.quality.empty?
   raise unless saved.status == "investigating" && store.cases("incident").one?
   raise unless store.case_detail(saved.id)[:notes].first.last == "Review"
   begin

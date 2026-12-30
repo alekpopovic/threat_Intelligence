@@ -61,7 +61,7 @@ module ThreatIntelligence
   # Mount at /api/v2, independently of browser session authentication.
   class APIv2
     ROUTES = {
-      "read" => %w[indicators indicators/{id} indicators/{id}/history alerts reports statistics providers feeds jobs/{id} openapi.json],
+      "read" => %w[indicators indicators/{id} indicators/{id}/history alerts reports statistics quality providers feeds jobs/{id} openapi.json],
       "monitor" => %w[health readiness version metrics],
       "analyze" => %w[analyze bulk jobs],
       "manage" => %w[alerts/{id}],
@@ -175,6 +175,7 @@ module ThreatIntelligence
       when "providers" then ([:virustotal, :abuseipdb] + Clients::Feed::TYPES.keys).to_h { |n| [n, @config.enabled?(n)] }
       when "feeds" then { storage: @config.storage, configured: @config.local_feeds.size }
       when "statistics", "metrics" then { verdicts: @store.scope(Records::Analysis).group(:verdict).count }
+      when "quality" then { reviews: @store.quality }
       when "reports" then @store.page("days" => 0, "page" => page, "summary" => false)
       when "alerts" then @store.cases("alert", page: page)
       when "indicators" then @store.scope(Records::Indicator).order(:id).offset(page * 25).limit(25).select(:id, :kind, :value, :state).as_json

@@ -108,7 +108,21 @@ module ThreatIntelligence
     def evaluate_at: (Hash[Symbol, data], Integer, ?Symbol?) -> data
   end
 
+  class ModelRegistry
+    def initialize: (String, public_key: String) -> void
+    def publish: (SignalModel, signing_key: untyped, dataset: String, cutoff: String) -> String
+    def activate: (String) -> SignalModel
+    def current: () -> SignalModel
+    def metadata: (String) -> document
+    private
+    def read: (String) -> document
+    def write: (String, String) -> void
+  end
+
   class SignalModel
+    def self.restore: (document) -> SignalModel
+    def parameters: () -> data
+    def probability: (Array[String]) -> Float
     attr_reader version: String
     def initialize: (Enumerable[[Array[String], bool]], version: String, ?minimum: Integer, ?threshold: Float) -> void
     def warning?: (Array[String]) -> bool

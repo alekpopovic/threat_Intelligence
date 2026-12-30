@@ -726,3 +726,20 @@ and job ID. The database holds the host until completion. Configure a durable
 queue in production. Set `ThreatIntelligence::APIv2.tenant_settings` in both
 server and workers to opt into organization-specific configuration. The
 default is offline. Apply TLS, body and request limits at the ingress.
+
+### Local model releases and feedback
+
+Use a trusted, private directory and a single writer for model versions.
+`ModelRegistry.new(directory, public_key: pem)` accepts an Ed25519 public
+key. Call `registry.publish(model, signing_key: key, dataset: sha256,
+cutoff: "2026-01-01")` on an authorized signing host. The returned digest
+identifies the signed parameters, training counts, dataset SHA-256 and cutoff.
+Use `registry.metadata(digest)`, `config.signal_model = registry.current` or
+`registry.activate(previous_digest)` to inspect, load or roll back a version.
+Recreate services after activation. Keep signing keys outside the registry.
+Use only named signals in training. Model outputs remain uncalibrated.
+
+The temporal benchmark includes Brier score and label prevalence shift on
+unseen domains. The case editor records human outcomes separately. API v2
+`GET /quality` groups reviewed observations by outcome and original verdict.
+These labels are self-selected and never automatically retrain the model.

@@ -46,7 +46,7 @@ module ThreatIntelligence
       if @role == "analyst"
         return head :forbidden if input["promote"].present? || input["status"] == "suppressed"
 
-        input = input.slice("id", "status", "ti_note", "lock_version")
+        input = input.slice("id", "status", "ti_note", "lock_version", "label")
       end
       store.update_case(Integer(input.fetch("id")), input)
       render json: { saved: true }

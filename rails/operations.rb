@@ -15,6 +15,11 @@ module ThreatIntelligence
       validates :owner, length: { maximum: 96 }
     end
 
+    class Review < ActiveRecord::Base
+      self.table_name = "ti_reviews"
+      validates :label, inclusion: { in: %w[malicious benign uncertain] }
+    end
+
     class Note < ActiveRecord::Base
       self.table_name = "ti_notes"
       validates :body, length: { in: 1..2000 }
@@ -53,6 +58,12 @@ module ThreatIntelligence
           item.due_at = deadline.present? ? Time.iso8601(deadline) : nil
           item.escalated_at = nil if item.due_at_changed?
         end
+        if attributes["label"].present?
+          source = scope(Records::Analysis).find_by!(uid: item.uid)
+          review = scope(Records::Review).find_or_initialize_by(analysis_id: source.id)
+          review.update!(label: attributes.fetch("label"), actor: actor)
+          audit("feedback.#{review.label}", "case-#{item.id}")
+        end
         if (body = attributes["ti_note"]).present?
           raise ArgumentError unless body.is_a?(String)
 
@@ -70,6 +81,14 @@ module ThreatIntelligence
         audit("#{item.kind}.#{item.status}.#{item.priority}", "case-#{item.id}")
       end
       item
+    end
+
+    # Aggregate explicit human labels by decision.
+    def quality
+      scope(Records::Review).joins("JOIN ti_analyses ON ti_analyses.id = ti_reviews.analysis_id")
+        .where(ti_analyses: { organization: organization }).group(:label, "ti_analyses.verdict").count.map do |(label, verdict), count|
+          { label: label, verdict: verdict, count: count }
+        end
     end
 
     def escalate!(now: Time.now.utc)

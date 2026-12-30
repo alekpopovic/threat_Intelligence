@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-30
+
+- Sign and verify model snapshots, track training provenance, roll back by digest, surface reviewed outcomes and measure temporal Brier score and prevalence shift.
+
 ## [3.5.0] - 2026-12-30
 
 - Mount a scoped Rack API v2 with revocable expiring tokens, shared quotas, OpenAPI, host-only Active Job checks and authenticated operational endpoints.

@@ -261,6 +261,7 @@
         <label>Owner<input name="owner" maxlength="96" value="${esc(row.owner)}" placeholder="Unassigned"></label>
         <label>Deadline (UTC)<input type="datetime-local" name="due_at" value="${esc(row.due_at?.slice(0,16))}"></label>
         <label>Open related record<select name="promote"><option value="">None</option>${options(operations.filter(k=>k!==row.kind&&k!=='alert'))}</select></label>
+        <label>Verified outcome<select name="label"><option value="">Leave unchanged</option>${options(['malicious','benign','uncertain'])}</select></label>
         <label>Internal note<textarea class="entry" name="ti_note" maxlength="2000" placeholder="Keep credentials and private URLs out of notes."></textarea></label>
         <p role="alert"></p><button class="primary">Save changes</button></form>
         <h3>Notes</h3><div class="timeline">${timeline(info.notes)||'No notes yet'}</div>

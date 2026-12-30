@@ -42,7 +42,12 @@ module Temporal
         end.tally
         [mode, ClassifierBenchmark.metrics(counts)]
       end
-      results.merge(sha256: checksum, training: training.size, test: testing.size, rejected: rejected, cutoff: cutoff.iso8601)
+      squared_error = testing.sum do |_, signals, _, bad|
+        (model.probability(signals) - (bad ? 1 : 0))**2
+      end
+      baseline_rate = training.count(&:last).fdiv(training.size)
+      test_rate = testing.count(&:last).fdiv(testing.size)
+      results.merge(brier: squared_error.fdiv(testing.size), prevalence_shift: test_rate - baseline_rate, sha256: checksum, training: training.size, test: testing.size, rejected: rejected, cutoff: cutoff.iso8601)
     end
   end
 end
