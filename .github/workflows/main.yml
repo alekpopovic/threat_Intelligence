@@ -76,7 +76,9 @@ jobs:
           bundle exec steep check -j 2
       - name: Check classifier regression budgets
         if: matrix.ruby == '4.1.0'
-        run: bundle exec ruby benchmark/quality.rb
+        run: |
+          bundle exec ruby benchmark/quality.rb
+          bundle exec ruby benchmark/trends.rb
       - name: Check service stability
         if: matrix.ruby == '4.1.0'
         run: bundle exec ruby benchmark/soak.rb 5

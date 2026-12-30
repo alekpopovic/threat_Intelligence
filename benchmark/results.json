@@ -1,0 +1,12 @@
+{
+  "1.3.0": {
+    "v4": {"tp":25000,"fp":1000,"tn":24000,"fn":0},
+    "v5": {"tp":50000,"fp":2006,"tn":47994,"fn":0},
+    "phiusiil": {"tp":1638,"fp":6,"tn":134844,"fn":99285,"rejected_phishing":22,"rejected_legitimate":0}
+  },
+  "1.4.0": {
+    "v4": {"tp":25000,"fp":0,"tn":25000,"fn":0},
+    "v5": {"tp":50000,"fp":0,"tn":50000,"fn":0},
+    "phiusiil": {"tp":1636,"fp":6,"tn":134844,"fn":99287,"rejected_phishing":22,"rejected_legitimate":0}
+  }
+}

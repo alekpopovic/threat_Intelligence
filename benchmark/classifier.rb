@@ -35,7 +35,7 @@ module ClassifierBenchmark
     private
 
     def ratio(numerator, denominator)
-      numerator.fdiv(denominator).round(4) if denominator.positive?
+      numerator.fdiv(denominator).round(6) if denominator.positive?
     end
 
     public
