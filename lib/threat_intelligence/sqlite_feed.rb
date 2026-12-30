@@ -12,11 +12,13 @@ module ThreatIntelligence
       @db = SQLite3::Database.new(path)
       @db.busy_timeout(5000)
       @db.execute("CREATE TABLE IF NOT EXISTS ti_entries_v1 (kind TEXT, literal TEXT, source TEXT, score INTEGER, expiry INTEGER)")
-      @db.execute("CREATE INDEX IF NOT EXISTS ti_lookup_v1 ON ti_entries_v1(kind, literal)")
+      @db.execute("PRAGMA temp_store=FILE")
+      @db.execute("PRAGMA cache_size=-2048")
       @db.transaction(:immediate) do
         unless @db.table_info("ti_entries_v1").any? { |column| column["name"] == "observed" }
           @db.execute("ALTER TABLE ti_entries_v1 ADD COLUMN observed INTEGER")
         end
+        @db.execute("DROP INDEX IF EXISTS ti_lookup_v1")
         @db.execute("DROP INDEX IF EXISTS ti_record_v1")
         @db.execute("CREATE UNIQUE INDEX IF NOT EXISTS ti_record_v2 ON ti_entries_v1(kind, literal, source, score, IFNULL(expiry, 'none'), IFNULL(observed, -1))")
       end

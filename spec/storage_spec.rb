@@ -85,3 +85,13 @@ RSpec.describe("Incremental feed changes") do
     end
   end
 end
+
+RSpec.describe("Feed allocations") do
+  it "shares source identifiers without allowing callers to edit them" do
+    reader = ThreatIntelligence::FeedReader.new([])
+    row = { "type" => "asn", "value" => "23" }
+    first, second = Array.new(2) { reader.parse(row, 0).last.fetch(:source) }
+    expect(first).to equal(second)
+    expect(first).to be_frozen
+  end
+end

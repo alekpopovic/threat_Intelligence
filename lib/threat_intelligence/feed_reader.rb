@@ -74,7 +74,7 @@ module ThreatIntelligence
       if row["observed_at"] && (!row["observed_at"].is_a?(String) || !observed.between?(0, Time.now.to_i))
         raise ArgumentError
       end
-      entry = { source: source, observed_at: observed, score: raw.to_i, expires_at: expiry && Time.iso8601(expiry).to_i }
+      entry = { source: -source, observed_at: observed, score: raw.to_i, expires_at: expiry && Time.iso8601(expiry).to_i }
       [key, entry]
     end
 
