@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+
+### Upgrade from 1.4.0
+
+- File-backed SQLite feed indexes now use WAL to keep existing reader connections responsive during large writes. Stop writers and back up before upgrading. Use local storage with space for SQLite sidecar files. Review [storage and backup guidance](README.md#local-indicators-and-automation).
+- Review the new URL warning signals and any automation using suspicious verdicts. The default classifier flagged 6,524 additional phishing URLs and 42 additional legitimate URLs on PhiUSIIL. It still missed 92,763 valid phishing URLs. Report schema and reputation scoring version are unchanged.
+- Invalid provider identifiers and non-real limits fail validation. CLI commands report storage errors without exposing database paths and reject malformed feed settings before reading.
+- The benchmark suite now measures independent domain cohorts and checks concurrent reads across mixed SQLite replacements. Remote provider checks remain opt-in.
+
 ## [1.4.0] - 2026-12-30
 
 ### Upgrade from 1.3.0

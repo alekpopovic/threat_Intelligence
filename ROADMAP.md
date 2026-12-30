@@ -1,10 +1,15 @@
-# ThreatIntelligence roadmap after 1.4.0
+# ThreatIntelligence roadmap after 1.5.0
 
-See the [upgrade guide](CHANGELOG.md#upgrade-from-130) before opening an existing SQLite index.
+See the [upgrade guide](CHANGELOG.md#upgrade-from-140) for SQLite and URL warning changes.
 
-- [ ] Improve recall on independently labeled phishing examples. Keep an unseen test set, separate parsing failures from missed threats and track false alarms at the same time. The [PhiUSIIL evaluation](README.md#classifier-regression-data) found 99,287 missed phishing URLs among valid inputs.
-- [ ] Verify provider contracts with approved test indicators and dedicated credentials. Record each adapter separately using the [live runner](README.md#authorized-provider-checks).
-- [ ] Measure mixed, permissioned feeds with concurrent readers during large replacements. Current concurrency tests cover controlled fixtures. The large benchmark uses synthetic ASNs.
+- [x] Split the [PhiUSIIL evaluation](README.md#classifier-regression-data) by registrable domain and improve holdout recall from 1.60% to 9.22%. False alarms increased from two to nine.
+- [x] Exercise concurrent readers during a large mixed import and add a smaller repeatable CI check.
+- [ ] Evaluate further detection improvements on a fresh, independently labeled sample. Most phishing URLs still receive no local warning.
+- [ ] Verify live provider contracts when approved test indicators and dedicated credentials are available. The default checks replay local responses.
+
+## Local measurements for 1.5.0
+
+The original SQLite journal mode produced busy errors during replacement of 360,000 records. With WAL enabled, three independent readers observed complete snapshots while loading one million synthetic records and 235,773 host records derived offline from the [licensed PhiUSIIL sample](README.md#classifier-regression-data). The resulting database contained 1,220,070 unique indicators including the snapshot marker. The local run took 40.693 seconds and completed 1,242 snapshot reads. The maximum measured lookup duration was 0.5 ms. Timing excludes input generation and the final integrity check. Scheduling delays before a read starts are outside this measurement.
 
 ## Local measurements for 1.4.0
 

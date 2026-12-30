@@ -2,7 +2,7 @@
 
 Ruby library and CLI for defensive reputation checks. Analyze IP addresses, domains, HTTP(S) URLs, MD5, SHA-1 and SHA-256 file identifiers, sender domains and autonomous system numbers. No file uploads or target page downloads are required.
 
-**Treat local URL warnings as a review aid.** The default URL classifier identified only 1.62% of the phishing URLs it could parse in [an independent dataset](#classifier-regression-data). An unflagged URL can still be malicious.
+**Treat local URL warnings as a review aid.** The default URL classifier identified only 8.09% of the phishing URLs it could parse in [an independent dataset](#classifier-regression-data). An unflagged URL can still be malicious.
 
 ## Installation
 
@@ -15,7 +15,7 @@ gem "threat_Intelligence", git: "https://github.com/alekpopovic/threat_Intellige
 
 ```sh
 gem build threat_Intelligence.gemspec
-gem install ./threat_Intelligence-1.4.0.gem
+gem install ./threat_Intelligence-1.5.0.gem
 threat_intelligence check https://example.org --offline
 ```
 
@@ -419,6 +419,21 @@ The v5 generator combines 50 fictional brands, ten templates and 200 seeded vari
 **Independent evaluation.** Run `bundle exec ruby benchmark/phiusiil.rb /path/to/data.csv` with the extracted [PhiUSIIL Phishing URL dataset](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset) by Arvind Prasad and Shalini Chandra, UCI Machine Learning Repository, 2024, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The benchmark uses only URL and label columns offline with default classifier settings. It reports aggregates and never visits the URLs.
 
 Of 235,795 rows, the parser rejected 22 phishing URLs. Of the remaining 100,923 phishing URLs, version 1.4.0 flagged 1,636 and missed 99,287. It flagged six of 134,850 legitimate URLs. Precision was 99.63%, recall 1.62% and F1 3.19%. Version 1.3.0 caught two more with the same false alarm count. The synthetic improvements did not improve detection here. See `benchmark/results.json` for the counts.
+
+Version 1.5.0 added warnings for cleartext account access, embedded domain names, hyphenated account prompts and combinations of unusual labels with account paths. These are lexical signals. The classifier does not observe forms or page content.
+
+| PhiUSIIL sample | Detected | Missed | False alarms | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.4.0 full | 1,636 | 99,287 | 6 | 99.63% | 1.62% | 3.19% |
+| 1.5.0 full | 8,160 | 92,763 | 48 | 99.42% | 8.09% | 14.95% |
+| 1.4.0 holdout | 284 | 17,456 | 2 | 99.30% | 1.60% | 3.15% |
+| 1.5.0 holdout | 1,636 | 16,104 | 9 | 99.45% | 9.22% | 16.88% |
+
+Append `development` or `holdout` to the PhiUSIIL command to reproduce the split introduced for 1.5.0. A fixed SHA-256 partition groups registrable domains, falling back to hosts and then to the raw input for rejected rows. Roughly one in five groups goes to the holdout. Earlier aggregate results were already known. The holdout contains 17,740 valid phishing URLs and 26,860 legitimate URLs. Five additional phishing inputs were rejected. Re-evaluate on fresh labeled traffic before relying on these warnings.
+
+### Mixed SQLite workload
+
+Run `bundle exec ruby benchmark/mixed.rb 1000000` with an optional list of authorized local feed paths after the count. The benchmark uses a temporary database and three independent readers, checks the previous and replacement snapshots, then checks database integrity. It generates domain, IP, CIDR, URL, file digest and ASN records. Reserve ASN 1 for snapshot checks. No remote provider is contacted.
 
 ### Authorized provider checks
 
