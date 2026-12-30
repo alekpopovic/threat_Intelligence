@@ -218,7 +218,13 @@ module ThreatIntelligence
           rows = checked.to_a
           raise ArgumentError if rows.empty?
 
-          io.puts(generator.generate(command == "check" ? rows.first : rows, format: format))
+          report = generator.generate(command == "check" ? rows.first : rows, format: format)
+          if format == "pdf"
+            io.binmode
+            io.write(report)
+          else
+            io.puts(report)
+          end
         end
         raise ArgumentError if count.zero?
 

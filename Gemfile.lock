@@ -20,7 +20,7 @@ GEM
     ast (2.4.3)
     base64 (0.3.0)
     benchmark-ips (2.15.1)
-    bigdecimal (4.1.4)
+    bigdecimal (3.3.1)
     bundler-audit (0.9.3)
       bundler (>= 1.2.0)
       thor (~> 1.0)
@@ -49,13 +49,19 @@ GEM
       rb-fsevent (~> 0.10, >= 0.10.3)
       rb-inotify (~> 0.9, >= 0.9.10)
     logger (1.7.0)
+    matrix (0.4.3)
     mini_portile2 (2.8.9)
     parallel (2.3.0)
     parser (3.3.14.0)
       ast (~> 2.4.1)
       racc
+    pdf-core (0.10.0)
     pp (0.6.4)
       prettyprint
+    prawn (2.5.0)
+      matrix (~> 0.4)
+      pdf-core (~> 0.10.0)
+      ttfunk (~> 1.8)
     prettyprint (0.2.1)
     prism (2.3.0)
     prism (2.3.0-x86_64-linux-gnu)
@@ -142,6 +148,8 @@ GEM
       unicode-display_width (>= 1.1.1, < 4)
     thor (1.5.0)
     tsort (0.2.0)
+    ttfunk (1.8.0)
+      bigdecimal (~> 3.1)
     unicode-display_width (3.3.0)
       unicode-emoji (~> 4.3)
     unicode-emoji (4.3.0)
@@ -161,6 +169,7 @@ DEPENDENCIES
   benchmark-ips
   bundler-audit
   irb
+  prawn (~> 2.5)
   rake
   rspec
   rubocop-shopify

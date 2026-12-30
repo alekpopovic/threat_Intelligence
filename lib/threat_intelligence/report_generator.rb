@@ -6,7 +6,7 @@ module ThreatIntelligence
   class ReportGenerator
     include HTMLReport
 
-    FORMATS = %w[json jsonl csv yaml html stix markdown md].freeze
+    FORMATS = %w[json jsonl csv yaml html stix markdown md pdf].freeze
 
     def generate(analysis_result, format: :json)
       rows = analysis_result.is_a?(Array) ? analysis_result : [analysis_result]
@@ -16,6 +16,7 @@ module ThreatIntelligence
       when "stix" then return stix(rows)
       when "yaml" then return YAML.dump(JSON.parse(generate(analysis_result)))
       when "md", "markdown" then return markdown(rows)
+      when "pdf" then return pdf_report(rows)
       when "html" then return html_report(rows)
       when "json" then nil
       else raise ArgumentError, "Unsupported format"
@@ -74,6 +75,36 @@ module ThreatIntelligence
     private
 
     CSV_FIELDS = [:target, :status, :risk_level, :reputation_score, :confidence, :message].freeze
+
+    def pdf_report(rows)
+      require "prawn"
+      pdf = Prawn::Document.new(page_size: "A4", margin: [48, 42, 56, 42])
+      pdf.fill_color("173042")
+      pdf.text("Threat Intelligence", size: 23, style: :bold)
+      totals = empty_summary
+      rows.each { |row| count_row(totals, row) }
+      pdf.move_down(8)
+      pdf.text(totals.map { |level, count| "#{level.capitalize} #{count}" }.join("   "), size: 10)
+      rows.each_with_index do |row, i|
+        pdf.start_new_page if pdf.cursor < 100
+        summary = generate_summary(row)
+        result = Result.new(row)
+        pdf.move_down(15)
+        pdf.stroke_color("B7C7D0")
+        pdf.stroke_horizontal_rule
+        pdf.move_down(8)
+        target = summary[:target].to_s.encode("US-ASCII", undef: :replace, invalid: :replace)
+        pdf.fill_color("00695E")
+        pdf.text("#{i + 1}. #{target.empty? ? "Invalid input" : target}", size: 12, style: :bold)
+        pdf.fill_color("173042")
+        pdf.text("#{result.verdict}   |   Risk #{result.risk_level}   |   Confidence #{result.confidence}%   |   Review #{result.requires_review?}", size: 10)
+        pdf.text(result.decision_reasons.join(", "), size: 9)
+      end
+      pdf.number_pages("<page> / <total>", at: [0, -20], align: :right, size: 9)
+      pdf.render
+    rescue LoadError
+      raise ArgumentError, "PDF export requires prawn"
+    end
 
     def markdown(rows)
       lines = ["# Threat Intelligence", "", "| Target | Status | Risk | Verdict | Review | Confidence | Notes |",

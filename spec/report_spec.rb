@@ -157,3 +157,17 @@ RSpec.describe("Reputation changes") do
     expect(delta[:changes].first).to include(score_delta: 40, fields: ["overall_score", "sources"])
   end
 end
+
+RSpec.describe("PDF reports") do
+  it "paginates results and writes a binary PDF through the CLI" do
+    generator = ThreatIntelligence::ReportGenerator.new
+    pdf = generator.generate(Array.new(60) { { domain: "example.test", status: "unknown" } }, format: :pdf)
+    expect(pdf).to start_with("%PDF-")
+    expect(pdf.scan(%r{/Type /Page\b}).size).to be > 1
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "sample.pdf")
+      ThreatIntelligence::CLI.run(["check", "example.test", "--offline", "--output", path])
+      expect(File.binread(path)).to start_with("%PDF-")
+    end
+  end
+end
