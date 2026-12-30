@@ -71,3 +71,7 @@ Local Ruby 4.1.0 sample from [the bulk benchmark](benchmark/bulk.rb), 200 rows w
 - [x] Compare proposed scoring changes with 1.0.0 on the same inputs. Document changed verdicts and threshold choices in the [changelog](CHANGELOG.md).
 - [x] Test the installed gem with supported Ruby versions, validate exported STIX bundles independently, and exercise Rails and Sidekiq adapters in CI.
 - [x] Run the [development checks](README.md#development), review dependency advisories and include migration examples for any changed JSON fields or CLI exit codes.
+
+### Ten million indicator workload
+
+Run `bundle exec ruby benchmark/import.rb 10000000` with space for the generated CSV, SQLite file and temporary indexes. A first local run on Ruby 4.1.0 took 157.426 seconds for the import with peak RSS of 44,252 KiB. The benchmark now also samples 100 deterministic keys and checks the reopened database.
