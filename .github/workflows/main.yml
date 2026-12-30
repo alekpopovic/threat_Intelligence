@@ -79,6 +79,9 @@ jobs:
       - name: Check offline performance budgets
         if: matrix.ruby == '4.1.0'
         run: bundle exec ruby benchmark/performance.rb
+      - name: Exercise targeted mutations
+        if: matrix.ruby == '4.1.0'
+        run: bundle exec ruby spec/integration/mutations.rb
       - name: Check dependency advisories
         if: matrix.ruby == '4.1.0'
         run: bundle exec bundle-audit check --update

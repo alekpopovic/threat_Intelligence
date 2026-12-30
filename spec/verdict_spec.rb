@@ -44,3 +44,10 @@ RSpec.describe("Decision reasons") do
     expect(row.decision_reasons).to eq(["policy_block"])
   end
 end
+
+RSpec.describe("Explicit allow policy") do
+  it "takes precedence even when other evidence disagrees" do
+    decision = ThreatIntelligence::Decision.new(policy: "allow", reputation: { risk_level: "high", conflicting_evidence: true })
+    expect(decision.verdict).to eq(:low_risk)
+  end
+end
