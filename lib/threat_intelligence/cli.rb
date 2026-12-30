@@ -77,7 +77,7 @@ module ThreatIntelligence
           threat_intelligence feeds list | feeds validate FILE | feeds stats [FILE]
           threat_intelligence config init [PATH] [--interactive] | providers health | benchmark --iterations N
           Options: --profile balanced|strict|conservative --fail-on-review --config PATH --environment NAME --quiet
-                   --resume --eta --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
+                   --extended --resume --eta --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
                    --feed PATH --provider-concurrency N --history DATABASE
           Options: --offline --redact-paths --no-share-path --verbose --concurrency N --output NEW_FILE
                    --format #{ReportGenerator::FORMATS.join("|")}
@@ -122,6 +122,7 @@ module ThreatIntelligence
           parser.on("--history PATH") { |path| options[:history] = path }
           parser.on("--profile PROFILE", Config::PROFILES.keys.map(&:to_s)) { |value| config.scoring_profile = value.to_sym }
           parser.on("--fail-on-review") { options[:fail_review] = true }
+          parser.on("--extended") { options[:extended] = true }
           parser.on("--resume") { options[:resume] = true }
           parser.on("--quiet") { options[:quiet] = true }
           parser.on("--explain") { options[:explain] = true }
@@ -165,6 +166,7 @@ module ThreatIntelligence
         output = options[:output]
         format = options[:format] || File.extname(output.to_s).delete_prefix(".")
         format = "json" if format.empty?
+        raise ArgumentError if options[:extended] && !%w[csv jsonl].include?(format)
         raise ArgumentError unless ReportGenerator::FORMATS.include?(format)
 
         if options[:history]
@@ -196,7 +198,7 @@ module ThreatIntelligence
       end
 
       def emit(stream, io, command, format, options)
-        generator = ReportGenerator.new
+        generator = ReportGenerator.new(extended: !!options[:extended])
         code = 0
         count = 0
         threshold_hit = false

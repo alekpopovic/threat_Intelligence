@@ -15,7 +15,7 @@ gem "threat_Intelligence", git: "https://github.com/alekpopovic/threat_Intellige
 
 ```sh
 gem build threat_Intelligence.gemspec
-gem install ./threat_Intelligence-1.5.0.gem
+gem install "./threat_Intelligence-$(ruby -r ./lib/threat_intelligence/version -e 'print ThreatIntelligence::VERSION').gem"
 threat_intelligence check https://example.org --offline
 ```
 
@@ -43,6 +43,8 @@ threat_intelligence bulk --file indicators.csv --concurrency 4 --output new-repo
 ```
 
 Use one target per line or a CSV file with a `target` header. Output files must be new unless continuing a checkpointed run. JSON is the default. Use `--format` or the output extension to select JSON, JSONL, CSV, YAML, Markdown (`md` or `markdown`), interactive HTML, PDF, GitHub summaries or STIX. Bulk JSON, CSV and JSONL stream in input order. Other formats accumulate the batch in memory. CSV contains summary fields. STIX exports an [observable bundle](https://docs.oasis-open.org/cti/stix/v2.1/cs03/stix-v2.1-cs03.html) without verdicts and skips invalid rows and redacted URLs. For collection imports, see [STIX and TAXII](#stix-and-taxii).
+
+Use `--extended` with CSV or JSONL (Ruby `ReportGenerator.new(extended: true)`) to include `verdict`, `requires_review`, `decision_reasons`, `classification_score` and `indicators`. Arrays in CSV are JSON strings. The default columns and raw JSONL remain unchanged.
 
 Exit 1 indicates invalid input, options or file errors. Exit 2 indicates a failed lookup without usable evidence. By default, success, partial and unknown results exit 0. With `--fail-on high`, high or critical rows cause exit 3 unless an input or lookup error takes precedence. Use `--fail-on-review` to return 4 for any row requiring review. Exit codes 1, 2 and 3 take precedence in that order. A conflicting high-risk row can still trigger `--fail-on high`. Use `--quiet` to suppress progress and verbose diagnostics while keeping the report and any requested explanation. Diagnostics show configured sources. Doctor checks configured Redis connectivity. Cache stats counts shared v4 Redis entries. Neither command calls external intelligence providers.
 

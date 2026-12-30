@@ -10,13 +10,19 @@ module ThreatIntelligence
     # Accepted report format names.
     FORMATS = %w[json jsonl csv yaml html stix markdown md pdf github].freeze
 
+    # Include decision fields in CSV and JSONL without changing the default contract.
+    def initialize(extended: false)
+      @extended = extended
+      @columns = extended ? CSV_FIELDS + DECISION_FIELDS : CSV_FIELDS
+    end
+
     # Format one row or a batch. PDF requires the optional Prawn gem.
     # @param analysis_result [Result, Array<Result>] data to render
     # @return [String] text or binary PDF data
     def generate(analysis_result, format: :json)
       rows = analysis_result.is_a?(Array) ? analysis_result : [analysis_result]
       case format.to_s
-      when "jsonl" then return rows.map(&:to_json).join("\n")
+      when "jsonl" then return rows.map { |row| json_line(row) }.join("\n")
       when "csv" then return csv(rows)
       when "stix" then return stix(rows)
       when "yaml" then return YAML.dump(JSON.parse(generate(analysis_result)))
@@ -60,7 +66,7 @@ module ThreatIntelligence
     def stream(rows, io, format:)
       case format.to_s
       when "csv"
-        io << CSV.generate_line(CSV_FIELDS)
+        io << CSV.generate_line(@columns)
         rows.each { |row| io << CSV.generate_line(csv_row(row)) }
       when "json"
         summary = empty_summary
@@ -75,7 +81,7 @@ module ThreatIntelligence
         metadata = JSON.generate(schema_version: Result::SCHEMA_VERSION, generated_at: Time.now.iso8601, total_analyzed: count, summary: summary)
         io << "]," << metadata.delete_prefix("{") << "\n"
       when "jsonl"
-        rows.each { |row| io.puts(row.to_json) }
+        rows.each { |row| io.puts(json_line(row)) }
       else
         raise ArgumentError, "Unsupported stream format"
       end
@@ -157,15 +163,31 @@ module ThreatIntelligence
       summary[bucket] += 1
     end
 
+    DECISION_FIELDS = [:verdict, :requires_review, :decision_reasons, :classification_score, :indicators].freeze
+
+    def decision_fields(row)
+      generate_summary(row).slice(:verdict, :requires_review, :decision_reasons).merge(
+        classification_score: row.dig(:classification, :risk_score), indicators: row.dig(:classification, :indicators) || [],
+      )
+    end
+
+    def json_line(row)
+      @extended ? row.merge(decision_fields(row)).to_json : row.to_json
+    end
+
     def csv_row(row)
-      generate_summary(row).values_at(*CSV_FIELDS).map do |cell|
+      summary = generate_summary(row)
+      summary.merge!(decision_fields(row)) if @extended
+      summary.values_at(*@columns).map do |cell|
+        next JSON.generate(cell) if cell.is_a?(Array)
+
         cell.is_a?(String) && cell.match?(/\A\s*[=+@-]/) ? "'#{cell}" : cell
       end
     end
 
     def csv(rows)
       CSV.generate do |out|
-        out << CSV_FIELDS
+        out << @columns
         rows.each { |row| out << csv_row(row) }
       end
     end
@@ -231,6 +253,10 @@ module ThreatIntelligence
       return ["Review conflicting provider evidence"] if result.dig(:reputation, :conflicting_evidence)
       return [] if result[:error]
 
+      decision = Decision.new(result)
+      return ["Review the risk level, URL warnings and flagged rules before proceeding"] if decision.verdict == :suspicious
+      return ["Insufficient evidence. Verify with additional sources"] if decision.verdict == :unknown
+
       risk_level = result.dig(:reputation, :risk_level)
       # @type var recommendations: Array[String]
       recommendations = []
@@ -242,8 +268,6 @@ module ThreatIntelligence
       when "high"
         recommendations << "ALERT: Suspicious activity detected - proceed with caution"
         recommendations << "Additional investigation recommended"
-      when "medium"
-        recommendations << "MONITOR: Elevated risk level - increased monitoring suggested"
       when "low"
         recommendations << "Low estimated risk. Review individual detections."
       end

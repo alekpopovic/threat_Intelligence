@@ -160,7 +160,14 @@ module ThreatIntelligence
   class ReportGenerator
     include HTMLReport
     FORMATS: Array[String]
+    def initialize: (?extended: bool) -> void
+    @extended: bool
+    @columns: Array[Symbol]
+    DECISION_FIELDS: Array[Symbol]
     CSV_FIELDS: Array[Symbol]
+    private
+    def decision_fields: (data) -> data
+    def json_line: (data) -> String
     SCO_NAMESPACE: String
     private
     def pdf_report: (Array[data]) -> String
