@@ -170,3 +170,17 @@ RSpec.describe("Interactive setup") do
     end
   end
 end
+
+RSpec.describe("Offline local search") do
+  it "searches networks and exact indicators without contacting providers" do
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "local.csv")
+      File.write(file, "type,value\ncidr,192.0.2.0/24\n")
+      expect(Resolv::DNS).not_to receive(:new)
+      expect { ThreatIntelligence::CLI.run(["feeds", "lookup", "192.0.2.50", file]) }.to output(/"matched":true/).to_stdout
+      expect { ThreatIntelligence::CLI.run(["feeds", "lookup", "example.org", file]) }.to output(/"matched":false/).to_stdout
+      expect { ThreatIntelligence::CLI.run(["feeds", "lookup", "invalid", file]) }.to raise_error(SystemExit)
+      expect { ThreatIntelligence::CLI.run(["feeds", "lookup"]) }.to raise_error(SystemExit)
+    end
+  end
+end

@@ -61,6 +61,7 @@ module ThreatIntelligence
           threat_intelligence check TARGET [options]
           threat_intelligence bulk TARGET... | --file INPUT [options]
           threat_intelligence providers [--status] | config [validate] | doctor | version | benchmark
+          threat_intelligence feeds lookup TARGET [FILE...]
           threat_intelligence feeds import FILE... [--output NEW.jsonl]
           threat_intelligence cache stats | cache clear --yes
           threat_intelligence feeds list | feeds validate FILE | feeds stats [FILE]

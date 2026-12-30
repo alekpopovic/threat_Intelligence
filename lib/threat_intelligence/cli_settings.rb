@@ -63,6 +63,20 @@ module ThreatIntelligence
 
     def manage_feeds(args, config)
       action = args.shift
+      if action == "lookup"
+        target = args.shift
+        raise ArgumentError unless target
+
+        config.offline = true
+        config.local_feeds = args unless args.empty?
+        raise ArgumentError if config.local_feeds.empty?
+
+        config.allowlist = config.blocklist = []
+        result = ThreatIntelligence.analyze(target, config: config)
+        raise ArgumentError if result[:error]
+
+        return puts JSON.generate(result.providers.fetch(:local_feed, { matched: false }))
+      end
       if action == "list"
         puts JSON.generate(files: config.local_feeds)
         return
