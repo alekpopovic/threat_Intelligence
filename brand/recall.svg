@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="322" viewBox="0 0 1000 322">
+<defs>
+<radialGradient id="fog" cx="80%" cy="50%" r="62%"><stop stop-color="#243766"/><stop offset="1" stop-color="#0a1226"/></radialGradient>
+<pattern id="dots" width="25" height="25" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#7084b1" opacity=".27"/></pattern>
+</defs>
+<rect width="1000" height="322" fill="url(#fog)"/><rect width="1000" height="322" fill="url(#dots)"/><text x="36" y="50" fill="#f4f7ff" font-family="Arial, sans-serif" font-weight="600" font-size="28" letter-spacing="0">Phishing URLs flagged</text>
+<text x="36" y="84" fill="#bdcbe5" font-family="Arial, sans-serif" font-weight="400" font-size="19" letter-spacing="0">PhiUSIIL   /   17,740 valid phishing URLs in the historical holdout</text>
+<text x="36" y="128" fill="#f4f7ff" font-family="Arial, sans-serif" font-weight="600" font-size="18" letter-spacing="0">1.4.0</text>
+<rect x="210" y="114" width="490" height="15" rx="6" fill="#293857"/><rect x="210" y="114" width="7.84" height="15" rx="6" fill="#65f1cf"/><text x="725" y="128" fill="#65f1cf" font-family="Arial, sans-serif" font-weight="600" font-size="20" letter-spacing="0">1.60%</text>
+<text x="825" y="128" fill="#bdcbe5" font-family="Arial, sans-serif" font-weight="400" font-size="16" letter-spacing="0">2 false alarms</text>
+<text x="36" y="171" fill="#f4f7ff" font-family="Arial, sans-serif" font-weight="600" font-size="18" letter-spacing="0">1.5.0</text>
+<rect x="210" y="157" width="490" height="15" rx="6" fill="#293857"/><rect x="210" y="157" width="45.19" height="15" rx="6" fill="#65f1cf"/><text x="725" y="171" fill="#65f1cf" font-family="Arial, sans-serif" font-weight="600" font-size="20" letter-spacing="0">9.22%</text>
+<text x="825" y="171" fill="#bdcbe5" font-family="Arial, sans-serif" font-weight="400" font-size="16" letter-spacing="0">9 false alarms</text>
+<text x="36" y="214" fill="#f4f7ff" font-family="Arial, sans-serif" font-weight="600" font-size="18" letter-spacing="0">1.6.0 default</text>
+<rect x="210" y="200" width="490" height="15" rx="6" fill="#293857"/><rect x="210" y="200" width="46.82" height="15" rx="6" fill="#65f1cf"/><text x="725" y="214" fill="#65f1cf" font-family="Arial, sans-serif" font-weight="600" font-size="20" letter-spacing="0">9.55%</text>
+<text x="825" y="214" fill="#bdcbe5" font-family="Arial, sans-serif" font-weight="400" font-size="16" letter-spacing="0">9 false alarms</text>
+<text x="36" y="257" fill="#f4f7ff" font-family="Arial, sans-serif" font-weight="600" font-size="18" letter-spacing="0">1.6.0 expanded</text>
+<rect x="210" y="243" width="490" height="15" rx="6" fill="#293857"/><rect x="210" y="243" width="124.05" height="15" rx="6" fill="#65f1cf"/><text x="725" y="257" fill="#65f1cf" font-family="Arial, sans-serif" font-weight="600" font-size="20" letter-spacing="0">25.32%</text>
+<text x="825" y="257" fill="#bdcbe5" font-family="Arial, sans-serif" font-weight="400" font-size="16" letter-spacing="0">13 false alarms</text>
+<text x="36" y="302" fill="#bdcbe5" font-family="Arial, sans-serif" font-weight="400" font-size="16" letter-spacing="0">Scale 0–100%     •     False alarms measured on 26,860 legitimate URLs</text>
+
+</svg>

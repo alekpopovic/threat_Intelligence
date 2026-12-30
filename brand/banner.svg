@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="380" viewBox="0 0 1280 380">
+<defs>
+<radialGradient id="fog" cx="80%" cy="50%" r="62%"><stop stop-color="#243766"/><stop offset="1" stop-color="#0a1226"/></radialGradient>
+<pattern id="dots" width="25" height="25" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#7084b1" opacity=".27"/></pattern>
+</defs>
+<rect width="1280" height="380" fill="url(#fog)"/><rect width="1280" height="380" fill="url(#dots)"/><g transform="translate(990 190)"><circle r="130" fill="none" stroke="#869ef4" stroke-opacity=".3" stroke-width="1" stroke-dasharray="none"/>
+<circle r="174" fill="none" stroke="#869ef4" stroke-opacity=".3" stroke-width="1" stroke-dasharray="4 6"/>
+<circle r="220" fill="none" stroke="#869ef4" stroke-opacity=".3" stroke-width="7" stroke-dasharray="1 6"/>
+<circle r="266" fill="none" stroke="#869ef4" stroke-opacity=".3" stroke-width="1" stroke-dasharray="4 6"/>
+<circle r="312" fill="none" stroke="#869ef4" stroke-opacity=".3" stroke-width="1" stroke-dasharray="none"/>
+<circle r="358" fill="none" stroke="#869ef4" stroke-opacity=".3" stroke-width="1" stroke-dasharray="4 6"/>
+<circle r="404" fill="none" stroke="#869ef4" stroke-opacity=".3" stroke-width="1" stroke-dasharray="none"/>
+<path d="M130 0H400" stroke="#839cef" opacity=".17" transform="rotate(0)"/><path d="M130 0H400" stroke="#839cef" opacity=".17" transform="rotate(30)"/><path d="M130 0H400" stroke="#839cef" opacity=".17" transform="rotate(60)"/><path d="M130 0H400" stroke="#839cef" opacity=".17" transform="rotate(90)"/><path d="M130 0H400" stroke="#839cef" opacity=".17" transform="rotate(120)"/><path d="M130 0H400" stroke="#839cef" opacity=".17" transform="rotate(150)"/><path d="M130 0H400" stroke="#839cef" opacity=".17" transform="rotate(180)"/><path d="M130 0H400" stroke="#839cef" opacity=".17" transform="rotate(210)"/><path d="M130 0H400" stroke="#839cef" opacity=".17" transform="rotate(240)"/><path d="M130 0H400" stroke="#839cef" opacity=".17" transform="rotate(270)"/><path d="M130 0H400" stroke="#839cef" opacity=".17" transform="rotate(300)"/><path d="M130 0H400" stroke="#839cef" opacity=".17" transform="rotate(330)"/><g transform="rotate(18) translate(174)"><circle r="14" fill="#65f1cf" opacity=".15"/><circle r="5" fill="#65f1cf"/></g><g transform="rotate(58) translate(266)"><circle r="14" fill="#928aff" opacity=".15"/><circle r="5" fill="#928aff"/></g><g transform="rotate(98) translate(220)"><circle r="14" fill="#aacbff" opacity=".15"/><circle r="5" fill="#aacbff"/></g><g transform="rotate(138) translate(312)"><circle r="14" fill="#65f1cf" opacity=".15"/><circle r="5" fill="#65f1cf"/></g><g transform="rotate(178) translate(174)"><circle r="14" fill="#928aff" opacity=".15"/><circle r="5" fill="#928aff"/></g><g transform="rotate(218) translate(266)"><circle r="14" fill="#aacbff" opacity=".15"/><circle r="5" fill="#aacbff"/></g><g transform="rotate(258) translate(220)"><circle r="14" fill="#65f1cf" opacity=".15"/><circle r="5" fill="#65f1cf"/></g><g transform="rotate(298) translate(174)"><circle r="14" fill="#928aff" opacity=".15"/><circle r="5" fill="#928aff"/></g><g transform="rotate(338) translate(266)"><circle r="14" fill="#aacbff" opacity=".15"/><circle r="5" fill="#aacbff"/></g><path d="M-174 0a174 174 0 0 1 120-165 M266 0a266 266 0 0 1-60 169" fill="none" stroke="#65f1cf" stroke-width="3"/><g transform="translate(-110 -104) scale(2.2)"><path fill="#65f1cf" d="M50 3 91 26 75 35 50 21 25 35 9 26Z"/>
+<path fill="#39caba" d="M9 31 24 40 24 61 47 74 47 92 9 70Z"/>
+<path fill="#928aff" d="M91 31 76 40 76 61 53 74 53 92 91 70Z"/>
+<path fill="#65f1cf" d="M50 32 66 41 50 61 34 41Z"/>
+<path fill="#5782fc" d="M50 32 66 41 50 61Z"/></g></g><text x="66" y="111" fill="#65f1cf" font-family="Arial, sans-serif" font-weight="700" font-size="18" letter-spacing="4">RUBY   /   SECURITY TOOLKIT</text>
+<text x="60" y="203" fill="#fff" font-family="Arial, sans-serif" font-weight="700" font-size="79" letter-spacing="-3.6">ThreatIntelligence</text>
+<text x="66" y="263" fill="#becde9" font-family="Arial, sans-serif" font-weight="400" font-size="28" letter-spacing="0">Reputation checks for Ruby, Rails and the CLI</text>
+
+</svg>
