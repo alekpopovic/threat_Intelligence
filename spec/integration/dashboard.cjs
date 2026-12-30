@@ -55,6 +55,21 @@ async function exercise() {
     await page.waitForSelector("#detail[open]");
     assert.equal(await page.locator("#detailTitle").innerText(), "http://new.example.org/");
     assert(!(await page.content()).includes("SECRET"));
+    await page.keyboard.press("Escape");
+    if (await page.locator('[data-nav="alert"]').count()) {
+      await page.click('[data-nav="alert"]');
+      await page.waitForSelector(".case");
+      await capture("alerts");
+      await page.locator(".case").first().click();
+      await page.fill('[name="owner"]', "Operator");
+      await page.fill('[name="ti_note"]', "Review needed");
+      await page.selectOption('[name="promote"]', "incident");
+      await page.click("#updateCase button");
+      await page.waitForSelector('.case:has-text("Operator")');
+      await page.click('[data-nav="incident"]');
+      await page.waitForSelector('#title:text("Incidents")');
+      await page.waitForSelector('.case:has-text("New")');
+    }
     assert.deepEqual(errors, []);
     console.log("Dashboard navigation, filters, export, redaction and analysis passed.");
   } finally {

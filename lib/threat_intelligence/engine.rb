@@ -21,7 +21,7 @@ module ThreatIntelligence
     self.demo = false
 
     initializer "threat_intelligence.filter_parameters" do |app|
-      app.config.filter_parameters += [:ti_indicator, :ti_search]
+      app.config.filter_parameters += [:ti_indicator, :ti_search, :ti_note, :owner]
     end
   end
 end

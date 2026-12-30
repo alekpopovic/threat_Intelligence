@@ -3,7 +3,7 @@
 module ThreatIntelligence
   class DashboardController < ActionController::Base
     layout false
-    protect_from_forgery with: :exception, only: [:analyze, :query]
+    protect_from_forgery with: :exception, only: [:analyze, :query, :cases, :change]
     before_action :authorize_dashboard
 
     def index
@@ -20,6 +20,37 @@ module ThreatIntelligence
                      providers: names.to_h { |name| [name, settings.enabled?(name)] },
                      offline: settings.offline, profile: settings.scoring_profile,
                      scoring: settings.scoring_version, storage: settings.storage, expanded: settings.expanded_warnings }
+    end
+
+    def cases
+      store = Engine.settings.activity
+      return head :not_found unless store.respond_to?(:cases)
+
+      input = request.request_parameters
+      if input["id"]
+        render json: store.case_detail(Integer(input["id"]))
+      else
+        render json: store.cases(input["kind"], page: Integer(input.fetch("page", 0)), status: input["status"])
+      end
+    rescue ArgumentError, TypeError
+      head :bad_request
+    rescue ActiveRecord::RecordNotFound
+      head :not_found
+    end
+
+    def change
+      store = Engine.settings.activity
+      return head :not_found unless store.respond_to?(:update_case)
+
+      input = request.request_parameters
+      store.update_case(Integer(input.fetch("id")), input)
+      render json: { saved: true }
+    rescue ActiveRecord::StaleObjectError
+      head :conflict
+    rescue ActiveRecord::RecordNotFound
+      head :not_found
+    rescue ArgumentError, TypeError, KeyError, ActiveRecord::RecordInvalid
+      head :unprocessable_entity
     end
 
     def query

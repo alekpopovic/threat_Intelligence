@@ -199,3 +199,12 @@ dt{color:var(--muted);flex-shrink:0}dd{text-align:right;margin:0}
 #detailBody h3{margin:20px 0 10px;font-size:14px}
 .timeline{border-left:2px solid var(--line);padding-left:12px;margin-bottom:12px;max-height:200px;overflow:auto}
 .timeline p{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:12px;overflow-wrap:anywhere}
+.case{border-top:1px solid var(--line);padding:16px 20px;width:100%;display:grid;grid-template-columns:110px 1fr 1fr 20px;text-align:left}
+.case:hover{background:var(--soft)}
+.case span{overflow-wrap:anywhere;min-width:0}
+.case small{display:block;color:var(--muted);font-weight:400;margin-top:5px}
+.case .pill{justify-self:start}
+#updateCase label{display:grid;gap:6px;margin:12px 0}
+#updateCase select,#updateCase input{width:100%;padding:9px;height:40px}
+nav .section{display:block;margin:22px 14px 8px}
+@media(max-width:600px){.case{grid-template-columns:75px 1fr 1fr;gap:8px;font-size:12px;padding:14px 10px}.case .ico{display:none}}

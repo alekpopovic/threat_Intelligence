@@ -68,6 +68,9 @@ module ThreatIntelligence
           Array(result[:rule_matches]).each do |rule|
             scope(Records::Detection).create!(analysis_id: observation.id, name: rule[:name], status: rule[:action], details: {})
           end
+          if result.suspicious?
+            open_case("alert", item.id, observation.uid, result.malicious? ? "high" : "medium")
+          end
           audit("analysis.created", observation.uid)
         end
       end
@@ -90,3 +93,4 @@ module ThreatIntelligence
 end
 
 require_relative "queries"
+require_relative "operations"

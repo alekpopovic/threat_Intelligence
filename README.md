@@ -655,3 +655,15 @@ result for its latest 50 observations and related hosts, or enable Live for
 store contain the first 1,000 matching rows. Bulk mode accepts up to 25 lines.
 Set `TI_DEMO_RECORDS=1` with SQLite and Active Record installed to try this in
 the temporary local demo.
+
+### Operational review
+
+Rerun the installer after upgrading and keep any customized initializer.
+Migrate before restarting the host. Suspicious, inconclusive and malicious
+observations open or update an alert per redacted indicator. Reviewers can
+record notes, set priority and UTC deadlines, and open a related incident or
+investigation. Repeated evidence reopens resolved alerts. Suppression and
+false-positive decisions persist until explicitly changed. A stale edit
+returns HTTP 409. Schedule `store.escalate!` to raise overdue open records to
+critical priority once per deadline. Protect notes like any other internal
+ticket data. Their contents are stored verbatim.

@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-30
+
+- Deduplicate alerts by indicator, manage incidents and investigations with notes, assignments, optimistic locking, audit events and deadline escalation.
+
 ## [3.2.0] - 2026-12-30
 
 - Query persistent activity with indexed date filters, paging, timeline and relationship views. Add live refresh, bulk checks and full-range chart aggregation.

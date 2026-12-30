@@ -220,6 +220,61 @@
     } catch { target.insertAdjacentHTML('beforeend','<p>History unavailable.</p>'); }
   }
 
+  const operations = ['alert','incident','investigation'];
+  if (remote) for (const kind of operations) {
+    const title=pretty(kind)+'s';
+    pages[kind]=[title,title,'Review ownership, priority and deadlines across all retained activity.'];
+  }
+  let casePage=0, caseStatus='';
+  const states=['new','acknowledged','investigating','resolved','false_positive','suppressed'];
+  const options=(values,selected)=>values.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+pretty(v)+'</option>').join('');
+  async function worklist() {
+    try {
+      const kind=section;
+      const rows=await post(document.body.dataset.cases,{kind,page:casePage,status:caseStatus});
+      if (kind!==section) return;
+      const toolbar='<div class="row head"><h2>Work queue</h2><div class="spacer"></div><select aria-label="Status" id="state"><option value="">All statuses</option>'+options(states,caseStatus)+'</select></div>';
+      $('cases').innerHTML=toolbar+(rows.map((r,i)=>
+        '<button class="case" data-case="'+i+'"><span class="pill '+(['high','critical'].includes(r.priority)?'malicious':'suspicious')+'">'+esc(pretty(r.priority))+'</span>'+
+        '<span><b>'+esc(r.target)+'</b><small>'+esc(pretty(r.status))+' · '+r.occurrences+' observations</small></span>'+
+        '<span>'+esc(r.owner||'Unassigned')+'<small>'+esc(r.due_at?'Due '+r.due_at.slice(0,16).replace('T',' ')+' UTC':'No deadline')+'</small></span>'+icon('right')+'</button>').join('') || '<p class="head">No matching records.</p>')+
+        '<div class="row pager">Page '+(casePage+1)+'<div class="spacer"></div><button id="backPage">Previous</button><button id="morePage">Next</button></div>';
+      $('state').onchange=()=>{caseStatus=$('state').value;casePage=0;worklist();};
+      $('backPage').disabled=!casePage;
+      $('morePage').disabled=rows.length<25;
+      $('backPage').onclick=()=>{casePage--;worklist();};
+      $('morePage').onclick=()=>{casePage++;worklist();};
+      $('cases').querySelectorAll('[data-case]').forEach(btn=>btn.onclick=()=>editCase(rows[btn.dataset.case]));
+    } catch (e) { $('error').hidden=false; $('error').textContent=e.message; }
+  }
+
+  async function editCase(row) {
+    try {
+      const info=await post(document.body.dataset.cases,{id:row.id});
+      const timeline=rows=>rows.map(([actor,at,text])=>'<p>'+esc(actor)+' · '+esc(at.slice(0,10))+'<br>'+esc(text)+'</p>').join('');
+      details(row.target,`<form id="updateCase">
+        <label>Status<select name="status">${options(states,row.status)}</select></label>
+        <label>Priority<select name="priority">${options(['low','medium','high','critical'],row.priority)}</select></label>
+        <label>Owner<input name="owner" maxlength="96" value="${esc(row.owner)}" placeholder="Unassigned"></label>
+        <label>Deadline (UTC)<input type="datetime-local" name="due_at" value="${esc(row.due_at?.slice(0,16))}"></label>
+        <label>Open related record<select name="promote"><option value="">None</option>${options(operations.filter(k=>k!==row.kind&&k!=='alert'))}</select></label>
+        <label>Internal note<textarea class="entry" name="ti_note" maxlength="2000" placeholder="Keep credentials and private URLs out of notes."></textarea></label>
+        <p role="alert"></p><button class="primary">Save changes</button></form>
+        <h3>Notes</h3><div class="timeline">${timeline(info.notes)||'No notes yet'}</div>
+        <h3>Activity</h3><div class="timeline">${timeline(info.events)}</div>`);
+      $('updateCase').onsubmit=async e=>{
+        e.preventDefault();
+        const form=e.currentTarget, values=Object.fromEntries(new FormData(form));
+        values.due_at=values.due_at?values.due_at+':00Z':null;
+        try {
+          await post(document.body.dataset.change,{...values,id:row.id,lock_version:row.lock_version});
+          $('detail').close();
+          worklist();
+        } catch { form.querySelector('p').textContent='Could not save. Check access or refresh to see recent changes.'; }
+      };
+    } catch (e) { $('error').hidden=false; $('error').textContent=e.message; }
+  }
+
   function render(loaded=false) {
     const key = location.hash.slice(1);
     section = Object.hasOwn(pages,key) ? key : 'overview';
@@ -235,7 +290,12 @@
     });
     $('overview').hidden = section !== 'overview';
     $('sources').hidden = section !== 'sources';
-    $('records').hidden = section === 'sources';
+    const ops=operations.includes(section);
+    $('cases').hidden=!ops;
+    $('range').parentElement.hidden=ops;
+    $('records').hidden=ops || section==='sources';
+    $('retention').hidden=ops;
+    if (ops) { worklist(); return; }
     $('recordsTitle').textContent = section === 'overview' ? 'Recent analyses' : 'Results';
     const end = Math.floor(Date.now()/day)*day;
     const days = Number($('range').value);
@@ -353,7 +413,7 @@
   $('menu').onclick=()=>menu(true);
   $('shade').onclick=$('side').onclick=()=>menu(false);
   document.addEventListener('keydown',e=>{ if(e.key==='Escape')menu(false); });
-  window.addEventListener('hashchange',()=>{ page=0; $('verdict').value=$('search').value=''; render(); window.scrollTo(0,0); });
+  window.addEventListener('hashchange',()=>{ casePage=0; caseStatus=''; page=0; $('verdict').value=$('search').value=''; render(); window.scrollTo(0,0); });
   function theme(dark){document.documentElement.classList.toggle('dark',dark); $('theme').innerHTML=icon(dark?'sun':'moon');}
   $('theme').onclick=()=>{const dark=!document.documentElement.classList.contains('dark');theme(dark);try{localStorage.setItem('ti-dark',String(dark));}catch{}};
   try {theme(localStorage.getItem('ti-dark')==='true');} catch {}
