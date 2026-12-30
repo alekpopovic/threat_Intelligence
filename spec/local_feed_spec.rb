@@ -132,3 +132,22 @@ RSpec.describe("Local feed aging") do
     end
   end
 end
+
+RSpec.describe("Streaming JSON arrays") do
+  it "frames nested and escaped text while detecting invalid tails" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "array.json")
+      obj = { "type" => "domain", "value" => "example.test", "extra" => [{ "text" => "é}\"{" }] }
+      File.write(path, JSON.pretty_generate([obj, obj]))
+      expect(ThreatIntelligence::FeedReader.new([path]).count).to eq(2)
+      File.write(path, "[#{JSON.generate(obj)},")
+      stream = ThreatIntelligence::FeedReader.new([path]).each
+      expect(stream.next[1]).to eq("example.test")
+      expect { stream.next }.to raise_error(ArgumentError)
+      ["{}", "[{},]", "[{} {}]", "[]x", "[1]", "[{"].each do |text|
+        File.write(path, text)
+        expect { ThreatIntelligence::JSONArray.new(path).each { |_| nil } }.to raise_error(ArgumentError)
+      end
+    end
+  end
+end

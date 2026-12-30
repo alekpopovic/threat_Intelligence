@@ -43,11 +43,7 @@ module ThreatIntelligence
       rows = case File.extname(path).downcase
       when ".csv" then CSV.foreach(path, headers: true).lazy.map(&:to_h)
       when ".jsonl" then File.foreach(path).lazy.reject { |line| line.strip.empty? }.map { |line| JSON.parse(line) }
-      when ".json"
-        data = JSON.parse(File.read(path))
-        raise ArgumentError unless data.is_a?(Array)
-
-        data
+      when ".json" then JSONArray.new(path)
       else raise ArgumentError
       end
       rows.each { |row| yield row }
