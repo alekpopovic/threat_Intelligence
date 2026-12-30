@@ -5,7 +5,8 @@ module ThreatIntelligence
   class LocalFeed
     attr_reader :size
 
-    def initialize(paths, checksums: {})
+    def initialize(paths, checksums: {}, max_age: nil)
+      @max_age = max_age
       @entries = {}
       FeedReader.new(paths, checksums: checksums).each do |type, key, record|
         (@entries[[type, key]] ||= Set.new) << record
@@ -30,10 +31,12 @@ module ThreatIntelligence
     def summarize(entries)
       now = Time.now.to_i
       active = entries.select { |entry| !entry[:expires_at] || entry[:expires_at] > now }
+      active.reject! { |entry| @max_age && entry[:observed_at] && now - entry[:observed_at] > @max_age }
       return if active.empty?
 
-      { matched: true, reputation_score: active.map { |e| e[:score] }.min,
-        provenance: active.map { |entry| { source: entry[:source].dup, reputation_score: entry[:score], expires_at: entry[:expires_at] } }.uniq,
+      best = active.min_by { |entry| [entry[:score], -(entry[:observed_at] || now)] }
+      { matched: true, reputation_score: best[:score], last_analysis_date: best[:observed_at],
+        provenance: active.map { |entry| { source: entry[:source].dup, reputation_score: entry[:score], observed_at: entry[:observed_at], expires_at: entry[:expires_at] } }.uniq,
         sources: active.map { |e| e[:source].dup }.uniq }
     end
 
@@ -50,6 +53,7 @@ module ThreatIntelligence
         records.each do |record|
           expiry = record[:expires_at]
           io.puts(JSON.generate(type: type, value: literal, source: record[:source],
+            observed_at: record[:observed_at] && Time.at(record[:observed_at]).utc.iso8601,
             reputation_score: record[:score], expires_at: expiry && Time.at(expiry).utc.iso8601))
         end
       end

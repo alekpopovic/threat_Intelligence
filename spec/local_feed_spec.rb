@@ -108,3 +108,27 @@ RSpec.describe("Indicator attribution") do
     end
   end
 end
+
+RSpec.describe("Local feed aging") do
+  it "expires old observations before taking the lowest reputation and applies the half-life" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "age.csv")
+      now = Time.now.to_i
+      header = "type,value,reputation_score,observed_at\n"
+      File.write(path, header + "asn,23,0,2000-01-01T00:00:00Z\nasn,23,40,#{Time.at(now - 3600).utc.iso8601}\n")
+      config = ThreatIntelligence::Config.new
+      config.offline = true
+      config.evidence_half_life = 3600
+      config.local_feeds = [path]
+      config.database_path = ":memory:"
+      [:memory, :sqlite].each do |storage|
+        config.storage = storage
+        result = ThreatIntelligence.analyze("AS23", config: config)
+        expect(result.risk_score).to eq(60)
+        expect(result.explanation.first[:weight]).to be_within(0.01).of(0.5)
+      end
+      File.write(path, header + "asn,23,30,2099-01-01T00:00:00Z\n")
+      expect { ThreatIntelligence::LocalFeed.new([path]) }.to raise_error(ArgumentError)
+    end
+  end
+end

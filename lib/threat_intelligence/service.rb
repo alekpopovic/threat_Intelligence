@@ -19,11 +19,12 @@ module ThreatIntelligence
         end
       end
       @reload_lock = Mutex.new
-      @local_feed = Concurrent::AtomicReference.new(if config.storage == :sqlite
-                      SQLiteFeed.new(config.database_path, config.local_feeds, checksums: config.feed_checksums)
-                    else
-                      LocalFeed.new(config.local_feeds, checksums: config.feed_checksums)
-      end)
+      snapshot = if config.storage == :sqlite
+        SQLiteFeed.new(config.database_path, config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age)
+      else
+        LocalFeed.new(config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age)
+      end
+      @local_feed = Concurrent::AtomicReference.new(snapshot)
       @engine = ScoringEngine.new(config)
       @vt = Clients::VirusTotal.new(config: config)
       @domain_checker = Checkers::DomainReputation.new(vt_client: @vt, config: config)
@@ -48,7 +49,7 @@ module ThreatIntelligence
         current = @local_feed.get
         return current.replace(paths) if current.is_a?(SQLiteFeed)
 
-        snapshot = LocalFeed.new(paths, checksums: @config.feed_checksums)
+        snapshot = LocalFeed.new(paths, checksums: @config.feed_checksums, max_age: @config.max_age)
         @local_feed.set(snapshot)
         snapshot.size
       end
