@@ -4,13 +4,14 @@ require "threat_intelligence"
 require_relative "urls_v2"
 require_relative "urls_v3"
 require_relative "urls_v4"
+require_relative "urls_v5"
 
 module ClassifierBenchmark
   class << self
     def run(version = "v1")
       config = ThreatIntelligence::Config.new
       config.offline = true
-      dataset = { "v1" => nil, "v2" => URLsV2, "v3" => URLsV3, "v4" => URLsV4 }.fetch(version)
+      dataset = { "v1" => nil, "v2" => URLsV2, "v3" => URLsV3, "v4" => URLsV4, "v5" => URLsV5 }.fetch(version)
       config.brands = dataset ? dataset.brands : ["orbit", "nova"]
       classifier = ThreatIntelligence::URLClassifier.new(config: config)
       rows = dataset ? dataset.rows : CSV.read(File.join(__dir__, "urls_v1.csv"), headers: true)

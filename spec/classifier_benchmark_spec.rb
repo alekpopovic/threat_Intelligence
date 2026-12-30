@@ -74,3 +74,17 @@ RSpec.describe(URLsV4) do
     expect(rows.count { |r| r.fetch("label") == "ordinary" }).to eq(25_000)
   end
 end
+
+RSpec.describe(URLsV5) do
+  it "keeps the 100,000 new fixtures disjoint and balanced" do
+    expect(described_class.brands & (URLsV2.brands + URLsV3.brands + URLsV4.brands)).to be_empty
+    rows = described_class.rows
+    labels = Hash.new(0)
+    urls = rows.map do |row|
+      labels[row.fetch("label")] += 1
+      row.fetch("url")
+    end
+    expect(urls.uniq.size).to eq(100_000)
+    expect(labels).to eq("ordinary" => 50_000, "suspicious" => 50_000)
+  end
+end
