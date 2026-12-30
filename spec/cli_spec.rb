@@ -158,3 +158,15 @@ RSpec.describe("Shell completions") do
     end
   end
 end
+
+RSpec.describe("Interactive setup") do
+  it "writes a selected profile with safe defaults and refuses overwrite" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "config.yml")
+      allow($stdin).to receive(:gets).and_return("\n", "y\n", "strict\n")
+      expect { ThreatIntelligence::CLI.run(["config", "init", "--interactive", path]) }.to output(/created/).to_stdout
+      expect(YAML.safe_load_file(path)).to include("profile" => "strict", "offline" => true, "redact_paths" => true)
+      expect { ThreatIntelligence::CLI.run(["config", "init", path]) }.to raise_error(SystemExit)
+    end
+  end
+end

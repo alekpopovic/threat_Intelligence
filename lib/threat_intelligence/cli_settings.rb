@@ -38,11 +38,25 @@ module ThreatIntelligence
     end
 
     def init_settings(args)
+      interactive = args.delete("--interactive")
       raise ArgumentError if args.size > 2
+      settings = { "offline" => true, "redact_paths" => true, "profile" => "balanced", "local_feeds" => [] }
+      if interactive
+        %w[offline redact_paths].each do |option|
+          $stderr.print("#{option} [Y/n] ")
+          answer = $stdin.gets&.strip&.downcase
+          raise ArgumentError unless ["", "y", "yes", "n", "no"].include?(answer)
+          settings[option] = !%w[n no].include?(answer)
+        end
+        $stderr.print("profile [balanced/strict/conservative] ")
+        profile = $stdin.gets&.strip
+        raise ArgumentError unless profile && (profile.empty? || Config::PROFILES.key?(profile.to_sym))
+        settings["profile"] = profile unless profile.empty?
+      end
 
       path = args[1] || "threat_intelligence.yml"
       File.open(path, "wx", 0o600) do |io|
-        io.write(YAML.dump("offline" => true, "redact_paths" => true, "profile" => "balanced", "local_feeds" => []))
+        io.write(YAML.dump(settings))
       end
       puts JSON.generate(created: path)
     end
