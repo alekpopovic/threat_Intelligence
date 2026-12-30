@@ -95,6 +95,7 @@ module ThreatIntelligence
   end
 
   class URLClassifier
+    PATH_PARSER: URI::RFC2396_Parser
     private
     def educational_path?: (String) -> bool
     def unicode_label: (String) -> String

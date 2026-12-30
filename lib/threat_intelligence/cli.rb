@@ -73,7 +73,7 @@ module ThreatIntelligence
           threat_intelligence config init [PATH] [--interactive] | providers health | benchmark --iterations N
           Options: --profile balanced|strict|conservative --fail-on-review --config PATH --environment NAME --quiet
                    --resume --eta --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
-                   --feed PATH --provider-concurrency N
+                   --feed PATH --provider-concurrency N --history DATABASE
           Options: --offline --redact-paths --no-share-path --verbose --concurrency N --output NEW_FILE
                    --format #{ReportGenerator::FORMATS.join("|")}
           Use --file - for stdin, or a CSV with a target column.

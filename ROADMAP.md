@@ -1,10 +1,16 @@
-# ThreatIntelligence roadmap after 1.3.0
+# ThreatIntelligence roadmap after 1.4.0
 
-See the [upgrade guide](CHANGELOG.md#upgrade-from-120) for changes to scoring, export formats and operations. Track follow-up work below.
+See the [upgrade guide](CHANGELOG.md#upgrade-from-130) before opening an existing SQLite index.
 
+- [ ] Improve recall on independently labeled phishing examples. Keep an unseen test set, separate parsing failures from missed threats and track false alarms at the same time. The [PhiUSIIL evaluation](README.md#classifier-regression-data) found 99,287 missed phishing URLs among valid inputs.
 - [ ] Verify provider contracts with approved test indicators and dedicated credentials. Record each adapter separately using the [live runner](README.md#authorized-provider-checks).
-- [ ] Evaluate URL warnings against independently labeled, permissioned samples. Preserve v4 as a baseline. The training path template accounts for 1,000 false alarms in v4.
-- [ ] Measure SQLite performance with permissioned mixed feeds, including concurrent readers during replacements. JSON arrays still require a complete parse.
+- [ ] Measure mixed, permissioned feeds with concurrent readers during large replacements. Current concurrency tests cover controlled fixtures. The large benchmark uses synthetic ASNs.
+
+## Local measurements for 1.4.0
+
+After index changes, the ten million row SQLite import took 145.36 seconds on Ruby 4.1.0, averaging 68,795 rows per second with peak RSS of 44,576 KiB. The database occupied 684,433,408 bytes. The original run below took 157.426 seconds. Hardware and other workloads affect timing.
+
+A five-minute offline stability check on the development build processed 1,915,200 rows with one thread at shutdown. Sampled memory rose from 51,292 KiB to a peak of 57,308 KiB.
 
 ## Local measurements for 1.3.0
 

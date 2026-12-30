@@ -2,6 +2,8 @@
 
 Ruby library and CLI for defensive reputation checks. Analyze IP addresses, domains, HTTP(S) URLs, MD5, SHA-1 and SHA-256 file identifiers, sender domains and autonomous system numbers. No file uploads or target page downloads are required.
 
+**Treat local URL warnings as a review aid.** The default URL classifier identified only 1.62% of the phishing URLs it could parse in [an independent dataset](#classifier-regression-data). An unflagged URL can still be malicious.
+
 ## Installation
 
 Runtime support starts at Ruby 3.2. The checkout selects Ruby 4.1.0 and Bundler 4.1.4. Install from Git in your Gemfile or build locally.
@@ -13,7 +15,7 @@ gem "threat_Intelligence", git: "https://github.com/alekpopovic/threat_Intellige
 
 ```sh
 gem build threat_Intelligence.gemspec
-gem install ./threat_Intelligence-1.3.0.gem
+gem install ./threat_Intelligence-1.4.0.gem
 threat_intelligence check https://example.org --offline
 ```
 
@@ -40,7 +42,7 @@ printf '%s\n' ::1 example.org | threat_intelligence bulk --file - --offline --fo
 threat_intelligence bulk --file indicators.csv --concurrency 4 --output new-report.jsonl
 ```
 
-Use one target per line or a CSV file with a `target` header. Output files must be new unless continuing a checkpointed run. JSON is the default. Use `--format` or the output extension to select JSON, JSONL, CSV, YAML, Markdown (`md` or `markdown`), printable HTML or STIX. Bulk JSON, CSV and JSONL stream in input order. Other formats accumulate the batch in memory. CSV contains summary fields. STIX exports an [observable bundle](https://docs.oasis-open.org/cti/stix/v2.1/cs03/stix-v2.1-cs03.html) without verdicts and skips invalid rows and redacted URLs. For collection imports, see [STIX and TAXII](#stix-and-taxii).
+Use one target per line or a CSV file with a `target` header. Output files must be new unless continuing a checkpointed run. JSON is the default. Use `--format` or the output extension to select JSON, JSONL, CSV, YAML, Markdown (`md` or `markdown`), interactive HTML, PDF, GitHub summaries or STIX. Bulk JSON, CSV and JSONL stream in input order. Other formats accumulate the batch in memory. CSV contains summary fields. STIX exports an [observable bundle](https://docs.oasis-open.org/cti/stix/v2.1/cs03/stix-v2.1-cs03.html) without verdicts and skips invalid rows and redacted URLs. For collection imports, see [STIX and TAXII](#stix-and-taxii).
 
 Exit 1 indicates invalid input, options or file errors. Exit 2 indicates a failed lookup without usable evidence. By default, success, partial and unknown results exit 0. With `--fail-on high`, high or critical rows cause exit 3 unless an input or lookup error takes precedence. Use `--fail-on-review` to return 4 for any row requiring review. Exit codes 1, 2 and 3 take precedence in that order. A conflicting high-risk row can still trigger `--fail-on high`. Use `--quiet` to suppress progress and verbose diagnostics while keeping the report and any requested explanation. Diagnostics show configured sources. Doctor checks configured Redis connectivity. Cache stats counts shared v4 Redis entries. Neither command calls external intelligence providers.
 
@@ -55,7 +57,25 @@ threat_intelligence completion bash
 
 Use `--resume` on the first run and repeat the same command after an interruption. This requires a regular input file and JSONL output. Keep both the report and its private `.resume` journal. The journal records a fingerprint of the command, version, enabled providers, input and settings files, plus one digest per completed row. Completed rows count toward exit codes without repeating lookups. The next run checks the digests and discards a single uncommitted output tail. Changing credentials without changing enabled providers does not invalidate the journal. Start a new report when changing accounts. Protect the journal like the report. The extra reads and flushes trade speed for recovery. `--eta` counts rows with an extra file pass and writes estimates to stderr.
 
-Compare single or bulk JSON documents to see changes in execution status, scores, policy, warnings and conflicts. The command groups occurrences in input order by displayed type and target. Redacted URLs can share the same displayed target. HTML reports include risk percentages, risk filters and a review checkbox. Printing includes all rows.
+Compare single or bulk JSON documents to see changes in execution status, scores, policy, warnings and conflicts. The command groups occurrences in input order by displayed type and target. Redacted URLs can share the same displayed target. Each occurrence includes changed fields and a score delta when both scores exist. The before and after records include provider contributions.
+
+HTML reports support local search, sorting and filtering with inline JavaScript. Printing includes all rows. PDF summaries require the optional `gem "prawn", "~> 2.5"`. The GitHub format emits aggregate Markdown counts without input values.
+
+```sh
+threat_intelligence bulk example.org ::1 --offline --output report.pdf
+threat_intelligence bulk example.org ::1 --offline --format github >> "$GITHUB_STEP_SUMMARY"
+```
+
+### Optional history and audit logging
+
+Install `sqlite3` 2.x and supply a stable secret of at least 32 bytes through `TI_HISTORY_KEY`. The CLI records up to 100 summaries per input in the selected database.
+
+```sh
+threat_intelligence check example.org --offline --history history.db
+threat_intelligence history example.org --history history.db
+```
+
+In Ruby set `config.history = ThreatIntelligence::History.new("history.db", key: ENV.fetch("TI_HISTORY_KEY"), limit: 100)`. Use `config.history.entries(target)` for newest first. Lookups use HMAC-SHA256 over the exact trimmed input. Changing the key changes the identifier. Protect the database and manage retention across distinct inputs. Stored timestamps, scores and decisions are readable. For a separate JSONL audit trail without input values, set `config.audit_log = ThreatIntelligence::AuditLog.new(io)`. Close both the history and the audit stream after the service finishes.
 
 Generate completion scripts with `completion bash`, `completion zsh` or `completion fish`. Source the matching output in your shell after enabling its completion system.
 
@@ -70,7 +90,17 @@ threat_intelligence cache stats --json
 threat_intelligence benchmark --iterations 500
 ```
 
-The new YAML file defaults to offline mode and path redaction. Pass it explicitly after the command. Command-line options are applied after YAML settings. Supported keys are `profile`, `offline`, `share_query`, `share_path`, `redact_paths`, `provider_concurrency`, `provider_queue_size`, `analysis_timeout`, `evidence_half_life`, `redis_namespace`, `local_feeds`, `feed_checksums`, `blocklist`, `allowlist` and `brands`. Keep secrets in the environment. Provider health reports configuration only (`live_checked: false`). The benchmark runs offline.
+The new YAML file defaults to offline mode and path redaction. Pass it explicitly after the command. Command-line options are applied after YAML settings. Supported keys are `profile`, `offline`, `share_query`, `share_path`, `redact_paths`, `provider_concurrency`, `provider_queue_size`, `analysis_timeout`, `evidence_half_life`, `redis_namespace`, `local_feeds`, `import_memory_limit`, `feed_checksums`, `blocklist`, `allowlist` and `brands`. Keep secrets in the environment. Provider health reports configuration only (`live_checked: false`). The benchmark runs offline.
+
+Add an optional `environments` mapping to the file and select it with `--config settings.yml --environment ci`. The selected values override the base settings. Explicit flags take precedence.
+
+```yaml
+offline: true
+environments:
+  ci:
+    profile: strict
+    redact_paths: true
+```
 
 ## Ruby API
 
@@ -145,6 +175,7 @@ threat_intelligence config validate
 threat_intelligence providers --status
 threat_intelligence feeds list --config settings.yml
 threat_intelligence feeds validate local.csv
+threat_intelligence feeds lookup example.test local.csv
 threat_intelligence feeds stats local.csv
 threat_intelligence feeds import local.csv --output normalized.jsonl
 threat_intelligence check example.test --offline --feed normalized.jsonl --explain
@@ -152,7 +183,7 @@ threat_intelligence bulk example.test 192.0.2.3 --offline --feed local.csv --pro
 threat_intelligence benchmark
 ```
 
-Set `config.local_feeds = ["local.csv"]` or repeat `--feed PATH`. CSV headers, JSON arrays and JSONL objects share the same schema. Required fields are `type` and `value`. Types are `domain`, `ip`, `cidr`, `url`, `hash` and `asn`. Optional fields are an identifier `source`, an integer `reputation_score` from 0 to 100 (default 0), and `expires_at` as an ISO 8601 timestamp. Use a timezone. Include no query or fragment in feed URLs. Local matching uses the normalized path before report redaction, ignoring query and fragment. URL and domain lookups are separate. Use a host policy to apply a domain rule to every URL on that host.
+Set `config.local_feeds = ["local.csv"]` or repeat `--feed PATH`. CSV headers, JSON arrays and JSONL objects share the same schema. Required fields are `type` and `value`. Types are `domain`, `ip`, `cidr`, `url`, `hash` and `asn`. Optional fields are an identifier `source`, an integer `reputation_score` from 0 to 100 (default 0), and ISO 8601 timestamps `observed_at` and `expires_at`. Include timezones. The observation must fall between the Unix epoch and now. The age limit and half-life apply to dated evidence. The lookup command checks local feeds offline with host policies disabled. Include no query or fragment in feed URLs. Local matching uses the normalized path before report redaction, ignoring query and fragment. URL and domain lookups are separate. Use a host policy to apply a domain rule to every URL on that host.
 
 By default the service indexes files in memory on construction. Call `service.reload_local_feeds!` after changes or pass a nonempty array of replacement paths. A successful reload returns the number of unique indicators. A failed reload leaves the previous snapshot available. Files are deduplicated and active matches contribute the lowest reputation as one `local_feed` source. Unmatched and expired entries contribute nothing. Import without `--output` validates and counts unique indicators only. Exported JSONL also retains expiry information. Explicit block rules take precedence over allow rules, then feeds. CIDR prefixes must use network addresses with zero host bits. Local feeds can be combined with remote sources. Use `--offline` to prevent remote disclosure.
 
@@ -169,11 +200,30 @@ ThreatIntelligence.with_service(config: config) do |service|
 end
 ```
 
-Opening with a nonempty file list or reloading replaces the contents of `ti_entries_v1` in a transaction. Use `config.local_feeds = []` to reopen an existing index without importing again. The SQLite importer processes CSV and JSONL one record at a time. JSON arrays and the default in-memory backend still require memory proportional to the feed size. Use `ThreatIntelligence::FeedReader.new(paths).each` for normalized, ungrouped records.
+Opening with a nonempty file list or reloading replaces the contents of `ti_entries_v1` in a transaction. Use `config.local_feeds = []` to reopen an existing index without importing again. SQLite streams CSV, JSONL and JSON arrays record by record. The in-memory backend retains the full index. Back up existing databases before opening with 1.4.0. The first open adds the observation column and rebuilds the unique index. Allow space for the migration and stop older writers first. Expired rows are pruned on open and with `store.prune_expired!`. Use `ThreatIntelligence::FeedReader.new(paths).each` for normalized, ungrouped records.
 
 For incremental SQLite changes, call `service.update_local_feeds!(remove: ["removed.csv"], add: ["added.csv"])`. Both files use the local format. Removals delete records with the same type, normalized value and source. Additions ignore exact duplicates. To change a score, remove the old record and add its replacement in the same call. Use stable, explicit source names. On error the transaction rolls back. Read `result.providers.dig(:local_feed, :provenance)` for matching sources, scores and Unix expiry times.
 
 For integrity checks, set `config.feed_checksums = { "local.csv" => expected_sha256 }` with a lowercase SHA-256 digest from a trusted channel. When this mapping is nonempty, every import path, including updates, needs an entry. Verification uses a temporary copy and imports those exact bytes. Allow disk space for the largest file.
+
+To require detached signatures, set `config.feed_public_key` to a trusted Ed25519 public key in PEM format. Supply a 64-byte raw signature beside each file, for example `local.csv.sig`. Sign the ASCII string `threat-intelligence-feed-v1:` followed by the file's lowercase SHA-256 hex digest, without a newline. Configuring both signatures and checksums requires both to match.
+
+On Linux, `config.import_memory_limit` sets a sampled process RSS budget in bytes. Imports check before reading, every 128 records and at the end. With this option, the reader also caps JSON objects, JSONL lines and CSV fields at up to 1 MiB. Memory can exceed the budget between checks. Unavailable RSS accounting causes an error.
+
+### Recovering a large import
+
+```ruby
+store = ThreatIntelligence::SQLiteFeed.new("indicators.sqlite3", [])
+begin
+  store.resume_import(["local.csv"], batch_size: 1000) { |rows| warn rows.to_s }
+ensure
+  store.close
+end
+```
+
+Rerun with the same ordered paths, contents and gem version. The reader verifies and rereads the inputs and skips staged rows. Use `restart: true` to discard a checkpoint. The live index changes only after the last batch. Allow disk space for input copies, staging, the active index and SQLite journals. Coordinate writers during a replacement. The return value counts input rows including duplicates.
+
+Run `ThreatIntelligence::SQLiteFeed.healthy?(path)` for a read-only integrity check. To recover from trusted files use `ThreatIntelligence::SQLiteFeed.rebuild("fresh.db", paths, checksums: pins)` and switch to the new database after verification. The destination must be new.
 
 `--timeout 15` sets the per-input deadline. `--provider-concurrency 4` controls provider workers. `--explain` and `--progress` write diagnostics to stderr. Use `--fail-on low|medium|high|critical` for a numeric risk-level threshold. Unknown risk does not trigger this flag. Check the JSON separately for conflicts. Streaming output may be incomplete after an input or output error. `cache clear --yes` deletes all v4 evidence keys in the selected Redis namespace. Quota keys are preserved. Set `TI_REDIS_NAMESPACE` or `config.redis_namespace` to 1–64 ASCII letters, digits, hyphens or underscores. Applications using the same Redis database and namespace (default `threat_intelligence`) share evidence and distributed quota counters. Changing the namespace starts both with new keys.
 
@@ -264,6 +314,21 @@ Reliability multiplies weight before aging and accepts 0.000001 through 1 (defau
 
 Read `result[:reputation]` for `scoring_version`, effective thresholds, independent source count, spread and conflicting sources. The algorithm version is separate from the report schema. `result.decision_reasons` and `--explain` show the policy, risk level, provider conflict, URL warning or incomplete execution behind the verdict. Profile comparison reuses one timestamp and performs no lookups.
 
+### Decision rules and calibration
+
+```ruby
+rules = ThreatIntelligence::Rules.new([
+  { name: "thin_evidence", confidence_below: 60, sources_below: 2, action: :review },
+  { name: "raised_risk", risk_at_least: 40, action: :flag }
+])
+p rules.simulate(result)
+config.rules = rules
+```
+
+Simulation evaluates an existing result without a new lookup or mutation. Set rules before creating a service to apply them. Conditions within a rule must all match. A review requests manual triage. A flag can raise a suspicious verdict. Explicit host policies, conflicts and malicious verdicts retain priority.
+
+For historical calibration, supply pairs of integer confidence and independently verified correctness, such as `[85, true]`, to `config.calibration = ThreatIntelligence::Calibration.new(samples, minimum: 30)`. Read `result.dig(:reputation, :calibration)` for sample count and accuracy percentage in the matching ten-point bin. The last bin includes 100. Sparse bins, missing scores and conflicts yield nil. Estimates leave the verdict unchanged.
+
 ## Operations
 
 - For explicit provider misses use `negative_cache_ttl` in the provider options. Zero disables storage of new misses. By default the normal TTL applies. A provider-mandated duration still takes precedence. After a cooldown one recovery request tests the provider before other requests resume.
@@ -283,6 +348,8 @@ bundle exec bundle-audit check --update
 bundle exec ruby examples/offline.rb
 bundle exec ruby benchmark/analysis.rb
 bundle exec ruby benchmark/quality.rb
+bundle exec ruby benchmark/trends.rb
+bundle exec rake docs
 bundle exec ruby benchmark/performance.rb
 bundle exec ruby benchmark/import.rb 1000000
 bundle exec ruby benchmark/soak.rb 600
@@ -291,11 +358,11 @@ bundle exec rbs -r uri -r ipaddr -I sig validate
 bundle exec ruby bin/prepare_release.rb
 ```
 
-CI runs tests with at least 95% line and 90% branch coverage, linting, an isolated Redis check, advisory checks, and Steep checks for examples, registry, provider, privacy, evidence, decision and result classes. To exercise Redis locally set `TI_TEST_REDIS` to a dedicated test instance. RSpec uses WebMock and replay-only VCR. Rails and Sidekiq adapters require their respective gems.
+CI runs tests with at least 98% line and 95% branch coverage, linting, an isolated Redis check, advisory checks, and Steep checks for the library, executable and examples. To exercise Redis locally set `TI_TEST_REDIS` to a dedicated test instance. RSpec uses WebMock and replay-only VCR. Rails and Sidekiq adapters require their respective gems.
 
-The soak test checks worker cleanup and result consistency. On Linux it also bounds RSS growth. CI runs a short smoke test. The mutation runner applies seven selected changes in separate processes and requires an assertion failure for each. RBS describes the public API. Steep checks the examples and selected core implementations.
+The soak test checks worker cleanup and result consistency. On Linux it also bounds RSS growth. CI runs a short smoke test. The mutation runner applies 57 selected changes in separate processes and requires an assertion failure for each. RBS describes the public API. Steep uses local dependency declarations for libraries with incomplete type information. YARD renders the API reference under `doc/api/`.
 
-After successful tests on main, GitHub Actions archives the gem, a CycloneDX 1.6 inventory of the resolved runtime dependencies and SHA-256 checksums. The same files are available locally under `pkg/` after release preparation. Optional integrations installed separately are outside this inventory. The workflow has read-only repository permissions for packaging and does not publish to RubyGems.
+After successful tests on main, GitHub Actions archives the gem, a CycloneDX 1.6 inventory of resolved runtime dependencies, the YARD archive and SHA-256 checksums. Local release preparation writes the gem, inventory and checksums under `pkg/`. Optional integrations installed separately are outside this inventory. Packaging uses read-only repository permissions. To create an unpublished draft, manually run the Ruby workflow on main with `draft_release` selected. Only the draft job requests write access. It verifies that run's artifacts and uses the matching changelog section. Check the draft before publication. RubyGems publication is separate.
 
 See [changes](CHANGELOG.md), [conduct](CODE_OF_CONDUCT.md) and the [MIT license](LICENSE.txt).
 
@@ -326,7 +393,7 @@ A rejected worker promise produces a sanitized `WorkerError` row (CLI exit 2). I
 
 ### Classifier regression data
 
-Run `bundle exec ruby benchmark/classifier.rb` for counts and rates by group. Undefined rates are null. The 48 manually labeled synthetic examples in `benchmark/urls_v1.csv` use reserved domains and documentation addresses. Labels describe expected heuristic warnings for mixed scripts, imitation of fictional brands orbit and nova, IP literals and suspicious path terms. Ordinary educational pages and searches should stay unflagged. These fixtures measure regressions, not accuracy on production traffic or verified malicious sites. Add a new version when changing labels.
+Run `bundle exec ruby benchmark/classifier.rb` for counts and rates by group. Undefined rates are null. The 48 manually labeled synthetic examples in `benchmark/urls_v1.csv` use reserved domains and documentation addresses. Labels describe expected heuristic warnings for mixed scripts, imitation of fictional brands orbit and nova, IP literals and suspicious path terms. Ordinary educational pages and searches should stay unflagged. These fixtures measure regressions against predefined expectations. Add a new version when changing labels.
 
 | Group | v1 false alarms / ordinary | v1 missed / suspicious |
 | --- | ---: | ---: |
@@ -343,8 +410,15 @@ Versions v1 through v3 now inform development. Run `bundle exec ruby benchmark/c
 | 1.3.0 v2 development | 0 / 1,440 | 0 / 960 | 1.0000 | 1.0000 | 1.0000 |
 | 1.3.0 v3 development | 0 / 5,000 | 0 / 5,000 | 1.0000 | 1.0000 | 1.0000 |
 | 1.3.0 v4 evaluation | 1,000 / 25,000 | 0 / 25,000 | 0.9615 | 1.0000 | 0.9804 |
+| 1.3.0 v5 baseline | 2,006 / 50,000 | 0 / 50,000 | 0.9614 | 1.0000 | 0.9803 |
+| 1.4.0 v4 | 0 / 25,000 | 0 / 25,000 | 1.0000 | 1.0000 | 1.0000 |
+| 1.4.0 v5 | 0 / 50,000 | 0 / 50,000 | 1.0000 | 1.0000 | 1.0000 |
 
-All v4 false alarms involve the educational training path template. Review warnings before acting. CI checks all four sets and requires v4 precision, recall and F1 of at least 0.95 and error rates of at most 0.05.
+The v5 generator combines 50 fictional brands, ten templates and 200 seeded variants per brand. CI requires zero errors on v1–v4. The v5 budget is at least 0.985 for precision, recall and F1 and at most 0.015 for each error rate. These synthetic sets exercise known rules and use matching brand lists.
+
+**Independent evaluation.** Run `bundle exec ruby benchmark/phiusiil.rb /path/to/data.csv` with the extracted [PhiUSIIL Phishing URL dataset](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset) by Arvind Prasad and Shalini Chandra, UCI Machine Learning Repository, 2024, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The benchmark uses only URL and label columns offline with default classifier settings. It reports aggregates and never visits the URLs.
+
+Of 235,795 rows, the parser rejected 22 phishing URLs. Of the remaining 100,923 phishing URLs, version 1.4.0 flagged 1,636 and missed 99,287. It flagged six of 134,850 legitimate URLs. Precision was 99.63%, recall 1.62% and F1 3.19%. Version 1.3.0 caught two more with the same false alarm count. The synthetic improvements did not improve detection here. See `benchmark/results.json` for the counts.
 
 ### Authorized provider checks
 

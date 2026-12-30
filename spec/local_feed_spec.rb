@@ -110,6 +110,11 @@ RSpec.describe("Indicator attribution") do
 end
 
 RSpec.describe("Local feed aging") do
+  it "rejects boolean observation times instead of treating false as an undated observation" do
+    row = { "type" => "asn", "value" => "23", "observed_at" => false }
+    expect { ThreatIntelligence::FeedReader.new([]).parse(row, 0) }.to raise_error(ArgumentError)
+  end
+
   it "expires old observations before taking the lowest reputation and applies the half-life" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "age.csv")

@@ -6,7 +6,7 @@ module ThreatIntelligence
     # Map input types to STIX object types.
     TYPES = { "ipv4-addr" => "ip", "ipv6-addr" => "ip", "domain-name" => "domain",
               "url" => "url", "autonomous-system" => "asn", "file" => "hash" }.freeze
-    # Digest algorithms indexed by hash length.
+    # Expected hexadecimal digest length for each supported algorithm.
     HASHES = { "SHA-256" => 64, "SHA-1" => 40, "MD5" => 32 }.freeze
 
     class << self

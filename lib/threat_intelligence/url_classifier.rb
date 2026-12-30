@@ -3,6 +3,9 @@
 module ThreatIntelligence
   # Local URL warning rules. An absence of warnings cannot establish safety.
   class URLClassifier
+    # Decode percent escapes while preserving literal plus signs on all supported Ruby versions.
+    PATH_PARSER = URI::RFC2396_Parser.new
+
     def initialize(config: ThreatIntelligence.config)
       @config = config
     end
@@ -21,7 +24,7 @@ module ThreatIntelligence
       signals["Long URL"] = 15 if url.length > 100
       signals["Multiple subdomains"] = 10 if host.count(".") > 4
       keyword = /\b(phish|phishing|hack|crack|virus|malware|trojan)\b/i
-      path = URI::RFC2396_PARSER.unescape(uri.path.to_s).scrub.unicode_normalize(:nfkc)
+      path = PATH_PARSER.unescape(uri.path.to_s).scrub.unicode_normalize(:nfkc)
       if host.match?(keyword) || path.match?(keyword)
         educational = !host.match?(keyword) && educational_path?(path)
         signals["Suspicious keywords"] = educational ? 10 : 25

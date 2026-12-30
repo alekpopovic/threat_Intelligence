@@ -114,6 +114,7 @@ jobs:
           gem install ./threat_Intelligence-*.gem --no-document
           ruby -rthreat_Intelligence -e 'ThreatIntelligence::Service.new'
           threat_intelligence check ::1 --offline --format jsonl
+          threat_intelligence check https://example.org/training/phishing --offline --format jsonl
       - name: Exercise installed Rails and Sidekiq adapters
         if: matrix.ruby == '3.4'
         run: |

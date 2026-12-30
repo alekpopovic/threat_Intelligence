@@ -1,5 +1,20 @@
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-30
+
+### Upgrade from 1.3.0
+
+- Back up SQLite databases and stop older writers before the first open. The migration adds the observation timestamp, replaces indexes and prunes expired entries. Start fresh bulk and staged import checkpoints when changing versions.
+- Local feeds now support optional `observed_at`, streamed JSON arrays, Ed25519 signatures, Linux memory checks, resumable SQLite imports and integrity checks. See [local storage](README.md#local-indicators-and-automation).
+- Add optional history with SQLite and a caller-managed key, an audit stream, empirical calibration and review or flag rules with simulation. The default reputation scoring version remains 1.3. The report schema version and CLI exit codes are unchanged.
+- Use `feeds lookup`, `history`, `--history` and `--environment`. Compare occurrence-level score and provider changes. Search and sort HTML reports, export aggregate GitHub summaries or install Prawn for PDF.
+- URL warnings recognize additional educational paths, international labels and normalized characters. The synthetic v5 benchmark has 2,006 fewer false alarms. On [PhiUSIIL](README.md#classifier-regression-data), the default classifier caught two fewer phishing URLs and recall was only 1.62%. Do not use a missing warning to approve a URL.
+
+### Verification and packaging
+
+- Raise line and branch coverage requirements to 98% and 95%, exercise 57 mutations and type-check the full library with Steep.
+- Add YARD documentation, checksums for the API archive and an optional manual GitHub draft job. No automatic publication.
+
 ## [1.3.0] - 2026-12-30
 
 ### Upgrade from 1.2.0
