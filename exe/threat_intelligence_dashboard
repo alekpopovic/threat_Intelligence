@@ -1,0 +1,15 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "rbconfig"
+
+if ARGV == ["--help"]
+  puts "Run the offline demo with Rails, rackup and Puma installed. Set PORT to change the loopback port."
+  exit
+end
+abort "Expected no arguments" unless ARGV.empty?
+port = Integer(ENV.fetch("PORT", "18781"), 10)
+abort "Invalid port" unless port.between?(1, 65_535)
+
+host = File.expand_path("../examples/dashboard.ru", __dir__)
+exec(RbConfig.ruby, Gem.bin_path("rackup", "rackup"), "-s", "puma", "-o", "127.0.0.1", "-p", port.to_s, host)

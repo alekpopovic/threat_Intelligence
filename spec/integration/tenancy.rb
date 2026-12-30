@@ -38,6 +38,11 @@ raise unless request.call("query", 200, organization: "team-a")["total"].zero?
 request.call("query", 404, uid: uid)
 request.call("cases", 404, id: alert["id"])
 request.call("change", 404, alert)
+client.get("/tools/ti/insights")
+raise if JSON.parse(client.last_response.body).key?("audit")
+identity[:role] = :admin
+client.get("/tools/ti/insights")
+raise unless JSON.parse(client.last_response.body)["audit"].empty?
 identity[:role] = :unknown
 request.call("query", 403, {})
 puts "Scoped reads, writes, roles, stale edits and cross-organization isolation passed"

@@ -223,6 +223,32 @@
     } catch { target.insertAdjacentHTML('beforeend','<p>History unavailable.</p>'); }
   }
 
+  if (remote) pages.insights=['Analytics','Workspace analytics','Indicator inventory, review outcomes and operations across all retained data.'];
+  async function insights() {
+    try {
+      const response=await fetch(document.body.dataset.insights,{cache:'no-store'});
+      if (!response.ok) throw new Error();
+      const result=await response.json();
+      const line=(key,value)=>'<div class="metric"><span>'+esc(key)+'</span><strong>'+esc(value)+'</strong></div>';
+      const panel=(title,html,empty='No records yet')=>'<article><h2>'+title+'</h2>'+(html||'<p>'+empty+'</p>')+'</article>';
+      const entries=obj=>Object.entries(obj).map(([k,n])=>line(types[k]||pretty(k),typeof n==='number'?fmt(n):n)).join('');
+      const outcome=result.quality.map(r=>line(pretty(r.verdict)+' → '+pretty(r.label),fmt(r.count))).join('');
+      const feeds=result.feeds.map(([name,status,active,stale,expired])=>line(name+' · '+pretty(status),[active||0,stale||0,expired||0].join(' / '))).join('');
+      $('insights').innerHTML=panel('Indicator types',entries(result.indicators))+
+        panel('Indicator lifecycle',entries(result.lifecycle))+
+        panel('Case status',entries(result.cases))+
+        panel('Verdict → verified outcome',outcome,'Record a verified outcome in an alert to start.')+
+        panel('Feeds · active / stale / expired',feeds,'No managed feeds configured.')+
+        panel('Configuration',entries(result.settings))+
+        (result.jobs?panel('Background checks',entries(result.jobs)):'')+
+        (result.audit?panel('Recent audit events',result.audit.map(([at,action,actor])=>line(at.slice(0,16).replace('T',' ')+' · '+actor,action)).join('')):'');
+    } catch {
+      $('insights').replaceChildren();
+      $('error').hidden=false;
+      $('error').textContent='Could not load analytics. Check your access.';
+    }
+  }
+
   const operations = ['alert','incident','investigation'];
   if (remote) for (const kind of operations) {
     const title=pretty(kind)+'s';
@@ -299,11 +325,14 @@
     });
     $('overview').hidden = section !== 'overview';
     $('sources').hidden = section !== 'sources';
+    const analytics=section==='insights';
+    $('insights').hidden=!analytics;
     const ops=operations.includes(section);
     $('cases').hidden=!ops;
-    $('range').parentElement.hidden=ops;
-    $('records').hidden=ops || section==='sources';
-    $('retention').hidden=ops;
+    $('range').parentElement.hidden=ops || analytics;
+    $('records').hidden=ops || analytics || section==='sources';
+    $('retention').hidden=ops || analytics;
+    if (analytics) { insights(); return; }
     if (ops) { worklist(); return; }
     $('recordsTitle').textContent = section === 'overview' ? 'Recent analyses' : 'Results';
     const end = Math.floor(Date.now()/day)*day;

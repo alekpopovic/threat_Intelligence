@@ -63,6 +63,7 @@ Dir.mktmpdir do |root|
   end
   2.times { store.escalate! }
   raise unless saved.reload.priority == "critical"
+  raise unless store.overview(admin: true)[:audit].any?
   store.lifecycle(store.scope(models::Indicator).first.id, "disputed")
   store.scope(models::Analysis).update_all(observed_at: Time.now.utc - 900_000)
   count = store.cleanup(days: 1)

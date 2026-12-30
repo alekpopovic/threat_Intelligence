@@ -119,6 +119,19 @@ module ThreatIntelligence
       copy.freeze
     end
 
+    # Redact web input and disable request-triggered SQLite imports.
+    def web
+      copy = dup
+      copy.redact_paths = true
+      copy.share_query = copy.share_path = false
+      copy.analysis_timeout ||= 10
+      if copy.storage == :sqlite
+        copy.storage = :sqlite_readonly
+        copy.local_feeds = []
+      end
+      copy
+    end
+
     # Read or configure the shared privacy settings.
     # @yieldparam privacy [Privacy] URL sharing and display policy
     def privacy

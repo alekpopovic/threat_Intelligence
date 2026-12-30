@@ -2,6 +2,21 @@
 
 module ThreatIntelligence
   class RecordStore
+    def overview(admin: false)
+      result = {
+        indicators: scope(Records::Indicator).group(:kind).count,
+        lifecycle: scope(Records::Indicator).group(:state).count,
+        cases: scope(Records::Case).group(:status).count,
+        quality: quality,
+        feeds: scope(Records::Feed).order(:name).limit(100).pluck(:name, :status, :active, :stale, :expired),
+      }
+      if admin
+        result[:jobs] = scope(Records::Job).group(:status).count
+        result[:audit] = scope(Records::AuditEvent).order(id: :desc).limit(50).pluck(:created_at, :action, :actor)
+      end
+      result
+    end
+
     def page(filters)
       days = Integer(filters.fetch("days", 14))
       limit = Integer(filters.fetch("limit", 15))

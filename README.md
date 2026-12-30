@@ -4,7 +4,7 @@ Ruby library and CLI for defensive reputation checks. Analyze IP addresses, doma
 
 **Treat local URL warnings as a review aid.** The default URL classifier identified only 8.68% of the phishing URLs it could parse in [an independent dataset](#classifier-regression-data). An unflagged URL can still be malicious.
 
-[Rails dashboard](#rails-engine-and-dashboard) · [Upgrade to 3.0](#upgrading-from-20-to-30) · [Architecture](ARCHITECTURE.md) · [Benchmarks](BENCHMARKS.md) · [Contributing](CONTRIBUTING.md)
+[Rails dashboard](#rails-engine-and-dashboard) · [Upgrade to 4.0](#upgrading-to-40) · [GitHub Releases](https://github.com/alekpopovic/threat_Intelligence/releases) · [Vodič na srpskom](README.sr.md) · [Architecture](ARCHITECTURE.md) · [Benchmarks](BENCHMARKS.md) · [Contributing](CONTRIBUTING.md)
 
 ## Installation
 
@@ -23,11 +23,49 @@ threat_intelligence check https://example.org --offline
 
 The installed gem retains the legacy `require "threat_Intelligence"`. Use lowercase `require "threat_intelligence"` for new applications.
 
+## Upgrading to 4.0
+
+Download `threat_Intelligence-4.0.0.gem`, `SHA256SUMS` and any other desired
+assets from the [4.0.0 release](https://github.com/alekpopovic/threat_Intelligence/releases/tag/v4.0.0).
+In a new folder containing the downloads run
+
+```sh
+sha256sum --ignore-missing --check SHA256SUMS
+gem install ./threat_Intelligence-4.0.0.gem --no-document
+threat_intelligence check example.org --offline
+```
+
+1. Keep existing Ruby, CLI and Rack v1 entry points. The core remains independent
+   of Rails. Results add an observation UUID and UTC timestamp. Persist these
+   fields for repeat delivery. Duplicate lookups coalesced within one batch
+   represent a single observation. Legacy rows with identical summaries and
+   no observation identifiers cannot distinguish independent occurrences.
+2. For a persistent workspace, back up the application database and use
+   `require: "threat_intelligence/engine"` in the Gemfile. Run
+   `bin/rails generate threat_intelligence:install --skip` and
+   `bin/rails db:migrate`. Keep custom initializers and existing mounts.
+   Enable [storage](#persistent-rails-workspace) and review [role mappings](#authorization-and-organizations).
+   A legacy boolean true grants full administrative access. The previous
+   in-memory and SQLite activity windows remain available without migrations.
+3. Restart workers and web processes. Run
+   `TI_ORGANIZATION=default bin/rails threat_intelligence:doctor` and check
+   the mounted page with both a denied and an authorized user.
+   Use [API v2](#api-v2) separately. Its credentials are independent of v1.
+4. To roll back, stop new jobs and ingestion, restore the earlier code and
+   configuration and keep a backup of the new tables. The down migrations
+   delete the workspace tables and their data. Avoid rolling back unrelated
+   host migrations.
+
 ## Rails Engine and dashboard
 
-[Desktop preview](guide/dashboard.png) · [Dark mode](guide/dark.png) · [Mobile preview](guide/mobile.png)
+[Desktop preview](guide/dashboard.png) · [Dark mode](guide/dark.png) · [Mobile preview](guide/mobile.png) · [Alerts](guide/alerts.png) · [Analytics](guide/analytics.png)
 
 ![Threat Intelligence dashboard showing explicitly labeled sample data](guide/dashboard.png)
+
+For a local offline demo after installing Rails, rackup, Puma and sqlite3,
+run `TI_DEMO_RECORDS=1 threat_intelligence_dashboard` and visit
+`http://127.0.0.1:18781/intel/`. It creates temporary sample records.
+For a production installation use the host authorization examples below.
 
 The dashboard is optional. It uses the host application's sessions, self-hosted CSS and vanilla JavaScript. No asset pipeline build, CDN, Node runtime or Rails dependency is required for CLI users. The Engine is tested on Rails 8.1.
 
@@ -469,7 +507,11 @@ CI runs tests with at least 98% line and 95% branch coverage, linting, an isolat
 
 The soak test checks worker cleanup and result consistency. On Linux it also bounds RSS growth. CI runs a short smoke test. The mutation runner applies 57 selected changes in separate processes and requires an assertion failure for each. RBS describes the public API. Steep uses local dependency declarations for libraries with incomplete type information. YARD renders the API reference under `doc/api/`.
 
-After successful tests on main, GitHub Actions archives the gem, a CycloneDX 1.6 inventory of resolved runtime dependencies, the YARD archive and SHA-256 checksums. Local release preparation writes the gem, inventory and checksums under `pkg/`. Optional integrations installed separately are outside this inventory. Packaging uses read-only repository permissions. To create an unpublished draft, manually run the Ruby workflow on main with `draft_release` selected. Only the draft job requests write access. It verifies that run's artifacts and uses the matching changelog section. Check the draft before publication. RubyGems publication is separate.
+After successful tests on main, GitHub Actions archives the gem, a CycloneDX 1.6 inventory of resolved runtime dependencies, the YARD archive and SHA-256 checksums. Local release preparation writes the gem, inventory and checksums under `pkg/`. Optional integrations installed separately are outside this inventory. Packaging uses read-only repository permissions. To create an unpublished draft, manually run the Ruby workflow on main with `draft_release` selected. Only the manually selected release job requests write access. It verifies that run's artifacts and uses the matching changelog section. Check the draft before publication. For a new version choose only
+`publish_release` in a manual run on main to publish verified artifacts
+directly. The job refuses simultaneous draft and publish options and
+checks that main still points at the tested commit. Ordinary pushes
+only prepare artifacts. RubyGems publication is separate.
 
 See [changes](CHANGELOG.md), [conduct](CODE_OF_CONDUCT.md) and the [MIT license](LICENSE.txt).
 
@@ -716,9 +758,9 @@ The server records permission checks without the token or input.
 
 | Permission | Routes relative to the mount |
 | --- | --- |
-| read | GET indicators, indicators/{id}, indicators/{id}/history, alerts, reports, statistics, providers, feeds, jobs/{id}, openapi.json |
+| read | GET indicators, indicators/:id, indicators/:id/history, alerts, reports, statistics, quality, providers, feeds, jobs/:id, openapi.json |
 | analyze | POST analyze or jobs with a target, bulk with up to 100 targets |
-| manage | PATCH alerts/{id} with current lock_version and case fields |
+| manage | PATCH alerts/:id with current lock_version and case fields, PATCH indicators/:id/lifecycle with state |
 | monitor | GET health, readiness, version, metrics |
 
 Jobs accept a single bare hostname or IP. Active Job receives an organization

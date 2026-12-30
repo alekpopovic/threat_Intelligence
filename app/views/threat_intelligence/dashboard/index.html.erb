@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="<%= style_path %>">
   <script defer src="<%= script_path %>"></script>
 </head>
-<body data-role="<%= @role %>" data-cases="<%= cases_path %>" data-change="<%= change_path %>" data-query="<%= query_path if @persistent %>" data-activity="<%= activity_path %>" data-analyze="<%= analyze_path %>">
+<body data-insights="<%= insights_path %>" data-role="<%= @role %>" data-cases="<%= cases_path %>" data-change="<%= change_path %>" data-query="<%= query_path if @persistent %>" data-activity="<%= activity_path %>" data-analyze="<%= analyze_path %>">
   <% icons = {
     "overview"=>"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
     "list"=>"M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5",
@@ -48,6 +48,7 @@
         <a href="#<%= id %>" data-nav="<%= id %>"><%= icon.call(id) %><%= label %><% if id=="review" %><span id="badge">0</span><% end %></a>
       <% end %>
       <% if @persistent %>
+        <a href="#insights" data-nav="insights"><%= icon.call("activity") %>Analytics</a>
         <small class="section">Operations</small>
         <% [["alert","Alerts","shield"],["incident","Incidents","review"],["investigation","Investigations","search"]].each do |id,label,symbol| %>
           <a href="#<%= id %>" data-nav="<%= id %>"><%= icon.call(symbol) %><%= label %></a>
@@ -57,6 +58,7 @@
     <div class="spacer"></div>
     <div class="system"><div class="row"><span class="dot"></span><b><%= @offline ? "Offline mode" : "Online mode" %></b></div><span><%= @offline ? "Local intelligence only" : "Remote lookups enabled" %></span></div>
     <button id="help"><%= icon.call("help") %> Dashboard guide</button>
+    <% if @persistent %><small id="role"><%= @role.capitalize %> access</small><% end %>
     <footer>Threat Intelligence <span>v<%= ThreatIntelligence::VERSION %></span></footer>
   </aside>
   <button id="shade" aria-label="Dismiss navigation" hidden></button>
@@ -91,6 +93,7 @@
           <article><div class="head"><h2>Verdict breakdown</h2></div><div id="breakdown"></div></article>
         </div>
       </section>
+      <section id="insights" hidden></section>
       <article id="cases" hidden></article>
       <section id="sources" hidden></section>
       <article id="records">

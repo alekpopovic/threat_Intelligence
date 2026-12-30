@@ -2,6 +2,7 @@
 
 ThreatIntelligence::Engine.routes.draw do
   root "dashboard#index"
+  get "insights", to: "dashboard#insights"
   get "activity", to: "dashboard#activity"
   post "cases", to: "dashboard#cases"
   post "change", to: "dashboard#change"

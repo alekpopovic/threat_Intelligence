@@ -24,9 +24,11 @@ module ThreatIntelligence
     class AuditEvent < ActiveRecord::Base
       self.table_name = "ti_audit_events"
     end
-  end
 
-  module Records
+    class Job < ActiveRecord::Base
+      self.table_name = "ti_jobs"
+    end
+
     class Feed < ActiveRecord::Base
       self.table_name = "ti_feeds"
     end
@@ -43,6 +45,16 @@ module ThreatIntelligence
       end
       @organization = organization.dup.freeze
       @actor = actor.dup.freeze
+    end
+
+    # A request always gets a fresh settings object and its own organization scope.
+    def settings(resolver)
+      config = resolver ? resolver.call(organization).dup : Config.new.tap { |c| c.offline = true }
+      raise ArgumentError unless config.is_a?(Config)
+
+      config.activity = self
+      config.redis_namespace = Digest::SHA256.hexdigest(JSON.generate([config.redis_namespace, organization]))
+      config.web
     end
 
     def scope(model)

@@ -39,3 +39,8 @@ PostgreSQL 17 on a disposable local container with Ruby 4.0.5 completed
 the 10,000,000-row COPY replacement, deduplication and distinct count in
 343.236 seconds (29,134 rows/s). First, middle, last and absent ASN checks
 passed. Data generation and verification are outside the import timer.
+
+A ten-minute offline worker test using Ruby 4.1.0 processed 3,922,176 rows.
+Sampled RSS started at 51,272 KiB and peaked at 55,376 KiB. One thread
+remained after shutdown. Repeat under your expected workload before sizing
+a deployment.

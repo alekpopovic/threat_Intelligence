@@ -31,11 +31,13 @@ module ThreatIntelligence
       model
     end
 
+    # Verify the active snapshot before constructing a model.
     def current
       digest = File.read(File.join(@dir, "current"))
       SignalModel.restore(read(digest).fetch("parameters"))
     end
 
+    # Report verified cohort identity, cutoff, sample counts and threshold.
     def metadata(digest)
       data = read(digest)
       data.slice("dataset", "cutoff").merge(data.fetch("parameters").slice("version", "sample_counts", "threshold"))

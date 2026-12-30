@@ -7,14 +7,7 @@ module ThreatIntelligence
       raise ArgumentError unless token.match?(/\A[!-~]{32,512}\z/) && per_minute.positive?
 
       @token = "Bearer #{token}".freeze
-      config = config ? config.dup : Config.new.tap { |c| c.offline = true }
-      if config.storage == :sqlite
-        config.storage = :sqlite_readonly
-        config.local_feeds = []
-      end
-      config.redact_paths = true
-      config.share_path = config.share_query = false
-      config.analysis_timeout ||= 10
+      config = (config || Config.new.tap { |c| c.offline = true }).web
       config.observer = @metrics = Metrics.new
       @config = config.snapshot
       @service = Service.new(config: @config)

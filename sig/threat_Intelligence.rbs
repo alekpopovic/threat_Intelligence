@@ -88,6 +88,7 @@ module ThreatIntelligence
     attr_accessor database_path: String?
     attr_accessor redis_namespace: String
     def privacy: () ?{ (Privacy) -> untyped } -> Privacy
+    def web: () -> Config
     def cache_prefix: () -> String
     attr_accessor offline: bool
     attr_accessor distributed: bool

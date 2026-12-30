@@ -7,6 +7,7 @@ module ThreatIntelligence
       @transports = transports
     end
 
+    # Return a description without exposing host transports.
     def inspect
       "#<ThreatIntelligence::Integrations>"
     end

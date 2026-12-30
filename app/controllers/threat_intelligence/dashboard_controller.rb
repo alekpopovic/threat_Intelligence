@@ -22,6 +22,13 @@ module ThreatIntelligence
                      scoring: settings.scoring_version, storage: settings.storage, expanded: settings.expanded_warnings }
     end
 
+    def insights
+      store = @settings.activity
+      return head :not_found unless store.respond_to?(:overview)
+
+      render json: store.overview(admin: @role == "admin").merge(settings: @settings.diagnostics)
+    end
+
     def cases
       store = @settings.activity
       return head :not_found unless store.respond_to?(:cases)
@@ -74,19 +81,11 @@ module ThreatIntelligence
 
     def analyze
       value = request.request_parameters["ti_indicator"]
-      settings = @settings.dup
+      settings = @settings.web
       batch = value.is_a?(Array)
       inputs = batch ? value : [value]
       unless inputs.size.between?(1, 25) && inputs.all? { |v| v.is_a?(String) && v.present? && v.bytesize <= settings.max_input_bytes }
         return render json: { error: "Enter up to 25 indicators." }, status: 400
-      end
-      settings.redact_paths = true
-      settings.share_query = settings.share_path = false
-      settings.analysis_timeout ||= 10
-      # A web request must never trigger a persistent feed replacement.
-      if settings.storage == :sqlite
-        settings.storage = :sqlite_readonly
-        settings.local_feeds = []
       end
       if batch
         rows = ThreatIntelligence.with_service(config: settings) do |service|
@@ -122,15 +121,7 @@ module ThreatIntelligence
         return head :forbidden unless %w[viewer analyst manager admin].include?(@role)
 
         store = RecordStore.new(organization: identity.fetch(:organization), actor: identity.fetch(:actor))
-        @settings = if Engine.tenant_settings
-          Engine.tenant_settings.call(store.organization).dup
-        else
-          Config.new.tap { |config| config.offline = true }
-        end
-        return head :forbidden unless @settings.is_a?(Config)
-
-        @settings.redis_namespace = Digest::SHA256.hexdigest(JSON.generate([@settings.redis_namespace, store.organization]))
-        @settings.activity = store
+        @settings = store.settings(Engine.tenant_settings)
       else
         return head :forbidden
       end

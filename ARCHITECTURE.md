@@ -46,3 +46,14 @@ Local host policy takes precedence. Independent provider groups determine quorum
 ## Privacy and retention
 
 The dashboard stores a restricted event summary with displayed targets. History uses keyed identifiers and never stores the original input. Audit records omit the input. Each store has different access and backup requirements. The Rails engine and API default to offline. The plain Ruby service and CLI can perform DNS queries unless offline mode is enabled. Explicitly authorized SIEM delivery is separate from all analysis paths.
+
+## Optional production components
+
+The gem has separate load paths for the engine, Active Record storage, API v2
+and automation. The engine delegates identity to the host and creates
+per-request settings. A RecordStore binds organization and actor when created.
+Web settings disable path sharing and SQLite feed imports. Review cases retain
+the latest observation ID, and optimistic locking prevents stale form updates.
+API credentials and browser sessions have separate authentication paths.
+A host can run the CLI, API v1 or lightweight dashboard without loading the
+persistent workspace. Endpoints and external transports are host-managed.

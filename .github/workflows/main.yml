@@ -8,6 +8,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      publish_release:
+        description: Publish the verified gem as a public GitHub Release on main
+        type: boolean
+        default: false
       draft_release:
         description: Create an unpublished GitHub release draft after all checks pass
         type: boolean
@@ -132,6 +136,20 @@ jobs:
           ruby spec/integration/automation.rb
           gem install json_schemer -v "~> 2.5" --no-document
           ruby spec/integration/schema.rb
+      - name: Exercise installed dashboard in Chrome
+        if: matrix.ruby == '3.4'
+        run: |
+          gem install rackup puma --no-document
+          npm install --prefix "$RUNNER_TEMP/ti-ui" --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+          TI_DEMO_RECORDS=1 threat_intelligence_dashboard >"$RUNNER_TEMP/dashboard.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in {1..60}; do
+            curl -fsS http://127.0.0.1:18781/intel/ >/dev/null 2>&1 && break
+            kill -0 "$server" || { cat "$RUNNER_TEMP/dashboard.log"; exit 1; }
+            sleep 1
+          done
+          NODE_PATH="$RUNNER_TEMP/ti-ui/node_modules" CHROME_BIN="$(command -v google-chrome)" node spec/integration/dashboard.cjs
       - name: Check PostgreSQL feed replacement and concurrent readers
         if: matrix.ruby == '3.4'
         run: |
@@ -178,7 +196,7 @@ jobs:
             pkg/api.tar.gz
 
   draft_release:
-    if: github.event_name == 'workflow_dispatch' && inputs.draft_release && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && (inputs.draft_release || inputs.publish_release) && github.ref == 'refs/heads/main'
     needs: prepare
     runs-on: ubuntu-latest
     permissions:
@@ -188,7 +206,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Create a draft from this run's verified package
+      - name: Create a release from this run's verified package
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_RELEASE: ${{ inputs.publish_release }}
+          DRAFT_RELEASE: ${{ inputs.draft_release }}
         run: bash bin/draft_release

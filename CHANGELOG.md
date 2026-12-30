@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-30
+
+- Unify web privacy defaults and ship the operations dashboard with role-aware analytics, feed and job status, audit history and a documented migration path from 3.x. Core Ruby and the original Rack API remain supported.
+
 ## [3.9.0] - 2026-12-30
 
 - Stream ECS and OCSF mappings, archive redacted events via an S3-compatible client and prepare allowlisted notifications. Add a loopback Compose API and Grafana example.

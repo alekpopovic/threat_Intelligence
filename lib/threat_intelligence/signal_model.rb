@@ -45,6 +45,7 @@ module ThreatIntelligence
       1.0 / (1 + Math.exp(-odds))
     end
 
+    # Export model coefficients for signed JSON snapshots.
     def parameters
       { version: version, prior: @prior, threshold: @threshold, sample_counts: @sample_counts, rates: @rates }
     end

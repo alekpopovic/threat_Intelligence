@@ -36,10 +36,6 @@ module ThreatIntelligence
           .update_all(["used = CASE WHEN minute = ? THEN used + 1 ELSE 1 END, minute = ?", window, window]) == 1
       end
     end
-
-    class Job < ActiveRecord::Base
-      self.table_name = "ti_jobs"
-    end
   end
 
   class HostJob < ActiveJob::Base
@@ -71,17 +67,7 @@ module ThreatIntelligence
       attr_accessor :tenant_settings
 
       def settings_for(store)
-        settings = tenant_settings ? tenant_settings.call(store.organization).dup : Config.new.tap { |c| c.offline = true }
-        settings.activity = store
-        settings.redis_namespace = Digest::SHA256.hexdigest(JSON.generate([settings.redis_namespace, store.organization]))
-        settings.redact_paths = true
-        settings.share_query = settings.share_path = false
-        settings.analysis_timeout ||= 10
-        if settings.storage == :sqlite
-          settings.storage = :sqlite_readonly
-          settings.local_feeds = []
-        end
-        settings
+        store.settings(tenant_settings)
       end
 
       def specification

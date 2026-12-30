@@ -57,6 +57,9 @@ async function exercise() {
     assert(!(await page.content()).includes("SECRET"));
     await page.keyboard.press("Escape");
     if (await page.locator('[data-nav="alert"]').count()) {
+      await page.click('[data-nav="insights"]');
+      await page.waitForSelector('#insights h2:text("Indicator types")');
+      await capture("analytics");
       await page.click('[data-nav="alert"]');
       await page.waitForSelector(".case");
       await capture("alerts");
@@ -70,6 +73,11 @@ async function exercise() {
       await page.waitForSelector('#title:text("Incidents")');
       await page.waitForSelector('.case:has-text("New")');
     }
+    await page.click("#open");
+    await page.check("#batch");
+    await page.fill("#targets", "example.org\nAS64500");
+    await page.click("#form button");
+    await page.waitForSelector('#detailTitle:text("Batch results")');
     assert.deepEqual(errors, []);
     console.log("Dashboard navigation, filters, export, redaction and analysis passed.");
   } finally {

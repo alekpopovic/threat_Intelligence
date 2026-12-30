@@ -14,10 +14,22 @@ awk -v section="[$version]" '
 ' CHANGELOG.md > "$dir/notes.md"
 grep -q '[^[:space:]]' "$dir/notes.md"
 
+if git ls-remote --exit-code --refs origin "refs/tags/v$version"; then
+  echo "Refusing to reuse an existing release tag" >&2
+  exit 1
+else
+  [[ $? == 2 ]]
+fi
 gh run download "$GITHUB_RUN_ID" --name "threat-intelligence-$GITHUB_SHA" --dir "$dir/pkg"
 cd "$dir/pkg"
 assets=("threat_Intelligence-$version.gem" sbom.cdx.json api.tar.gz)
 sha256sum "${assets[@]}" | diff -u SHA256SUMS -
+options=(--draft)
+if [[ "${PUBLISH_RELEASE:-false}" == true ]]; then
+  [[ "${DRAFT_RELEASE:-false}" != true ]] || { echo "Choose publication or draft" >&2; exit 1; }
+  [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+  options=(--latest)
+fi
 gh release create "v$version" "${assets[@]}" SHA256SUMS \
-  --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+  --repo "$GITHUB_REPOSITORY" "${options[@]}" --target "$GITHUB_SHA" \
   --title "ThreatIntelligence $version" --notes-file "$dir/notes.md"

@@ -208,3 +208,12 @@ dt{color:var(--muted);flex-shrink:0}dd{text-align:right;margin:0}
 #updateCase select,#updateCase input{width:100%;padding:9px;height:40px}
 nav .section{display:block;margin:22px 14px 8px}
 @media(max-width:600px){.case{grid-template-columns:75px 1fr 1fr;gap:8px;font-size:12px;padding:14px 10px}.case .ico{display:none}}
+#insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));align-items:start;gap:18px}
+#insights article{padding:20px}
+#insights h2{margin-bottom:16px}
+#insights p,.metric{font-size:13px;color:var(--muted)}
+.metric{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);gap:16px;overflow-wrap:anywhere}
+.metric strong{color:var(--text);text-align:right}
+#insights article:has(.metric:nth-child(10)){grid-column:1/-1;max-height:400px;overflow:auto}
+#role{padding:0 14px;color:#9db7ca}
+nav a.selected{background:#16403f;color:#69ecd2}
