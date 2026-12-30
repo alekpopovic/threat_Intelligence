@@ -76,6 +76,9 @@ jobs:
       - name: Check classifier regression budgets
         if: matrix.ruby == '4.1.0'
         run: bundle exec ruby benchmark/quality.rb
+      - name: Check service stability
+        if: matrix.ruby == '4.1.0'
+        run: bundle exec ruby benchmark/soak.rb 5
       - name: Check offline performance budgets
         if: matrix.ruby == '4.1.0'
         run: bundle exec ruby benchmark/performance.rb
