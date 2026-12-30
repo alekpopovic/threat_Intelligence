@@ -36,14 +36,15 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.4'
-      - name: Publish exact release assets and verify registry downloads
+      - name: Publish verified release payloads and verify registry downloads
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_DATE_EPOCH: "946684800"
           RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: ruby bin/github_packages.rb
       - name: Report package association and access
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api users/alekpopovic/packages/rubygems/threat_Intelligence \
+          gh api users/alekpopovic/packages/rubygems/threat_intelligence \
             --jq '{name,html_url,visibility,version_count,repository:.repository.full_name}'

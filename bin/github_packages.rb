@@ -5,8 +5,9 @@ require "json"
 require "open3"
 require "rubygems/package"
 require "tmpdir"
+require_relative "registry_gem"
 
-# Copy verified release assets without rebuilding or running historical code.
+# Publish only verified release payloads. Never execute historical code.
 class GitHubPackages
   REPO = "alekpopovic/threat_Intelligence"
   NAME = "threat_Intelligence"
@@ -61,7 +62,8 @@ class GitHubPackages
     tag = release.fetch("tag")
     name = "#{NAME}-#{tag.delete_prefix("v")}.gem"
     command("gh", "release", "download", tag, "--repo", REPO, "--dir", dir, "--pattern", name, "--pattern", "SHA256SUMS")
-    gem = verify(release, dir)
+    gem = RegistryGem.new.build(verify(release, dir), dir)
+    puts "#{Digest::SHA256.file(gem).hexdigest}  #{File.basename(gem)}"
     if present?(gem)
       puts "#{tag} already published and identical"
       return
