@@ -59,7 +59,7 @@ module ThreatIntelligence
           threat_intelligence feeds list | feeds validate FILE | feeds stats [FILE]
           threat_intelligence config init [PATH] | providers health | benchmark --iterations N
           Options: --profile balanced|strict|conservative --fail-on-review --config PATH --quiet
-                   --resume --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
+                   --resume --eta --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
                    --feed PATH --provider-concurrency N
           Options: --offline --redact-paths --no-share-path --verbose --concurrency N --output NEW_FILE
                    --format #{ReportGenerator::FORMATS.join("|")}
@@ -106,6 +106,7 @@ module ThreatIntelligence
           parser.on("--quiet") { options[:quiet] = true }
           parser.on("--explain") { options[:explain] = true }
           parser.on("--timeout SECONDS", Float) { |n| config.analysis_timeout = n }
+          parser.on("--eta") { options[:eta] = true }
           parser.on("--progress") { options[:progress] = true }
           parser.on("--provider-concurrency N", Integer) { |n| config.provider_concurrency = n }
           parser.on("--fail-on LEVEL", LEVELS) { |level| options[:threshold] = LEVELS.index(level) }
@@ -124,6 +125,16 @@ module ThreatIntelligence
         raise ArgumentError if !file && (args.empty? || (command == "check" && args.size != 1))
 
         input = file == "-" ? $stdin : File.open(file, "r") if file
+        if options[:eta]
+          raise ArgumentError if file == "-" || command != "bulk"
+          options[:total] = if file&.end_with?(".csv")
+            CSV.foreach(file, headers: true).count
+          elsif file
+            File.foreach(file).count { |line| !line.strip.empty? }
+          else
+            args.size
+          end
+        end
         targets = if file&.end_with?(".csv")
           CSV.new(input, headers: true).lazy.map { |row| row.fetch("target") { raise ArgumentError } }
         elsif input
@@ -165,8 +176,15 @@ module ThreatIntelligence
         count = 0
         threshold_hit = false
         review = false
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        prior = options[:resume] ? io.count : 0
         checked = stream.lazy.map do |result|
           count += 1
+          if options[:eta] && !options[:quiet] && count > prior && (count == prior + 1 || (count % 100).zero? || count == options[:total])
+            elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+            remaining = [options[:total] - count, 0].max
+            warn "Processed #{count}/#{options[:total]} | ETA #{(elapsed * remaining / (count - prior)).ceil}s"
+          end
           review ||= result.requires_review?
           code = 2 if result[:status] == "failed" && code.zero?
           code = 1 if result[:error] && result[:error_type] != "WorkerError"

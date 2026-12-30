@@ -143,3 +143,10 @@ RSpec.describe("Resumable JSONL") do
     end
   end
 end
+
+RSpec.describe("Time estimates") do
+  it "keeps ETA on stderr and ends at zero" do
+    expect { ThreatIntelligence::CLI.run(%w[bulk ::1 AS99 --eta --offline]) }
+      .to output(/total_analyzed/).to_stdout.and(output(/2\/2 .*ETA 0s/).to_stderr)
+  end
+end

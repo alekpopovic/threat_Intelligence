@@ -8,6 +8,8 @@ module ThreatIntelligence
       @count = 0
       journal = "#{path}.resume"
       existing = File.exist?(journal)
+      raise ArgumentError if !existing && File.exist?(path)
+
       mode = existing ? "r+b" : "w+xb"
       @log = File.open(journal, mode, 0o600)
       raise ArgumentError unless @log.flock(File::LOCK_EX | File::LOCK_NB)
