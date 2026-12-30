@@ -197,7 +197,7 @@ module ThreatIntelligence
   end
 
   class Metrics
-    def initialize: (?io: untyped, ?tracer: untyped, ?notifications: untyped, ?histogram: untyped) -> void
+    def initialize: (?io: untyped, ?tracer: untyped, ?notifications: untyped, ?histogram: untyped, ?max_series: Integer) -> void
     def call: (data) -> untyped
     def prometheus: () -> String
   end

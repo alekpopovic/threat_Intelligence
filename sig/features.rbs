@@ -1,6 +1,9 @@
 module ThreatIntelligence
   class AuditLog
-    def initialize: (untyped) -> void
+    attr_reader head: String
+    def initialize: (untyped, ?key: String?, ?head: String) -> void
+    def inspect: () -> String
+    def self.verify: (untyped, key: String, expected_head: String, ?initial: String) -> bool
     def record: (Result) -> void
   end
 

@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-30
+
+- Bound telemetry series and attributes. Add optional chained authentication for audit streams, with explicit verification and external head checkpoints.
+
 ## [2.7.0] - 2026-12-30
 
 - Optionally reuse successful results across bounded batches. Add Redis multi-read and pipelined writes. Track GC work and allocations in soak measurements.

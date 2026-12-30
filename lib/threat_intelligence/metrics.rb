@@ -6,7 +6,11 @@ module ThreatIntelligence
     # Upper latency bounds in seconds.
     BUCKETS = [0.01, 0.05, 0.1, 0.5, 1, 5, 10, 30].freeze
 
-    def initialize(io: nil, tracer: nil, notifications: nil, histogram: nil)
+    def initialize(io: nil, tracer: nil, notifications: nil, histogram: nil, max_series: 256)
+      raise ArgumentError unless max_series.is_a?(Integer) && max_series.between?(1, 10_000)
+
+      @max_series = max_series
+      @series = Set.new
       @instrument = histogram
       @windows = Hash.new
       @io = io
@@ -24,7 +28,16 @@ module ThreatIntelligence
       provider = event.fetch(:provider)
       return unless name.to_s.match?(/\A[a-z_][a-z_0-9]*\z/) && provider.to_s.match?(/\A[a-zA-Z0-9_-]+\z/)
 
+      return if name.to_s.bytesize > 64 || provider.to_s.bytesize > 64
+
+      event = event.slice(:event, :provider, :seconds, :delay, :queue_size, :active_workers, :circuit_open)
+      return unless event.except(:event, :provider).values.all? { |n| n.is_a?(Numeric) && n.real? && n.finite? && n >= 0 }
+
       @mutex.synchronize do
+        pair = [name, provider]
+        return if @series.size >= @max_series && !@series.include?(pair)
+
+        @series << pair
         @counters[[name, provider]] += 1
         if event[:seconds]
           duration = event[:seconds]

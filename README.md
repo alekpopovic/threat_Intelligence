@@ -542,3 +542,9 @@ Use `:elastic` or `:opensearch` with an index-specific bulk endpoint, `:splunk` 
 ### Batch reuse
 
 `config.bulk_cache_size` (also YAML) defaults to zero. Set 1–10,000 to retain that many successful results across batches of one enumeration. Exact repeated inputs reuse the original timestamp, decision, audit and history entry. Copies remain independently mutable. The cache lasts until eviction or end of enumeration. Leave disabled for changing feeds, long-running streams or per-occurrence accounting. Applications with Redis can use `Cache#get_many` and `Cache#set_many` for ordered reads and pipelined writes. The soak benchmark reports allocations and GC milliseconds.
+
+### Monitoring and audit integrity
+
+`Metrics.new(max_series: 256)` bounds event/provider pairs and forwards only the event identity, numeric durations, delays and worker gauges. Use stable labels. New series are dropped at the limit.
+
+For authenticated JSONL use `AuditLog.new(io, key: key)` with a secret of at least 32 bytes from your secret manager. Use a single writer per stream. Flush the file and save `log.head` in separate trusted storage. Verify from the beginning with `AuditLog.verify(io, key: key, expected_head: saved_head)` and resume appending only after verification using `head: saved_head`. Use separate streams for rotated keys. Authentication does not encrypt data. Restrict read access to the log and the checkpoint.

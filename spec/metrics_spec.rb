@@ -74,3 +74,32 @@ RSpec.describe("Latency monitoring") do
     end
   end
 end
+
+RSpec.describe("Bounded telemetry") do
+  it "omits arbitrary attributes, invalid durations and series above capacity" do
+    io = StringIO.new
+    metrics = ThreatIntelligence::Metrics.new(io: io, max_series: 1)
+    2.times { metrics.call(event: :analysis, provider: :service, target: "PRIVATE", seconds: 0.1) }
+    metrics.call(event: :other, provider: :new)
+    metrics.call(event: :analysis, provider: :service, seconds: Float::NAN)
+    expect(io.string.lines.size).to eq(2)
+    expect(io.string).not_to include("PRIVATE")
+    expect(metrics.prometheus).not_to include("other")
+  end
+end
+
+RSpec.describe(ThreatIntelligence::AuditLog) do
+  it "verifies an anchored sequence and rejects modifications, reordering and truncation" do
+    key = "k" * 32
+    io = StringIO.new
+    log = described_class.new(io, key: key)
+    expect(log.inspect).not_to include(key)
+    expect { described_class.new(io, key: "bad") }.to raise_error(ArgumentError)
+    ["allow", "block"].each { |policy| log.record(ThreatIntelligence::Result.new(policy: policy)) }
+    check = ->(data) { described_class.verify(StringIO.new(data), key: key, expected_head: log.head) }
+    expect(check.call(io.string)).to be(true)
+    [io.string.reverse, io.string.lines.reverse.join, io.string.lines.first, "[]", io.string.sub("malicious", "unknown")].each do |data|
+      expect(check.call(data)).to be(false)
+    end
+  end
+end
