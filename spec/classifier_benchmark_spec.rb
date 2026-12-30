@@ -114,3 +114,19 @@ RSpec.describe(PhiUSIIL) do
     end
   end
 end
+
+RSpec.describe("Independent classifier measurements") do
+  it "balances both cohort counts against the original class sizes including parse failures" do
+    history = JSON.parse(File.read(File.expand_path("../benchmark/results.json", __dir__)))
+    history.each_value do |sets|
+      next unless sets.key?("phiusiil_holdout")
+
+      total = sets.fetch("phiusiil")
+      total.each do |key, value|
+        expect(sets.fetch("phiusiil_holdout").fetch(key) + sets.fetch("phiusiil_development").fetch(key)).to eq(value)
+      end
+      expect(total.values_at("tp", "fn", "rejected_phishing").sum).to eq(100_945)
+      expect(total.values_at("tn", "fp", "rejected_legitimate").sum).to eq(134_850)
+    end
+  end
+end
