@@ -96,3 +96,15 @@ RSpec.describe("Feed checksums") do
     end
   end
 end
+
+RSpec.describe("Indicator attribution") do
+  it "retains independent origins of overlapping evidence without publishing filenames" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "private.csv")
+      File.write(path, "type,value,source,reputation_score\nip,192.0.2.2,a,10\ncidr,192.0.2.0/24,b,20\n")
+      row = ThreatIntelligence::LocalFeed.new([path]).lookup(:ip, "192.0.2.2")
+      expect(row[:provenance].map { |r| r.values_at(:source, :reputation_score) }).to contain_exactly(["a", 10], ["b", 20])
+      expect(row.to_json).not_to include(path)
+    end
+  end
+end

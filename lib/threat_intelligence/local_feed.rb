@@ -33,6 +33,7 @@ module ThreatIntelligence
       return if active.empty?
 
       { matched: true, reputation_score: active.map { |e| e[:score] }.min,
+        provenance: active.map { |entry| { source: entry[:source].dup, reputation_score: entry[:score], expires_at: entry[:expires_at] } }.uniq,
         sources: active.map { |e| e[:source].dup }.uniq }
     end
 
