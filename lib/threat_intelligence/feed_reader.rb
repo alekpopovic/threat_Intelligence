@@ -37,6 +37,8 @@ module ThreatIntelligence
       raise ArgumentError, "Invalid local feed number #{index + 1}", cause: nil
     end
 
+    public
+
     def parse(row, index)
       raise ArgumentError unless row.is_a?(Hash)
 
@@ -56,6 +58,8 @@ module ThreatIntelligence
       entry = { source: source, score: raw.to_i, expires_at: expiry && Time.iso8601(expiry).to_i }
       [key, entry]
     end
+
+    private
 
     def normalize(type, value)
       case type
