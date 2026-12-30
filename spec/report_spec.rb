@@ -112,3 +112,29 @@ RSpec.describe("Markdown reports") do
     expect(text).not_to(include("[link]"))
   end
 end
+
+RSpec.describe(ThreatIntelligence::ReportComparison) do
+  it "reports changes, additions and removals, keeping repeated occurrences" do
+    config = ThreatIntelligence::Config.new
+    config.offline = true
+    generator = ThreatIntelligence::ReportGenerator.new
+    before = ThreatIntelligence.analyze("example.test", config: config)
+    config.blocklist = ["example.test"]
+    after = ThreatIntelligence.analyze("example.test", config: config)
+    rows = [after, after, ThreatIntelligence.analyze("AS99", config: config)]
+    left = JSON.parse(generator.generate(before))
+    right = JSON.parse(generator.generate(rows))
+    expect(subject.compare(left, left)).to be_empty
+    expect(subject.compare(left, right).map { |r| r[:after].size }).to eq([2, 1])
+    expect(subject.compare(right, left).last[:after]).to be_empty
+    expect { subject.compare({}, right) }.to raise_error(ArgumentError)
+    Dir.mktmpdir do |dir|
+      paths = [left, right].each_with_index.map do |report, i|
+        path = File.join(dir, "#{i}.json")
+        File.write(path, JSON.generate(report))
+        path
+      end
+      expect { ThreatIntelligence::CLI.run(["compare", *paths]) }.to output(/critical/).to_stdout
+    end
+  end
+end

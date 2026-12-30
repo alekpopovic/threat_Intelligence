@@ -13,6 +13,10 @@ module ThreatIntelligence
         original = args.dup
         load_settings(config, args)
         case command
+        when "compare"
+          raise ArgumentError unless args.size == 2
+
+          puts JSON.pretty_generate(ReportComparison.new.compare(*args.map { |path| JSON.parse(File.read(path)) }))
         when "completion" then completion(args)
         when "help", "--help", "-h" then puts usage
         when "version", "--version", "-v" then puts VERSION
@@ -43,7 +47,7 @@ module ThreatIntelligence
           warn usage
           exit(1)
         end
-      rescue Psych::Exception, OptionParser::ParseError, ArgumentError, CSV::MalformedCSVError, SystemCallError, Redis::BaseError => e
+      rescue JSON::ParserError, Psych::Exception, OptionParser::ParseError, ArgumentError, CSV::MalformedCSVError, SystemCallError, Redis::BaseError => e
         warn "Unable to complete command (#{e.class}). See threat_intelligence --help."
         exit(1)
       end
@@ -52,6 +56,7 @@ module ThreatIntelligence
 
       def usage
         <<~USAGE
+          threat_intelligence compare OLD.json NEW.json
           threat_intelligence completion bash|zsh|fish
           threat_intelligence check TARGET [options]
           threat_intelligence bulk TARGET... | --file INPUT [options]
