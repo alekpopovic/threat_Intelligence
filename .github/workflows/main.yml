@@ -39,7 +39,7 @@ jobs:
         if: matrix.ruby == '4.1.0'
         id: version
         run: ruby -e 'puts "preview=#{RUBY_PATCHLEVEL.negative?}"' >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         if: steps.version.outputs.preview == 'true'
         id: stable
         with:
