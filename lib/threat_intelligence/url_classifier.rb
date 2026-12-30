@@ -20,7 +20,7 @@ module ThreatIntelligence
       keyword = /\b(phish|phishing|hack|crack|virus|malware|trojan)\b/i
       path = URI::DEFAULT_PARSER.unescape(uri.path).scrub
       if host.match?(keyword) || path.match?(keyword)
-        educational = !host.match?(keyword) && path.match?(%r{\A/(?:training|workshops?|tutorials?|courses?|articles|library|docs|education|help|reference|guides|learn)/}i)
+        educational = !host.match?(keyword) && educational_path?(path)
         signals["Suspicious keywords"] = educational ? 10 : 25
       end
       signals["Non-standard port"] = 10 unless [80, 443].include?(uri.port)
@@ -53,6 +53,14 @@ module ThreatIntelligence
     end
 
     private
+
+    def educational_path?(path)
+      parts = path.downcase.split("/").reject(&:empty?)
+      parts.shift if parts.first&.match?(/\A[a-z]{2}(?:-[a-z]{2})?\z/)
+      return false unless parts.size >= 2 && parts.first.match?(/\A(?:training|workshops?|tutorials?|courses?|articles|library|docs|education|help|reference|guides|learn|lessons?|glossary)\z/)
+
+      parts.none? { |part| part.match?(/\A(?:download|login|signin|password|verify|\.\.)\z|\.(?:exe|msi|scr|bat|zip)\z/) }
+    end
 
     def unicode_label(label)
       return label.downcase if label.ascii_only? && !label.start_with?("xn--")

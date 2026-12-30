@@ -66,3 +66,13 @@ RSpec.describe("Training paths") do
     expect(client.classify("https://192.0.2.1/training/virus")[:classification]).to eq("suspicious")
   end
 end
+
+RSpec.describe("Localized learning pages") do
+  it "recognizes locales without suppressing executable downloads or login prompts" do
+    client = ThreatIntelligence::URLClassifier.new
+    expect(client.classify("https://example.test/sr-RS/lessons/phishing")[:risk_score]).to eq(10)
+    %w[docs/phishing/login docs/virus.exe docs/%2e%2e/virus].each do |path|
+      expect(client.classify("https://example.test/#{path}")[:risk_score]).to eq(25)
+    end
+  end
+end
