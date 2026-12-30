@@ -21,6 +21,8 @@
   const label = r => (r.indicator_type === 'asn' ? 'AS' : '') + (r.target || 'Invalid input');
   let data = {rows:[], providers:{}}, rangeRows = [], filtered = [], page = 0, section = 'overview', sort = 'time', direction = -1;
   let bins = [], loading = false;
+  const role = document.body.dataset.role;
+  if (role==='viewer') { $('open').hidden=true; $('export').hidden=true; }
   const remote = document.body.dataset.query;
   let revision = 0, timer;
   async function post(url, payload) {
@@ -189,6 +191,7 @@
   }
 
   function details(title, html) {
+    $('detailBody').removeAttribute('data-uid');
     $('detailTitle').textContent = title;
     $('detailBody').innerHTML = html;
     $('detail').showModal();
@@ -262,6 +265,11 @@
         <p role="alert"></p><button class="primary">Save changes</button></form>
         <h3>Notes</h3><div class="timeline">${timeline(info.notes)||'No notes yet'}</div>
         <h3>Activity</h3><div class="timeline">${timeline(info.events)}</div>`);
+      if (role==='viewer') $('updateCase').hidden=true;
+      if (role==='analyst') {
+        for (const name of ['owner','due_at','priority','promote']) $('updateCase').elements[name].disabled=true;
+        $('updateCase').querySelector('option[value="suppressed"]').disabled=true;
+      }
       $('updateCase').onsubmit=async e=>{
         e.preventDefault();
         const form=e.currentTarget, values=Object.fromEntries(new FormData(form));

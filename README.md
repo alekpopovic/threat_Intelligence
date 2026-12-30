@@ -667,3 +667,29 @@ false-positive decisions persist until explicitly changed. A stale edit
 returns HTTP 409. Schedule `store.escalate!` to raise overdue open records to
 critical priority once per deadline. Protect notes like any other internal
 ticket data. Their contents are stored verbatim.
+
+### Authorization and organizations
+
+The single-workspace callback may return `true` to grant full access.
+For multiple organizations require the records adapter and return a trusted
+identity from your host's existing session and policy checks. For example,
+
+```ruby
+ThreatIntelligence::Engine.access = lambda do |request|
+  user = request.env["warden"]&.user
+  next false unless user&.can_review_intelligence?
+
+  { actor: user.id.to_s, organization: user.organization_id.to_s, role: user.intelligence_role }
+end
+```
+
+Use stable internal IDs. Viewer accounts can read activity and cases. Analysts
+can analyze indicators, add notes and change ordinary statuses. Managers can
+also assign owners, change priority and deadlines, suppress alerts and create
+related cases. Administrators have full access. Account management remains
+in the host. Never derive roles or organizations from client headers or form data.
+Identity-based access uses separate Active Record scopes and isolated cache
+namespaces. It defaults to offline analysis. To enable custom policies provide
+`Engine.tenant_settings = ->(org) { configurations.fetch(org) }`. Use dedicated
+feed stores, credentials, history, metrics and audit destinations for each
+organization. The host controls those integrations.

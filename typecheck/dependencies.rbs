@@ -93,8 +93,10 @@ module Rails
 end
 module ThreatIntelligence
   class Engine < Rails::Engine
-    def self.access: () -> ^(untyped) -> bool
-    def self.access=: (^(untyped) -> bool) -> untyped
+    def self.tenant_settings: () -> untyped
+    def self.tenant_settings=: (untyped) -> untyped
+    def self.access: () -> ^(untyped) -> (bool | data)
+    def self.access=: (^(untyped) -> (bool | data)) -> untyped
     def self.settings: () -> Config
     def self.settings=: (Config) -> Config
     def self.demo: () -> bool

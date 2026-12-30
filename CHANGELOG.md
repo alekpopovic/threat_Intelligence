@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-30
+
+- Resolve organization, actor and role from the host policy. Authorize every action server-side and separate per-organization provider cache namespaces.
+
 ## [3.3.0] - 2026-12-30
 
 - Deduplicate alerts by indicator, manage incidents and investigations with notes, assignments, optimistic locking, audit events and deadline escalation.

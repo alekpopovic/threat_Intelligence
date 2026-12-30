@@ -58,3 +58,22 @@ RSpec.describe("Observation consistency") do
     sink&.close
   end
 end
+
+RSpec.describe("Adapter failure isolation") do
+  it "withholds data that a provider cannot serialize" do
+    response = { reputation_score: 20 }
+    def response.to_json(*)
+      raise "private"
+    end
+    expect(ThreatIntelligence::Evidence.sanitize(response, 1024)).to include(error_type: "InvalidResponseError")
+  end
+
+  it "honors the wait returned by a distributed quota store" do
+    redis = double("redis")
+    allow(Redis).to receive(:new).and_return(redis)
+    allow(redis).to receive(:eval).and_return(125, 0)
+    limiter = ThreatIntelligence::DistributedLimiter.new("redis://localhost", :example, 1)
+    expect(limiter).to receive(:sleep).with(0.125)
+    limiter.wait_if_needed
+  end
+end

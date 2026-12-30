@@ -10,7 +10,7 @@ module ThreatIntelligence
     isolate_namespace ThreatIntelligence
 
     class << self
-      attr_accessor :access, :settings, :demo
+      attr_accessor :access, :settings, :demo, :tenant_settings
     end
 
     self.access = ->(_request) { false }

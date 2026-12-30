@@ -127,6 +127,7 @@ jobs:
           gem install sqlite3 -v "~> 2.0" --no-document
           ruby spec/integration/sqlite.rb
           ruby spec/integration/records.rb
+          ruby spec/integration/tenancy.rb
           gem install json_schemer -v "~> 2.5" --no-document
           ruby spec/integration/schema.rb
       - name: Check PostgreSQL feed replacement and concurrent readers

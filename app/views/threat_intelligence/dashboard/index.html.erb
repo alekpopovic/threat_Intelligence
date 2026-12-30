@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="<%= style_path %>">
   <script defer src="<%= script_path %>"></script>
 </head>
-<body data-cases="<%= cases_path %>" data-change="<%= change_path %>" data-query="<%= query_path if @persistent %>" data-activity="<%= activity_path %>" data-analyze="<%= analyze_path %>">
+<body data-role="<%= @role %>" data-cases="<%= cases_path %>" data-change="<%= change_path %>" data-query="<%= query_path if @persistent %>" data-activity="<%= activity_path %>" data-analyze="<%= analyze_path %>">
   <% icons = {
     "overview"=>"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
     "list"=>"M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5",
