@@ -16,6 +16,7 @@ module ThreatIntelligence
           RateLimiter.new(limit)
         end
         @ttl = options.fetch(:cache_ttl, config.cache_ttl)
+        @negative_ttl = options.fetch(:negative_cache_ttl, @ttl)
         @timeout = options.fetch(:timeout, config.timeout)
         @pool = ConnectionPool.new(size: 5, timeout: @timeout) { {} }
         @failures = Concurrent::AtomicFixnum.new
@@ -37,14 +38,14 @@ module ThreatIntelligence
         when :virustotal then @config.virustotal_api_key
         when :abuseipdb then @config.abuseipdb_api_key
         end
-        cache_key = "#{@config.cache_prefix}#{Digest::SHA256.hexdigest(["verified", identity, cache_key].to_json)}"
+        cache_key = "#{@config.cache_prefix}#{Digest::SHA256.hexdigest(["verified", identity, cache_key, @negative_ttl == @ttl ? nil : @negative_ttl].compact.to_json)}"
         @locks[cache_key.hash % @locks.size].synchronize do
           cached = @cache.get(cache_key)
           observe(cached.is_a?(Hash) ? :cache_hit : :cache_miss)
           return cached if cached.is_a?(Hash)
 
           result = yield
-          ttl = result.delete(:cache_duration) || @ttl
+          ttl = result.delete(:cache_duration) || (result[:matched] == false ? @negative_ttl : @ttl)
           @cache.set(cache_key, result, ttl: ttl) unless result[:error]
           result
         end

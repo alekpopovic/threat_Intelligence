@@ -66,3 +66,20 @@ RSpec.describe("Reusable sessions") do
     expect(request).to(have_been_requested.once)
   end
 end
+
+RSpec.describe("Negative cache policy") do
+  it "does not reuse an explicit miss at zero TTL and preserves provider-mandated cache durations" do
+    config = ThreatIntelligence::Config.new
+    config.cache_store = :memory
+    config.provider_options[:fixture] = { negative_cache_ttl: 0 }
+    client = ThreatIntelligence::Clients::BaseAPI.new(config: config, provider: :fixture)
+    client.send(:fetch_with_cache, "item") { { matched: false } }
+    result = client.send(:fetch_with_cache, "item") { { matched: false, cache_duration: 30, fresh: true } }
+    expect(result[:fresh]).to be(true)
+    expect(client.send(:fetch_with_cache, "item") { raise "unexpected" }).to eq(result)
+    config.provider_options[:fixture][:negative_cache_ttl] = -1
+    expect { config.validate! }.to raise_error(ArgumentError)
+  ensure
+    client&.close
+  end
+end
