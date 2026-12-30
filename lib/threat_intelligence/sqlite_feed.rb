@@ -36,6 +36,27 @@ module ThreatIntelligence
       count
     end
 
+    def update(add: [], remove: [])
+      changed = 0
+      @mutex.synchronize do
+        @db.transaction do
+          FeedReader.new(remove).each do |type, key, record|
+            key = "#{key}/#{key.prefix}" if type == :cidr
+            @db.execute("DELETE FROM ti_entries_v1 WHERE kind=? AND literal=? AND source=?", [type.to_s, key, record[:source]])
+            changed += @db.changes
+          end
+          @db.prepare("INSERT OR IGNORE INTO ti_entries_v1 VALUES (?, ?, ?, ?, ?)") do |statement|
+            FeedReader.new(add).each do |type, key, record|
+              key = "#{key}/#{key.prefix}" if type == :cidr
+              statement.execute!(type.to_s, key, record[:source], record[:score], record[:expires_at])
+              changed += @db.changes
+            end
+          end
+        end
+      end
+      changed
+    end
+
     def lookup(type, value)
       sql = "SELECT source, score, expiry FROM ti_entries_v1 WHERE (kind = ? AND literal = ?)"
       params = [type.to_s, value]

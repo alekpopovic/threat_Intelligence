@@ -62,3 +62,26 @@ RSpec.describe("SQLite streaming") do
     end
   end
 end
+
+RSpec.describe("Incremental feed changes") do
+  it "removes only the requested source, ignores duplicates and rolls back a failed batch" do
+    Dir.mktmpdir do |dir|
+      config = ThreatIntelligence::Config.new
+      config.offline = true
+      config.storage = :sqlite
+      config.database_path = ":memory:"
+      path = File.join(dir, "delta.csv")
+      header = "type,value,source\n"
+      entry = "cidr,192.0.2.0/24,"
+      File.write(path, header + entry + "a\n" + entry + "b\n")
+      ThreatIntelligence.with_service(config: config) do |service|
+        expect(service.update_local_feeds!(add: [path])).to eq(2)
+        expect(service.update_local_feeds!(add: [path])).to eq(0)
+        File.write(path, header + entry + "a\n")
+        expect { service.update_local_feeds!(remove: [path], add: ["bad.ext"]) }.to raise_error(ArgumentError)
+        expect(service.update_local_feeds!(remove: [path])).to eq(1)
+        expect(service.analyze("192.0.2.9").providers.dig(:local_feed, :sources)).to eq(["b"])
+      end
+    end
+  end
+end

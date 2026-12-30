@@ -52,6 +52,15 @@ module ThreatIntelligence
       end
     end
 
+    def update_local_feeds!(add: [], remove: [])
+      @reload_lock.synchronize do
+        store = @local_feed.get
+        raise ArgumentError, "Incremental imports require SQLite" unless store.is_a?(SQLiteFeed)
+
+        store.update(add: add, remove: remove)
+      end
+    end
+
     def close
       @executor&.shutdown
       @executor&.wait_for_termination
