@@ -316,8 +316,8 @@ module ThreatIntelligence
     def initialize: (endpoint: String, format: Symbol, token: String, ?config: Config, ?failures: untyped) -> void
     def deliver: (Enumerable[data], ?batch_size: Integer, ?max_bytes: Integer) -> Integer
     private
-    def payload: (Array[data]) -> String
-    def transmit: (String) -> void
+    def payload: (Array[data]) -> [String, String]
+    def transmit: (String, String) -> void
   end
 end
 

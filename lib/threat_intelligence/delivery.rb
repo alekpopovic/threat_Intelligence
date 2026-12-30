@@ -25,10 +25,10 @@ module ThreatIntelligence
 
       sent = 0
       rows.each_slice(batch_size) do |batch|
-        body = payload(batch)
+        body, key = payload(batch)
         raise ArgumentError, "Batch too large" if body.bytesize > max_bytes
 
-        transmit(body)
+        transmit(body, key)
         sent += batch.size
       rescue StandardError => e
         @failure_log&.puts(JSON.generate(offset: sent, count: batch.size, error: e.class.name))
@@ -48,20 +48,24 @@ module ThreatIntelligence
         end
         fields
       end
-      return JSON.generate(records) unless @bulk || @format == :splunk
+      ids = records.map do |fields|
+        Digest::SHA256.hexdigest(JSON.generate(fields[:analysis_id] || fields.reject { |k, _| k == :exported_at }))
+      end
+      key = Digest::SHA256.hexdigest(ids.join)
+      return [JSON.generate(records), key] unless @bulk || @format == :splunk
 
-      records.map do |fields|
+      body = records.zip(ids).map do |fields, id|
         if @bulk
-          id = Digest::SHA256.hexdigest(JSON.generate(fields))
           JSON.generate(index: { _id: id }) + "\n" + JSON.generate(fields) + "\n"
         else
           JSON.generate(sourcetype: "threat_intelligence", event: fields) + "\n"
         end
       end.join
+      [body, key]
     end
 
-    def transmit(body)
-      headers = @headers.merge("Idempotency-Key" => Digest::SHA256.hexdigest(body))
+    def transmit(body, key)
+      headers = @headers.merge("Idempotency-Key" => key)
       attempts = 0
       loop do
         code, delay, response = exchange(@endpoint, headers, body)

@@ -11,12 +11,12 @@ module ThreatIntelligence
     end
 
     # Evaluate a fixed set of provider responses using a shared timestamp across profiles.
-    def compare(providers, profiles: Config::PROFILES.keys)
+    def compare(providers, type: nil, profiles: Config::PROFILES.keys)
       now = Time.now.to_i
       profiles.to_h do |name|
         config = @config.dup
         config.scoring_profile = name
-        [name, self.class.new(config.validate!).evaluate_at(providers, now)]
+        [name, self.class.new(config.validate!).evaluate_at(providers, now, type)]
       end
     end
 

@@ -191,7 +191,7 @@ module ThreatIntelligence
 
   class ScoringEngine
     VERSION: String
-    def compare: (Hash[Symbol, data], ?profiles: Array[Symbol]) -> Hash[Symbol, data]
+    def compare: (Hash[Symbol, data], ?type: Symbol?, ?profiles: Array[Symbol]) -> Hash[Symbol, data]
     def initialize: (Config) -> void
     def evaluate: (Hash[Symbol, data]) -> data
   end

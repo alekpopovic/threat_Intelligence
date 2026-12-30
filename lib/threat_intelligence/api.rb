@@ -8,6 +8,10 @@ module ThreatIntelligence
 
       @token = "Bearer #{token}".freeze
       config = config ? config.dup : Config.new.tap { |c| c.offline = true }
+      if config.storage == :sqlite
+        config.storage = :sqlite_readonly
+        config.local_feeds = []
+      end
       config.redact_paths = true
       config.share_path = config.share_query = false
       config.analysis_timeout ||= 10

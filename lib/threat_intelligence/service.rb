@@ -31,6 +31,14 @@ module ThreatIntelligence
         LocalFeed.new(config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age, public_key: config.feed_public_key, memory_limit: config.import_memory_limit)
       end
       @local_feed = Concurrent::AtomicReference.new(snapshot)
+      if config.history
+        sources = config.provider_options.sort.map do |name, options|
+          [name, options[:weight], options[:reliability], options[:source_group], options.fetch(:reliability_by_type, Hash.new).sort]
+        end
+        @methodology = Digest::SHA256.hexdigest(JSON.generate([sources, config.max_age, config.evidence_half_life,
+          config.feed_checksums.values.sort, config.signal_weights.sort_by { |key, _| key.to_s }, config.expanded_warnings,
+          config.signal_model&.version]))
+      end
       @engine = ScoringEngine.new(config)
       @vt = Clients::VirusTotal.new(config: config)
       @domain_checker = Checkers::DomainReputation.new(vt_client: @vt, config: config)
@@ -44,6 +52,8 @@ module ThreatIntelligence
     def analyze(target)
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       result = finalize(dispatch(target, Deadline.new(@config.analysis_timeout)))
+      result[:analysis_id] = SecureRandom.uuid
+      result[:observed_at] = Time.now.utc.iso8601(6)
       @config.audit_log&.record(result)
       @config.activity&.record(result)
       @config.history&.record(target, result)
@@ -100,6 +110,7 @@ module ThreatIntelligence
       local = @local_feed.get.lookup(type, candidate) unless data[:policy]
       sources[:local_feed] = local if local
       reputation = data[:reputation].merge(@engine.evaluate_for(type, sources))
+      reputation[:methodology] = @methodology if @methodology
       statuses = reputation.fetch(:provider_statuses)
       sources.each do |name, evidence|
         sources[name] = evidence.merge(status: statuses.fetch(name))

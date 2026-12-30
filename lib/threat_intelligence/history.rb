@@ -33,7 +33,7 @@ module ThreatIntelligence
 
       ref = identifier(target)
       score = result[:reputation]
-      context = score.slice(:profile, :thresholds, :minimum_sources, :conflict_threshold, :scoring_version)
+      context = score.slice(:profile, :thresholds, :minimum_sources, :conflict_threshold, :scoring_version, :methodology)
       context[:policy] = result[:policy]
       context[:classifier] = result.dig(:classification, :version)
       context[:providers] = score.fetch(:provider_statuses, Hash.new).keys.map(&:to_s).sort

@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-30
+
+- Preserve typed scoring during profile comparisons, isolate history by weighting settings, open web SQLite feeds read-only and keep observation IDs stable across delivery retries.
+
 ## [3.0.0] - 2026-12-30
 
 - Add an isolated, explicitly mounted Rails Engine, bounded activity storage and an interactive dashboard. Plain Ruby usage remains independent of Rails. See the Rails setup and upgrade guide.

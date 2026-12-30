@@ -45,7 +45,8 @@ module ThreatIntelligence
     def event(row)
       result = Result.new(row)
       kind = [:url, :domain, :ip, :hash, :asn].find { |key| result[key] }
-      { exported_at: Time.now.utc.iso8601, gem_version: VERSION, schema_version: Result::SCHEMA_VERSION,
+      { analysis_id: row[:analysis_id], observed_at: row[:observed_at] || row[:timestamp],
+        exported_at: Time.now.utc.iso8601, gem_version: VERSION, schema_version: Result::SCHEMA_VERSION,
         indicator_type: kind, target: kind && result[kind], status: result[:status], verdict: result.verdict,
         requires_review: result.requires_review?, decision_reasons: result.decision_reasons,
         risk_level: result.risk_level, risk_score: result.risk_score, confidence: result.confidence,
