@@ -2,7 +2,7 @@
 
 Ruby library and CLI for defensive reputation checks. Analyze IP addresses, domains, HTTP(S) URLs, MD5, SHA-1 and SHA-256 file identifiers, sender domains and autonomous system numbers. No file uploads or target page downloads are required.
 
-**Treat local URL warnings as a review aid.** The default URL classifier identified only 8.09% of the phishing URLs it could parse in [an independent dataset](#classifier-regression-data). An unflagged URL can still be malicious.
+**Treat local URL warnings as a review aid.** The default URL classifier identified only 8.68% of the phishing URLs it could parse in [an independent dataset](#classifier-regression-data). An unflagged URL can still be malicious.
 
 ## Installation
 
@@ -92,7 +92,7 @@ threat_intelligence cache stats --json
 threat_intelligence benchmark --iterations 500
 ```
 
-The new YAML file defaults to offline mode and path redaction. Pass it explicitly after the command. Command-line options are applied after YAML settings. Supported keys are `profile`, `offline`, `share_query`, `share_path`, `redact_paths`, `provider_concurrency`, `provider_queue_size`, `analysis_timeout`, `evidence_half_life`, `redis_namespace`, `local_feeds`, `import_memory_limit`, `feed_checksums`, `blocklist`, `allowlist` and `brands`. Keep secrets in the environment. Provider health reports configuration only (`live_checked: false`). The benchmark runs offline.
+The new YAML file defaults to offline mode and path redaction. Pass it explicitly after the command. Command-line options are applied after YAML settings. Supported keys are `expanded_warnings`, `profile`, `offline`, `share_query`, `share_path`, `redact_paths`, `provider_concurrency`, `provider_queue_size`, `analysis_timeout`, `evidence_half_life`, `redis_namespace`, `local_feeds`, `import_memory_limit`, `feed_checksums`, `blocklist`, `allowlist` and `brands`. Keep secrets in the environment. Provider health reports configuration only (`live_checked: false`). The benchmark runs offline.
 
 Add an optional `environments` mapping to the file and select it with `--config settings.yml --environment ci`. The selected values override the base settings. Explicit flags take precedence.
 
@@ -430,6 +430,12 @@ Version 1.5.0 added warnings for cleartext account access, embedded domain names
 | 1.5.0 full | 8,160 | 92,763 | 48 | 99.42% | 8.09% | 14.95% |
 | 1.4.0 holdout | 284 | 17,456 | 2 | 99.30% | 1.60% | 3.15% |
 | 1.5.0 holdout | 1,636 | 16,104 | 9 | 99.45% | 9.22% | 16.88% |
+| 1.6.0 default holdout | 1,695 | 16,045 | 9 | 99.47% | 9.55% | 17.43% |
+| 1.6.0 expanded holdout | 4,491 | 13,249 | 13 | 99.71% | 25.32% | 40.38% |
+
+Version 1.6.0 adds account prompts on complex hosts. Enable `--expanded-warnings` or `config.expanded_warnings = true` to also flag digit-heavy or hyphenated hosts with subdomains and nested subdomains over HTTP. These occur on legitimate infrastructure too. Validate on your own traffic before enabling. The development sample contains very few representative HTTP negatives. The same historical holdout has been measured before. These numbers do not estimate accuracy on new traffic.
+
+Run `bundle exec ruby benchmark/phiusiil.rb /path/to/data.csv split expanded` for both partitions in one pass. Omit `expanded` to reproduce the defaults.
 
 Append `development` or `holdout` to the PhiUSIIL command to reproduce the split introduced for 1.5.0. A fixed SHA-256 partition groups registrable domains, falling back to hosts and then to the raw input for rejected rows. Roughly one in five groups goes to the holdout. Earlier aggregate results were already known. The holdout contains 17,740 valid phishing URLs and 26,860 legitimate URLs. Five additional phishing inputs were rejected. Re-evaluate on fresh labeled traffic before relying on these warnings.
 

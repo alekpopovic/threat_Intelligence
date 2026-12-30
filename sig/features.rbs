@@ -41,6 +41,7 @@ module ThreatIntelligence
 
   class Config
     PROFILES: Hash[Symbol, [Integer, Array[Integer]]]
+    attr_accessor expanded_warnings: bool
     attr_accessor rules: Rules?
     attr_accessor audit_log: AuditLog?
     attr_accessor history: History?

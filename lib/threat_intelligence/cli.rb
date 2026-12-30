@@ -77,7 +77,7 @@ module ThreatIntelligence
           threat_intelligence feeds list | feeds validate FILE | feeds stats [FILE]
           threat_intelligence config init [PATH] [--interactive] | providers health | benchmark --iterations N
           Options: --profile balanced|strict|conservative --fail-on-review --config PATH --environment NAME --quiet
-                   --extended --resume --eta --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
+                   --expanded-warnings --extended --resume --eta --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
                    --feed PATH --provider-concurrency N --history DATABASE
           Options: --offline --redact-paths --no-share-path --verbose --concurrency N --output NEW_FILE
                    --format #{ReportGenerator::FORMATS.join("|")}
@@ -122,6 +122,7 @@ module ThreatIntelligence
           parser.on("--history PATH") { |path| options[:history] = path }
           parser.on("--profile PROFILE", Config::PROFILES.keys.map(&:to_s)) { |value| config.scoring_profile = value.to_sym }
           parser.on("--fail-on-review") { options[:fail_review] = true }
+          parser.on("--expanded-warnings") { config.expanded_warnings = true }
           parser.on("--extended") { options[:extended] = true }
           parser.on("--resume") { options[:resume] = true }
           parser.on("--quiet") { options[:quiet] = true }

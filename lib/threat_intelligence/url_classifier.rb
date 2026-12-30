@@ -40,6 +40,15 @@ module ThreatIntelligence
       end
       if registered
         prefix = host.delete_suffix(registered)
+        tenant = !prefix.empty? && prefix != "www."
+        unusual = host.count("0-9") >= 4 || host.count("-") >= 2
+        if tenant && unusual && (credential_path || prefix.match?(login))
+          signals["Account prompt on complex host"] = 25
+        end
+        if @config.expanded_warnings && tenant && !host.include?("xn--")
+          signals["Complex hostname with subdomain"] = 25 if unusual
+          signals["Nested subdomains over HTTP"] = 25 if uri.scheme == "http" && prefix.count(".") >= 2
+        end
         if prefix.match?(/(?:\A|\.)[a-z0-9-]+\.(?:com|org|net|co\.uk|gov|edu)\./)
           signals["Embedded domain in subdomain"] = 25
         end

@@ -130,3 +130,30 @@ RSpec.describe("Independent classifier measurements") do
     end
   end
 end
+
+RSpec.describe("Expanded URL review") do
+  it "separates optional signals from the account warning and avoids IDN separator artifacts" do
+    config = ThreatIntelligence::Config.new
+    classifier = ThreatIntelligence::URLClassifier.new(config: config)
+    host = "https://shop1234.example.org"
+    expect(classifier.classify(host)[:risk_score]).to eq(0)
+    expect(classifier.classify("#{host}/login")[:indicators]).to include("Account prompt on complex host")
+    config.expanded_warnings = true
+    expect(classifier.classify(host)[:classification]).to eq("suspicious")
+    expect(classifier.classify("http://a.b.example.org")[:indicators]).to include("Nested subdomains over HTTP")
+    expect(classifier.classify("https://bücher.example.org")[:risk_score]).to eq(0)
+    expect(classifier.classify("https://www.shop1234.org")[:risk_score]).to eq(0)
+    config.expanded_warnings = 1
+    expect { config.validate! }.to raise_error(ArgumentError)
+  end
+
+  it "accounts for both partitions and rejected samples in one offline pass" do
+    Tempfile.create(["sample", ".csv"]) do |file|
+      file.write("URL,label\nhttps://shop1234.example.org/,0\ninvalid,0\nhttps://example.net/,1\n")
+      file.flush
+      reports = PhiUSIIL.evaluate(file.path, subset: "split", expanded: true)
+      expect(reports.fetch("all")).to eq(PhiUSIIL.evaluate(file.path, expanded: true))
+      expect(reports.fetch("all")).to include(tp: 1, tn: 1, rejected_phishing: 1)
+    end
+  end
+end

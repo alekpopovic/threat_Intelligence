@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-30
+
+- Detect account prompts on complex hosts and add opt-in broader URL review. Recheck warning policies before upgrading. See README for evaluation limits.
+
 ## [1.5.1] - 2026-12-30
 
 - Add opt-in decision fields to CSV and JSONL. Explain review requests in recommendations even when no reputation score is available.

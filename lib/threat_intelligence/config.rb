@@ -3,7 +3,7 @@
 module ThreatIntelligence
   # Supply settings before creating a service. Use offline mode to suppress remote lookups.
   class Config
-    attr_accessor :rules
+    attr_accessor :expanded_warnings, :rules
     attr_accessor :calibration, :history, :audit_log
     attr_accessor :import_memory_limit
     attr_accessor :feed_public_key
@@ -32,6 +32,7 @@ module ThreatIntelligence
 
     def initialize
       @conflict_threshold = 50
+      @expanded_warnings = false
       @offline = false
       @local_feeds = []
       @feed_checksums = {}
@@ -187,7 +188,7 @@ module ThreatIntelligence
         raise ArgumentError, "Invalid analysis timeout"
       end
       raise ArgumentError, "Invalid retries" unless retries.is_a?(Integer) && (0..5).cover?(retries)
-      raise ArgumentError, "Invalid mode" unless [offline, distributed, share_query, share_path, redact_paths].all? { |v| [true, false].include?(v) }
+      raise ArgumentError, "Invalid mode" unless [offline, expanded_warnings, distributed, share_query, share_path, redact_paths].all? { |v| [true, false].include?(v) }
       raise ArgumentError, "Invalid thresholds" unless thresholds.is_a?(Array) && thresholds.size == 3 &&
         thresholds.all? { |n| n.is_a?(Integer) && (1..99).cover?(n) } && thresholds.uniq.sort == thresholds
       validate_endpoint(redis_url, %w[redis rediss unix]) if redis_url

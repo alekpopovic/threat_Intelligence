@@ -17,5 +17,17 @@
     "phiusiil": {"tp":8160,"fp":48,"tn":134802,"fn":92763,"rejected_phishing":22,"rejected_legitimate":0},
     "phiusiil_holdout": {"tp":1636,"fp":9,"tn":26851,"fn":16104,"rejected_phishing":5,"rejected_legitimate":0},
     "phiusiil_development": {"tp":6524,"fp":39,"tn":107951,"fn":76659,"rejected_phishing":17,"rejected_legitimate":0}
+  },
+  "1.6.0": {
+    "v4": {"tp":25000,"fp":0,"tn":25000,"fn":0},
+    "v5": {"tp":50000,"fp":0,"tn":50000,"fn":0},
+    "phiusiil": {"tp":8765,"fp":48,"tn":134802,"fn":92158,"rejected_phishing":22,"rejected_legitimate":0},
+    "phiusiil_holdout": {"tp":1695,"fp":9,"tn":26851,"fn":16045,"rejected_phishing":5,"rejected_legitimate":0},
+    "phiusiil_development": {"tp":7070,"fp":39,"tn":107951,"fn":76113,"rejected_phishing":17,"rejected_legitimate":0}
+  },
+  "1.6.0-expanded": {
+    "phiusiil": {"tp":28025,"fp":66,"tn":134784,"fn":72898,"rejected_phishing":22,"rejected_legitimate":0},
+    "phiusiil_holdout": {"tp":4491,"fp":13,"tn":26847,"fn":13249,"rejected_phishing":5,"rejected_legitimate":0},
+    "phiusiil_development": {"tp":23534,"fp":53,"tn":107937,"fn":59649,"rejected_phishing":17,"rejected_legitimate":0}
   }
 }
