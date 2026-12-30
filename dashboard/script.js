@@ -21,6 +21,18 @@
   const label = r => (r.indicator_type === 'asn' ? 'AS' : '') + (r.target || 'Invalid input');
   let data = {rows:[], providers:{}}, rangeRows = [], filtered = [], page = 0, section = 'overview', sort = 'time', direction = -1;
   let bins = [], loading = false;
+  const remote = document.body.dataset.query;
+  let revision = 0, timer;
+  async function post(url, payload) {
+    const response = await fetch(url, {method:'POST',cache:'no-store',
+      headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]')?.content || ''},
+      body:JSON.stringify(payload)});
+    if (!response.ok) throw new Error('Request unavailable. Check your access and input.');
+    return response.json();
+  }
+  const query = () => ({days:Number($('range').value), page, sort, direction, limit:section==='overview'?6:15,
+    ti_search:$('search').value.trim(), verdict:$('verdict').value, review:section==='review',providers:section==='sources'});
+  const amount = (rows, test=()=>true) => rows.reduce((n,r)=>n+(test(r)?(r.count || 1):0),0);
   const flagged = r => ['malicious','suspicious'].includes(r.verdict);
   for (const [value,name] of Object.entries(names)) $('verdict').add(new Option(name,value));
 
@@ -52,15 +64,15 @@
       ['Low risk','safe','teal', r => r.verdict === 'low_risk']
     ];
     $('stats').innerHTML = fields.map(([title,symbol,color,test],i) => {
-      const values = bins.map(bin => bin.rows.filter(test).length);
+      const values = bins.map(bin => amount(bin.rows,test));
       const spark = curve(values,'s'+i,'var(--'+color+')',1,3,98,30,Math.max(...values,1),1.8);
       return `<article class="stat"><div class="row"><span class="tile ${color}">${icon(symbol)}</span>${title}</div>
-      <div class="row"><strong>${fmt(rangeRows.filter(test).length)}</strong><svg class="spark" aria-hidden="true" viewBox="0 0 100 36" preserveAspectRatio="none">${spark}</svg></div></article>`;
+      <div class="row"><strong>${fmt(amount(rangeRows,test))}</strong><svg class="spark" aria-hidden="true" viewBox="0 0 100 36" preserveAspectRatio="none">${spark}</svg></div></article>`;
     }).join('');
-    const total = rangeRows.length;
+    const total = amount(rangeRows);
     let offset = 0, arcs = '', labels = '';
     for (const [key,name] of Object.entries(names)) {
-      const count = rangeRows.filter(r => r.verdict === key).length;
+      const count = amount(rangeRows,r => r.verdict === key);
       const size = total ? count * 100 / total : 0;
       if (size) {
         const length = size === 100 ? size : size - Math.min(0.65,size/4);
@@ -81,7 +93,7 @@
     if (!bins.length || el.clientWidth < 120) return;
     const w = el.clientWidth-36, h = el.clientHeight-24, x = 33, y = 14;
     const pw = w-x-19, ph = h-y-31;
-    const counts = bins.map(b => b.rows.length), threats = bins.map(b => b.rows.filter(flagged).length);
+    const counts = bins.map(b => amount(b.rows)), threats = bins.map(b => amount(b.rows,flagged));
     const peak = Math.max(4,...counts), step = Math.pow(10, Math.floor(Math.log10(peak/4)));
     const max = Math.ceil(peak/4/step)*step*4;
     let grid = '';
@@ -115,15 +127,37 @@
 
   function providers() {
     $('sources').innerHTML = Object.entries(data.providers).map(([name,enabled]) => {
-      const statuses = rangeRows.map(r=>r.sources[name]).filter(Boolean);
+      const statuses = remote ? data.outcomes.filter(o=>o[0]===name) : rangeRows.map(r=>r.sources[name]).filter(Boolean).map(s=>[name,s,1]);
+      const sum = test => statuses.reduce((n,[,s,c])=>n+(test(s)?c:0),0);
       return `<article><h2>${esc(pretty(name))}</h2><span class="pill ${enabled?'low_risk':'unknown'}">${enabled?'Configured':'Disabled'}</span>
-        <p>${statuses.filter(s=>!['disabled','skipped'].includes(s)).length} checks · ${statuses.filter(s=>s==='failed').length} failures</p>
-        <p>Last status · ${esc(statuses[0] || '—')}</p></article>`;
+        <p>${sum(s=>!['disabled','skipped'].includes(s))} checks · ${sum(s=>s==='failed')} failures</p>
+        <p>${remote?'Skipped · '+sum(s=>s==='skipped'):'Last status · '+esc(statuses[0]?.[1] || '—')}</p></article>`;
     }).join('');
+  }
+
+  function refresh(delay=0) {
+    if (!remote) return render();
+    const request = ++revision;
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      try {
+        const result = await post(remote, query());
+        if (request !== revision) return;
+        Object.assign(data,result);
+        page = result.page;
+        $('error').hidden=true;
+        render(true);
+      } catch(error) {
+        $('error').hidden=false;
+        $('error').textContent=error.message;
+      }
+    },delay);
   }
 
   function table() {
     const q = $('search').value.toLowerCase().trim();
+    if (remote) filtered = data.rows;
+    else {
     filtered = rangeRows.filter(r => (section !== 'review'||r.requires_review) && label(r).toLowerCase().includes(q)
       && (!$('verdict').value || r.verdict === $('verdict').value));
     filtered.sort((a,b) => {
@@ -131,25 +165,27 @@
       if (a.risk_score == null || b.risk_score == null) return Number(a.risk_score==null)-Number(b.risk_score==null);
       return direction*(a.risk_score-b.risk_score);
     });
+    }
+    const total = remote ? data.total : filtered.length;
     const limit = section === 'overview' ? 6 : 15;
-    page = Math.min(page, Math.max(0,Math.ceil(filtered.length/limit)-1));
+    page = Math.min(page, Math.max(0,Math.ceil(total/limit)-1));
     const start = page * limit;
-    const visible = filtered.slice(start,start+limit);
+    const visible = remote ? filtered : filtered.slice(start,start+limit);
     $('rows').innerHTML = visible.map((r,i) => {
       const symbol = {url:'url',hash:'hash',ip:'ip',asn:'ip'}[r.indicator_type] || 'globe';
       const n = r.risk_score;
       const score = n == null ? '—' : `<div class="row score"><b>${Math.round(n)}</b><svg viewBox="0 0 100 5" preserveAspectRatio="none"><rect width="${Number(n)}" height="5" fill="var(--${n>=80?'red':n>=50?'amber':'teal'})"/></svg></div>`;
-      return `<tr data-index="${i+start}"><td><button title="${esc(label(r))}">${icon(symbol)}<span>${esc(label(r))}</span></button></td>
+      return `<tr data-index="${remote?i:i+start}"><td><button title="${esc(label(r))}">${icon(symbol)}<span>${esc(label(r))}</span></button></td>
         <td>${esc(types[r.indicator_type]||'—')}</td><td>${badge(r.verdict)}</td><td>${score}</td>
         <td>${dateLabel(r.at)}, ${esc(r.at.slice(11,16))} UTC</td><td>${icon('right')}</td></tr>`;
     }).join('');
     $('prev').disabled = !page;
-    $('next').disabled = start+limit >= filtered.length;
+    $('next').disabled = start+limit >= total;
     $('export').disabled = !filtered.length;
     $('empty').hidden = !!visible.length;
     $('empty').querySelector('h2').textContent = data.rows.length ? 'No matching analyses' : 'No analyses yet';
     $('empty').querySelector('p').textContent = data.rows.length ? 'Try a different date range or filter.' : 'Select Analyze indicator to start your first check.';
-    $('count').textContent = filtered.length ? `${start+1}–${start+visible.length} of ${fmt(filtered.length)}` : '0 results';
+    $('count').textContent = filtered.length ? `${start+1}–${start+visible.length} of ${fmt(total)}` : '0 results';
   }
 
   function details(title, html) {
@@ -158,7 +194,7 @@
     $('detail').showModal();
   }
 
-  function show(r) {
+  async function show(r) {
     const fields = [
       ['Verdict',names[r.verdict]],['Manual review',r.requires_review?'Required':'Not requested'],
       ['Status',pretty(r.status)],['Analyzed',r.at],['Risk score',r.risk_score ?? 'Unknown'],
@@ -168,11 +204,26 @@
       ['Profile',r.profile],['Scoring version',r.scoring_version],['Classifier',r.classifier || '—']
     ];
     details(label(r),'<dl>'+fields.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>');
+    const target = $('detailBody');
+    target.dataset.uid = r.analysis_id;
+    try {
+      const info = remote ? await post(remote,{uid:r.analysis_id}) : {
+        history:data.rows.filter(x=>x.target===r.target).slice(0,50).map(x=>[x.at,x.verdict,x.risk_score])
+      };
+      if (target.dataset.uid !== r.analysis_id) return;
+      const block = (title,lines) => lines?.length ? '<h3>'+title+'</h3><div class="timeline">'+lines.map(line=>'<p>'+line+'</p>').join('')+'</div>' : '';
+      target.insertAdjacentHTML('beforeend',
+        block('Provider evidence',info.evidence?.map(([name,status,d])=>esc(pretty(name))+' · '+esc(status)+' <b>'+esc(d.reputation ?? '—')+'</b>')) +
+        block('Recent history',info.history.map(([at,v,risk])=>esc(at.slice(0,16).replace('T',' '))+' UTC '+badge(v)+' '+esc(risk ?? '—'))) +
+        block('Related indicators',info.related?.map(esc)) +
+        block('Audit trail',info.audit?.map(([at,action,actor])=>esc(at.slice(0,10)+' · '+action+' · '+actor))));
+    } catch { target.insertAdjacentHTML('beforeend','<p>History unavailable.</p>'); }
   }
 
-  function render() {
+  function render(loaded=false) {
     const key = location.hash.slice(1);
     section = Object.hasOwn(pages,key) ? key : 'overview';
+    if (remote && !loaded) return refresh();
     const [nav,title,description] = pages[section];
     $('title').textContent = title;
     $('subtitle').textContent = description;
@@ -188,18 +239,19 @@
     $('recordsTitle').textContent = section === 'overview' ? 'Recent analyses' : 'Results';
     const end = Math.floor(Date.now()/day)*day;
     const days = Number($('range').value);
-    const span = days || Math.max(7,Math.min(366,1+Math.ceil((end - data.rows.reduce((min,r)=>Math.min(min,Date.parse(r.at)),end))/day)));
+    const observations = remote ? data.daily.map(([at,verdict,count])=>({at,verdict,count})) : data.rows;
+    const span = days || Math.max(7,1+Math.ceil((end - observations.reduce((min,r)=>Math.min(min,Date.parse(r.at)),end))/day));
     const width = Math.ceil(span/31);
     const count = Math.ceil(span/width);
     const start = end-(span-1)*day;
-    rangeRows = data.rows.filter(r => !days || Date.parse(r.at)>=start);
+    rangeRows = observations.filter(r => !days || Date.parse(r.at)>=start);
     bins = Array.from({length:count},(_,i)=>({date:start+i*width*day,rows:[]}));
     for (const row of rangeRows) {
       const i = Math.floor((Date.parse(row.at)-start)/(width*day));
       if (bins[i]) bins[i].rows.push(row);
     }
-    $('badge').textContent = fmt(rangeRows.filter(r=>r.requires_review).length);
-    $('retention').textContent = data.limit ? `Showing retained activity · ${fmt(data.rows.length)} of ${fmt(data.limit)} records stored · UTC`+(width>1?` · Chart groups ${width} days over the last ${span} days`:'') : '';
+    $('badge').textContent = fmt(remote?data.reviews:rangeRows.filter(r=>r.requires_review).length);
+    $('retention').textContent = remote ? fmt(amount(rangeRows))+' analyses in range · UTC · JSON export up to 1,000 rows' : data.limit ? `Showing retained activity · ${fmt(data.rows.length)} of ${fmt(data.limit)} records stored · UTC`+(width>1?` · Chart groups ${width} days over the last ${span} days`:'') : '';
     if (section === 'overview') stats();
     if (section === 'sources') providers(); else table();
   }
@@ -234,7 +286,7 @@
       const csrf = document.querySelector('meta[name="csrf-token"]');
       const response = await fetch(document.body.dataset.analyze,{
         method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf?.content||''},
-        body:JSON.stringify({ti_indicator:$('indicator').value.trim()})
+        body:JSON.stringify({ti_indicator:$('batch').checked ? $('targets').value.trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean) : $('indicator').value.trim()})
       });
       if (!response.ok) {
         $('invalid').textContent = [400,422].includes(response.status) ? 'Invalid indicator. Check the format.' : 'Analysis unavailable. Refresh and check access.';
@@ -249,7 +301,8 @@
       $('time').textContent='Analyzed ↓';
       if (section !== 'overview') location.hash = 'list';
       await load();
-      show(result);
+      if (result.results) details('Batch results',result.results.map(r=>'<p>'+esc(label(r))+' '+badge(r.verdict)+' · '+esc(pretty(r.status))+'</p>').join(''));
+      else show(result);
     } catch { $('invalid').textContent = 'Unable to analyze the indicator.'; }
     finally { btn.disabled = false; btn.textContent = 'Analyze'; }
   };
@@ -259,22 +312,35 @@
     el.querySelector('.close').onclick=()=>el.close();
     el.addEventListener('click',e=>{if(e.target===el && !el.matches(':hover'))el.close();});
   });
-  $('scan').onclose = () => $('form').reset();
-  $('search').oninput = $('verdict').onchange = () => { page=0; table(); };
+  $('batch').onchange=()=>{
+    const batch=$('batch').checked;
+    $('indicator').hidden=batch;
+    $('indicator').required=!batch;
+    $('targets').hidden=!batch;
+    $('targets').required=batch;
+  };
+  $('scan').onclose = () => { $('form').reset(); $('batch').onchange(); };
+  setInterval(()=>{if ($('auto').checked && !document.hidden && !document.querySelector('dialog[open]')) load();},30000);
+  $('search').oninput = $('verdict').onchange = () => { page=0; refresh(180); };
   $('range').onchange = () => { page=0; render(); };
-  $('prev').onclick = () => { page--; table(); };
-  $('next').onclick = () => { page++; table(); };
+  $('prev').onclick = () => { page--; refresh(); };
+  $('next').onclick = () => { page++; refresh(); };
   for (const key of ['risk','time']) $(key).onclick = () => {
     direction = sort === key ? -direction : -1;
     sort = key;
     const arrow = direction < 0 ? ' ↓':' ↑';
     $('risk').textContent = 'Risk score'+(sort==='risk'?arrow:' ↕');
     $('time').textContent = 'Analyzed'+(sort==='time'?arrow:' ↕');
-    page=0; table();
+    page=0; refresh();
   };
-  $('export').onclick = () => {
+  $('export').onclick = async () => {
+    let rows = filtered;
+    if (remote) {
+      try { rows = (await post(remote,{...query(),limit:1000,page:0,summary:false})).rows; }
+      catch(error){ $('error').hidden=false; $('error').textContent=error.message; return; }
+    }
     const link=document.createElement('a');
-    link.href=URL.createObjectURL(new Blob([JSON.stringify(filtered,null,2)],{type:'application/json'}));
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));
     link.download='threat-activity.json';
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);

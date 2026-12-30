@@ -35,6 +35,7 @@ async function exercise() {
     await page.click('[data-nav="list"]');
     await page.fill("#search", "blocked");
     await page.selectOption("#verdict", "malicious");
+    await page.waitForFunction(() => document.querySelectorAll("#rows tr").length === 15 && Array.from(document.querySelectorAll("#rows tr")).every(row => row.textContent.includes("blocked.example.org")));
     assert.equal(await page.locator("#rows tr").count(), 15);
     for (const id of ["next", "prev", "risk"]) await page.click("#" + id);
     await page.locator("#rows tr").first().click();

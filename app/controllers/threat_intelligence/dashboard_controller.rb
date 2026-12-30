@@ -3,28 +3,44 @@
 module ThreatIntelligence
   class DashboardController < ActionController::Base
     layout false
-    protect_from_forgery with: :exception, only: :analyze
+    protect_from_forgery with: :exception, only: [:analyze, :query]
     before_action :authorize_dashboard
 
     def index
       @offline = Engine.settings.offline
+      @persistent = Engine.settings.activity.respond_to?(:page)
       @demo = Engine.demo
     end
 
     def activity
       settings = Engine.settings
       names = [:virustotal, :abuseipdb] + Clients::Feed::TYPES.keys
-      render json: { rows: settings.activity.recent, limit: settings.activity.limit,
+      rows = settings.activity.respond_to?(:page) ? [] : settings.activity.recent
+      render json: { rows: rows, limit: settings.activity.limit,
                      providers: names.to_h { |name| [name, settings.enabled?(name)] },
                      offline: settings.offline, profile: settings.scoring_profile,
                      scoring: settings.scoring_version, storage: settings.storage, expanded: settings.expanded_warnings }
     end
 
+    def query
+      store = Engine.settings.activity
+      return head :not_found unless store.respond_to?(:page)
+
+      input = request.request_parameters
+      render json: input["uid"] ? store.detail(input["uid"].to_s) : store.page(input)
+    rescue ArgumentError, TypeError
+      head :bad_request
+    rescue ActiveRecord::RecordNotFound
+      head :not_found
+    end
+
     def analyze
       value = request.request_parameters["ti_indicator"]
       settings = Engine.settings.dup
-      unless value.is_a?(String) && value.present? && value.bytesize <= settings.max_input_bytes
-        return render json: { error: "Enter one valid indicator." }, status: 400
+      batch = value.is_a?(Array)
+      inputs = batch ? value : [value]
+      unless inputs.size.between?(1, 25) && inputs.all? { |v| v.is_a?(String) && v.present? && v.bytesize <= settings.max_input_bytes }
+        return render json: { error: "Enter up to 25 indicators." }, status: 400
       end
       settings.redact_paths = true
       settings.share_query = settings.share_path = false
@@ -33,6 +49,12 @@ module ThreatIntelligence
       if settings.storage == :sqlite
         settings.storage = :sqlite_readonly
         settings.local_feeds = []
+      end
+      if batch
+        rows = ThreatIntelligence.with_service(config: settings) do |service|
+          inputs.map { |target| settings.activity.summary(service.analyze(target)) }
+        end
+        return render json: { results: rows }
       end
       result = ThreatIntelligence.analyze(value, config: settings)
       return render json: { error: "Invalid indicator. Check the format." }, status: 422 if result[:error]

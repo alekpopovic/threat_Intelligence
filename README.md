@@ -648,3 +648,10 @@ and audit entries. URLs with identical redacted representations share an identit
 Active Record retention is operator-managed. Memory and the lightweight SQLite
 activity adapter retain their existing bounded windows. No automatic data migration
 from an existing activity window occurs.
+
+Persistent dashboards page and filter in SQL. Choose a date window, open a
+result for its latest 50 observations and related hosts, or enable Live for
+30-second refreshes while the tab is visible. JSON downloads from a persistent
+store contain the first 1,000 matching rows. Bulk mode accepts up to 25 lines.
+Set `TI_DEMO_RECORDS=1` with SQLite and Active Record installed to try this in
+the temporary local demo.

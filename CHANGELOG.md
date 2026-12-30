@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-30
+
+- Query persistent activity with indexed date filters, paging, timeline and relationship views. Add live refresh, bulk checks and full-range chart aggregation.
+
 ## [3.1.0] - 2026-12-30
 
 - Add an opt-in Active Record workspace, reversible SQLite and PostgreSQL migrations and the threat_intelligence:install generator with local development samples.

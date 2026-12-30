@@ -35,6 +35,17 @@ Dir.mktmpdir do |root|
   raise if JSON.generate(store.recent).include?("SECRET")
   raise unless store.scope(models::Indicator).count == 1 && store.scope(models::Evidence).exists?
   raise unless store.scope(models::Detection).count == 2 && store.scope(models::AuditEvent).count == 2
+  page = store.page("days" => 0, "sort" => "risk", "providers" => true, "ti_search" => "example")
+  raise unless page[:total] == 2 && page[:daily].first.last == 2 && page[:outcomes].any?
+  raise unless store.page("ti_search" => "%")[:total].zero?
+  uid = store.recent.first.fetch(:analysis_id)
+  raise unless store.detail(uid)[:history].size == 2
+  begin
+    other.detail(uid)
+    raise "Cross-organization lookup succeeded"
+  rescue ActiveRecord::RecordNotFound
+    # Expected.
+  end
   context.down(0)
   puts "Generated installer, reversible migration, persistence, privacy and organization scopes passed"
 ensure

@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="<%= style_path %>">
   <script defer src="<%= script_path %>"></script>
 </head>
-<body data-activity="<%= activity_path %>" data-analyze="<%= analyze_path %>">
+<body data-query="<%= query_path if @persistent %>" data-activity="<%= activity_path %>" data-analyze="<%= analyze_path %>">
   <% icons = {
     "overview"=>"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
     "list"=>"M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5",
@@ -60,6 +60,7 @@
       <span class="crumb">Workspace</span><%= icon.call("right") %><strong id="crumb">Overview</strong>
       <div class="spacer"></div>
       <% if @demo %><span class="demo">Demo data</span><% end %>
+      <label class="auto"><input type="checkbox" id="auto"> Live</label>
       <span id="updated" role="status">Connecting…</span>
       <button class="iconbtn" id="refresh" aria-label="Refresh data" title="Refresh data"><%= icon.call("refresh") %></button>
       <button class="iconbtn" id="theme" aria-label="Toggle color mode" title="Toggle color mode"><%= icon.call("moon") %></button>
@@ -112,6 +113,8 @@
     <form id="form">
       <label for="indicator">Indicator</label>
       <input id="indicator" required maxlength="4096" autocomplete="off" spellcheck="false" placeholder="example.org">
+      <label class="auto"><input type="checkbox" id="batch"> Bulk analysis</label>
+      <textarea hidden id="targets" aria-label="Indicators" placeholder="One per line, up to 25" rows="6" maxlength="65536"></textarea>
       <p><%= @offline ? "Local analysis only. No external lookups." : "Online mode may share indicators with configured providers." %> URL paths and queries are hidden in activity.</p>
       <p id="invalid" role="alert"></p>
       <button class="primary" type="submit">Analyze</button>

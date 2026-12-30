@@ -21,6 +21,13 @@ engine.demo = true
 config = engine.settings
 config.allowlist = %w[docs.example.org mail.example.org 192.0.2.17]
 config.blocklist = %w[blocked.example.org 203.0.113.42]
+if ENV["TI_DEMO_RECORDS"] == "1"
+  require "threat_intelligence/records"
+  ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: File.join(DemoHost.root, "demo.sqlite3"))
+  ActiveRecord::Migration.verbose = false
+  ActiveRecord::MigrationContext.new(engine.root.join("rails/migrations").to_s).up
+  config.activity = ThreatIntelligence::RecordStore.new(organization: "demo")
+end
 store = config.activity
 seed = config.dup
 seed.activity = nil

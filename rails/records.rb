@@ -88,3 +88,5 @@ module ThreatIntelligence
     end
   end
 end
+
+require_relative "queries"

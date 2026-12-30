@@ -192,3 +192,10 @@ dt{color:var(--muted);flex-shrink:0}dd{text-align:right;margin:0}
   .slices{max-width:180px}
   .slice{gap:6px}
 }
+.auto{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+.auto input,#batch{width:15px;height:15px;accent-color:var(--teal);margin:0}
+#form .auto{margin:14px 0}
+#targets,.entry{border:1px solid var(--line);border-radius:9px;padding:12px;background:var(--soft);color:inherit;font:inherit;max-width:100%;width:100%}
+#detailBody h3{margin:20px 0 10px;font-size:14px}
+.timeline{border-left:2px solid var(--line);padding-left:12px;margin-bottom:12px;max-height:200px;overflow:auto}
+.timeline p{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:12px;overflow-wrap:anywhere}
