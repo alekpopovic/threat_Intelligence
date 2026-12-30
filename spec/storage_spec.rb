@@ -122,3 +122,28 @@ RSpec.describe("Checkpointed replacements") do
     end
   end
 end
+
+RSpec.describe("Concurrent SQLite access") do
+  it "exposes only committed source sets across two independent connections" do
+    Dir.mktmpdir do |dir|
+      db = File.join(dir, "shared.db")
+      files = %w[old new].map do |source|
+        path = File.join(dir, "#{source}.csv")
+        File.write(path, "type,value,source\nasn,1,#{source}\nasn,1,shared\n")
+        path
+      end
+      writer = ThreatIntelligence::SQLiteFeed.new(db, [files.first])
+      reader = ThreatIntelligence::SQLiteFeed.new(db, [])
+      read = -> { reader.lookup(:asn, "1").fetch(:sources).sort }
+      progress = []
+      writer.resume_import([files.last], batch_size: 1) { progress << Thread.new { read.call }.value }
+      expect(progress).to eq([%w[old shared], %w[old shared]])
+      expect(read.call).to eq(%w[new shared])
+      snapshots = Thread.new { Array.new(100) { read.call } }
+      10.times { |i| writer.replace([files[i % 2]]) }
+      expect(snapshots.value.uniq - [%w[old shared], %w[new shared]]).to be_empty
+      writer.close
+      reader.close
+    end
+  end
+end
