@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest/sha2"
+require "fileutils"
 require "json"
 require "open3"
 require "rubygems/package"
@@ -15,19 +16,25 @@ class GitHubPackages
   TAG = /\Av(\d+\.\d+\.\d+)\z/
 
   def publish(selection)
-    raise ArgumentError unless selection == "all" || TAG.match?(selection)
-
-    query = ".[] | select(.draft == false and .prerelease == false) | {tag: .tag_name, assets: [.assets[] | {name,digest}]} | @json"
-    data = command("gh", "api", "--paginate", "repos/#{REPO}/releases?per_page=100", "--jq", query)
-    releases = data.lines.map { |line| JSON.parse(line) }
-    releases.select! { |row| TAG.match?(row["tag"]) && (selection == "all" || row["tag"] == selection) }
-    raise "No matching published release" if releases.empty?
-
-    releases.sort_by! { |row| Gem::Version.new(row["tag"].delete_prefix("v")) }
+    releases = matching_releases(selection)
     releases.each do |release|
       Dir.mktmpdir("ti-publish") { |dir| mirror(release, dir) }
     end
     puts "Verified #{releases.size} release(s) in GitHub Packages"
+  end
+
+  # Stage exactly one previously published and verified registry archive.
+  def stage(tag, directory)
+    raise ArgumentError unless TAG.match?(tag)
+
+    release = matching_releases(tag).fetch(0)
+    Dir.mktmpdir("ti-verify") do |tmp|
+      path = prepare(release, tmp)
+      raise "Publish to GitHub Packages first" unless present?(path)
+
+      FileUtils.cp(path, directory)
+      File.join(directory, File.basename(path))
+    end
   end
 
   def verify(release, dir)
@@ -51,6 +58,18 @@ class GitHubPackages
 
   private
 
+  def matching_releases(selection)
+    raise ArgumentError unless selection == "all" || TAG.match?(selection)
+
+    query = ".[] | select(.draft == false and .prerelease == false) | {tag: .tag_name, assets: [.assets[] | {name,digest}]} | @json"
+    data = command("gh", "api", "--paginate", "repos/#{REPO}/releases?per_page=100", "--jq", query)
+    releases = data.lines.map { |line| JSON.parse(line) }
+    releases.select! { |row| TAG.match?(row["tag"]) && (selection == "all" || row["tag"] == selection) }
+    raise "No matching published release" if releases.empty?
+
+    releases.sort_by { |row| Gem::Version.new(row["tag"].delete_prefix("v")) }
+  end
+
   def command(*args, input: "")
     output, status = Open3.capture2(*args, stdin_data: input)
     raise "#{args.first} failed (#{status.exitstatus})" unless status.success?
@@ -58,12 +77,18 @@ class GitHubPackages
     output
   end
 
-  def mirror(release, dir)
+  def prepare(release, dir)
     tag = release.fetch("tag")
     name = "#{NAME}-#{tag.delete_prefix("v")}.gem"
     command("gh", "release", "download", tag, "--repo", REPO, "--dir", dir, "--pattern", name, "--pattern", "SHA256SUMS")
     gem = RegistryGem.new.build(verify(release, dir), dir)
     puts "#{Digest::SHA256.file(gem).hexdigest}  #{File.basename(gem)}"
+    gem
+  end
+
+  def mirror(release, dir)
+    tag = release.fetch("tag")
+    gem = prepare(release, dir)
     if present?(gem)
       puts "#{tag} already published and identical"
       return

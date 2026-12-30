@@ -1,0 +1,82 @@
+name: RubyGems.org
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published GitHub Packages release tag (for example v4.0.0)
+        type: string
+        required: true
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      RUBYGEMS_AUTH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+  packages: read
+  id-token: write
+
+concurrency:
+  group: rubygems-org-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'alekpopovic/threat_Intelligence' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: '3.4'
+      - name: Stage the verified GitHub Packages gem and check RubyGems.org
+        id: stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          SOURCE_DATE_EPOCH: "946684800"
+        run: |
+          mkdir -p "$RUNNER_TEMP/publish"
+          ruby -r ./bin/github_packages -e 'GitHubPackages.new.stage(ENV.fetch("RELEASE_TAG"), File.join(ENV.fetch("RUNNER_TEMP"), "publish"))'
+          file="$RUNNER_TEMP/publish/threat_intelligence-${RELEASE_TAG#v}.gem"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          code=$(curl -sS --retry 3 --max-time 45 -o "$RUNNER_TEMP/current.json" -w '%{http_code}' \
+            "https://rubygems.org/api/v2/rubygems/threat_intelligence/versions/${RELEASE_TAG#v}.json")
+          case "$code" in
+            200) echo "$(jq -r .sha "$RUNNER_TEMP/current.json")  $file" | sha256sum --check - ;;
+            404) echo "missing=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "RubyGems returned HTTP $code" >&2; exit 1 ;;
+          esac
+      - name: Obtain a short-lived RubyGems credential
+        if: steps.stage.outputs.missing == 'true'
+        id: trusted
+        continue-on-error: true
+        uses: rubygems/configure-rubygems-credentials@44354d1a44d128dcb972f40e303d154df1d01577
+      - name: Publish with trusted credentials
+        if: steps.trusted.outcome == 'success'
+        env:
+          FILE: ${{ steps.stage.outputs.file }}
+        run: gem push --host https://rubygems.org "$FILE"
+      - name: Fall back to the release token if trusted publishing is unavailable
+        if: steps.trusted.outcome == 'failure'
+        env:
+          FILE: ${{ steps.stage.outputs.file }}
+          GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_AUTH_TOKEN }}
+        run: |
+          test -n "$GEM_HOST_API_KEY" || { echo "Configure a trusted publisher or RUBYGEMS_AUTH_TOKEN" >&2; exit 1; }
+          gem push --host https://rubygems.org "$FILE"
+      - name: Verify public RubyGems download
+        env:
+          FILE: ${{ steps.stage.outputs.file }}
+        run: |
+          curl -fsSL --proto '=https' --retry 6 --retry-all-errors --max-time 60 \
+            "https://rubygems.org/downloads/$(basename "$FILE")" -o "$RUNNER_TEMP/public.gem"
+          cmp "$FILE" "$RUNNER_TEMP/public.gem"

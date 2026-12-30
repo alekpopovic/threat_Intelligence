@@ -33,3 +33,6 @@ fi
 gh release create "v$version" "${assets[@]}" SHA256SUMS \
   --repo "$GITHUB_REPOSITORY" "${options[@]}" --target "$GITHUB_SHA" \
   --title "ThreatIntelligence $version" --notes-file "$dir/notes.md"
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  echo "tag=v$version" >> "$GITHUB_OUTPUT"
+fi

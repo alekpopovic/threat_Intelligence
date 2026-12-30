@@ -12,6 +12,10 @@ on:
         description: Publish the verified gem as a public GitHub Release on main
         type: boolean
         default: false
+      publish_rubygems:
+        description: Also publish the new public GitHub Release to RubyGems.org
+        type: boolean
+        default: false
       draft_release:
         description: Create an unpublished GitHub release draft after all checks pass
         type: boolean
@@ -74,7 +78,11 @@ jobs:
         if: matrix.ruby == '4.1.0'
         run: |
           docker run -d --name ti-redis -p 127.0.0.1:6379:6379 redis:8-alpine
-          for i in {1..15}; do docker exec ti-redis redis-cli ping | grep -q PONG && break || sleep 1; done
+          for attempt in {1..15}; do
+            if docker exec ti-redis redis-cli ping | grep -q PONG; then break; fi
+            if [[ $attempt == 15 ]]; then exit 1; fi
+            sleep 1
+          done
           echo "TI_TEST_REDIS=redis://127.0.0.1:6379/15" >> "$GITHUB_ENV"
       - name: Run the default task
         run: bundle exec rake
@@ -144,7 +152,7 @@ jobs:
           TI_DEMO_RECORDS=1 threat_intelligence_dashboard >"$RUNNER_TEMP/dashboard.log" 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
-          for i in {1..60}; do
+          for _ in {1..60}; do
             curl -fsS http://127.0.0.1:18781/intel/ >/dev/null 2>&1 && break
             kill -0 "$server" || { cat "$RUNNER_TEMP/dashboard.log"; exit 1; }
             sleep 1
@@ -156,7 +164,11 @@ jobs:
           gem install pg --no-document
           password="$(openssl rand -hex 24)"
           docker run -d --rm --name ti-postgres -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD="$password" postgres:17-alpine
-          for i in {1..30}; do docker exec ti-postgres pg_isready -h 127.0.0.1 -U postgres && break || sleep 1; done
+          for attempt in {1..30}; do
+            if docker exec ti-postgres pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            if [[ $attempt == 30 ]]; then exit 1; fi
+            sleep 1
+          done
           PGPASSWORD="$password" TI_TEST_POSTGRES=postgresql://postgres@127.0.0.1/postgres ruby spec/integration/postgres.rb
           PGPASSWORD="$password" TI_TEST_POSTGRES=postgresql://postgres@127.0.0.1/postgres ruby spec/integration/records.rb
       - name: Validate STIX 2.1 export independently
@@ -198,6 +210,8 @@ jobs:
   draft_release:
     if: github.event_name == 'workflow_dispatch' && (inputs.draft_release || inputs.publish_release) && github.ref == 'refs/heads/main'
     needs: prepare
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -206,9 +220,33 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Create a release from this run's verified package
+      - id: release
+        name: Create a release from this run's verified package
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISH_RELEASE: ${{ inputs.publish_release }}
           DRAFT_RELEASE: ${{ inputs.draft_release }}
         run: bash bin/draft_release
+
+  github_packages:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+    needs: draft_release
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/packages.yml
+    with:
+      tag: ${{ needs.draft_release.outputs.tag }}
+
+  rubygems:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release && inputs.publish_rubygems
+    needs: [draft_release, github_packages]
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    uses: ./.github/workflows/gem-push.yml
+    with:
+      tag: ${{ needs.draft_release.outputs.tag }}
+    secrets:
+      RUBYGEMS_AUTH_TOKEN: ${{ secrets.RUBYGEMS_AUTH_TOKEN }}
