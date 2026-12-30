@@ -44,7 +44,7 @@ result = ThreatIntelligence.analyze("blocked.example.org", config: config)
 p [result.risk_level, result.indicators]
 ```
 
-[Configuration](guide/Manual.md#ruby-api) · [Decision API](guide/Manual.md#decision-api-and-reuse) · [Class reference](https://www.alekpopovic.com/threat_Intelligence/api/)
+[Configuration](guide/Manual.md#ruby-api) · [Decision API](guide/Manual.md#decision-api-and-reuse) · [Class reference](https://www.alekpopovic.com/threat_Intelligence/api/_index.html)
 
 ## <img src="brand/icons/dashboard.svg" width="24" alt=""> Rails workspace
 
@@ -89,4 +89,4 @@ On the same historical holdout, enabling expanded warnings in 1.6.0 flagged 2,79
 
 ---
 
-[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Brand assets](brand/) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE.txt)
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Brand assets](https://www.alekpopovic.com/threat_Intelligence/Brand.html) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE.txt)

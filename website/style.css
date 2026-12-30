@@ -108,3 +108,9 @@ article h1{font-size:35px}
 }
 article{min-width:0}
 @media(max-width:480px){.terminal pre{padding-right:55px}.terminal pre code{white-space:pre-wrap}}
+.sample{display:grid;place-items:center;height:154px;border-radius:10px;padding:16px;margin-bottom:12px}
+.chip{display:block;height:54px;border-radius:8px;margin-bottom:10px}
+.night{background:#0a1226;border:1px solid #344462}
+.day{background:white}
+.mint{background:#65f1cf}
+.iris{background:#928aff}

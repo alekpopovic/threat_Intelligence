@@ -3,6 +3,7 @@ import html
 import json
 import re
 import shutil
+import zipfile
 from pathlib import Path
 
 import markdown
@@ -115,12 +116,20 @@ for page in ("index.html", "file.README.html"):
     body = re.sub(r'href="(guide/Manual.md)#([^"]+)"', lambda m: f'href="../{dest[m[2]]}.html#{m[2]}"', body)
     body = body.replace('href="guide/Manual.md"', 'href="../Start.html"')
     body = re.sub(r'href="((?:guide|brand|benchmark)/[^"]*|[\w.]+\.(?:txt|md|gemspec))"', r'href="' + repo + r'/blob/main/\1"', body)
+    body = re.sub(r'<pre class="code mermaid">.*?</pre>', '<p>Indicator → normalization → local rules and optional providers → scoring → report or review.</p>', body, flags=re.S)
     path.write_text(body.replace('</head>', '<style>#filecontents img{max-width:100%}</style></head>'))
 
 # Wiki navigation must also work from the bare /wiki URL.
 for page in wiki.glob("*.md"):
     body = re.sub(r"\]\(([A-Za-z-]+)\)", r"](" + repo + r"/wiki/\1)", page.read_text())
     page.write_text(body)
+
+render("Brand", "Brand kit", Path("website/brand.html").read_text())
+with zipfile.ZipFile(site / "threat-intelligence-brand.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+    for asset in sorted(Path("brand").rglob("*")):
+        if asset.is_file():
+            archive.write(asset)
+    archive.write("LICENSE.txt")
 
 for page in site.glob("*.html"):
     for href in re.findall(r'(?:href|src)="([^"]+)"', page.read_text()):
