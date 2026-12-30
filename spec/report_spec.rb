@@ -138,3 +138,11 @@ RSpec.describe(ThreatIntelligence::ReportComparison) do
     end
   end
 end
+
+RSpec.describe("HTML controls") do
+  it "provides a self-contained chart and labels without interpolating unescaped input" do
+    html = ThreatIntelligence::ReportGenerator.new.generate([{ error: "invalid" }, { status: "success", reputation: { risk_level: "low" } }], format: :html)
+    expect(html).to include("Risk percentages", "50.0%", 'id="show-low"', 'data-risk="errors"', 'data-review="false"', "Review only")
+    expect(html).not_to include("<script")
+  end
+end
