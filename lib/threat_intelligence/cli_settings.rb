@@ -29,7 +29,7 @@ module ThreatIntelligence
     def completion(args)
       raise ArgumentError unless args.size == 1
 
-      commands = %w[help version check bulk providers config doctor feeds cache benchmark completion compare history]
+      commands = %w[help version check bulk providers config doctor feeds cache benchmark completion correlate compare history]
       flags = usage.scan(/--[a-z-]+/).uniq
       words = (commands + flags).join(" ")
       case args.first

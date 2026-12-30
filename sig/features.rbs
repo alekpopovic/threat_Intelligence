@@ -296,3 +296,11 @@ module ThreatIntelligence
     def import: (untyped, Array[String], bool) -> Integer
   end
 end
+
+module ThreatIntelligence
+  class Correlation
+    def analyze: (Enumerable[data]) -> data
+    private
+    def keys: (data) -> Array[[Symbol, String]]
+  end
+end

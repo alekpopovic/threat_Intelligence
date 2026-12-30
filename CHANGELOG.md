@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-30
+
+- Correlate existing rows by host, observed IP, ASN, hash and local provenance. Summarize repeated observations without additional network calls.
+
 ## [2.4.0] - 2026-12-30
 
 - Add an optional pooled PostgreSQL feed store with explicit transactional replacement, deltas, retention and IPv4/IPv6 network matches.

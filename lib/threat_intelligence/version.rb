@@ -2,5 +2,5 @@
 
 module ThreatIntelligence
   # Installed gem version.
-  VERSION = "2.4.0"
+  VERSION = "2.5.0"
 end

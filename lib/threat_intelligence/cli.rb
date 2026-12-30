@@ -17,6 +17,16 @@ module ThreatIntelligence
         load_settings(config, args)
         case command
         when "history" then show_history(args)
+        when "correlate"
+          raise ArgumentError unless args.size == 1
+
+          rows = File.foreach(args.fetch(0)).lazy.map do |line|
+            row = JSON.parse(line, symbolize_names: true)
+            raise ArgumentError unless row.is_a?(Hash) && row[:schema_version] == Result::SCHEMA_VERSION
+
+            row
+          end
+          puts JSON.generate(Correlation.new.analyze(rows))
         when "compare"
           raise ArgumentError unless args.size == 2
 
@@ -72,6 +82,7 @@ module ThreatIntelligence
       def usage
         <<~USAGE
           threat_intelligence history TARGET --history DATABASE [--trend]
+          threat_intelligence correlate RESULTS.jsonl
           threat_intelligence compare OLD.json NEW.json
           threat_intelligence completion bash|zsh|fish
           threat_intelligence check TARGET [options]
