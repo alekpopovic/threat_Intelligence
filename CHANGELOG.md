@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-30
+
+- Add an opt-in Active Record workspace, reversible SQLite and PostgreSQL migrations and the threat_intelligence:install generator with local development samples.
+
 ## [3.0.1] - 2026-12-30
 
 - Preserve typed scoring during profile comparisons, isolate history by weighting settings, open web SQLite feeds read-only and keep observation IDs stable across delivery retries.

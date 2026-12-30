@@ -3,6 +3,7 @@ WORKDIR /opt/threat_intelligence
 COPY ARCHITECTURE.md BENCHMARKS.md CONTRIBUTING.md ROADMAP.md ./
 COPY threat_Intelligence.gemspec README.md LICENSE.txt SECURITY.md CHANGELOG.md CODE_OF_CONDUCT.md ./
 COPY app/ app/
+COPY rails/ rails/
 COPY dashboard/ dashboard/
 COPY config/routes.rb config/routes.rb
 COPY lib/ lib/

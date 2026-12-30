@@ -1,0 +1,19 @@
+# frozen_string_literal: true
+
+require "threat_intelligence/engine"
+require "threat_intelligence/records"
+
+engine = ThreatIntelligence::Engine
+engine.settings.activity = ThreatIntelligence::RecordStore.new(organization: "default")
+# Replace with your host's authorization policy before enabling access.
+engine.access = ->(_request) { false }
+<% if options[:demo] -%>
+if Rails.env.development?
+  engine.access = ->(request) { request.local? }
+  engine.settings.activity = ThreatIntelligence::Activity.new
+  engine.demo = true
+  %w[example.org http://example.org/login AS64500].each do |target|
+    ThreatIntelligence.analyze(target, config: engine.settings)
+  end
+end
+<% end -%>

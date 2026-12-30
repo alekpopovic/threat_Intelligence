@@ -629,3 +629,22 @@ Install Rack, rackup and Puma in the host project. Supply `TI_API_TOKEN` from a 
 | GET /api/v1/version | Library version |
 
 The input limit is 64 KiB and 100 indicators. Inspect each result's status and verdict even with HTTP 200. For an isolated CLI run, build `docker build -t ti-cli .` then run `docker run --rm --network none ti-cli check example.org --offline --summary`.
+
+### Persistent Rails workspace
+
+With Rails 8.1, Active Record and either SQLite or PostgreSQL installed, require
+`threat_intelligence/engine` in the host before Rails initializes. Run
+`bin/rails generate threat_intelligence:install` then `bin/rails db:migrate`.
+The generator adds the mount at `/intel`, a private offline initializer and reversible
+migrations. Review the generated access policy. Its default denies every request.
+Use `--demo` only for a local development host. This enables local access with
+temporary sample activity in development. The gem runs independently of Rails.
+
+For a single workspace configure `engine.settings.activity =
+ThreatIntelligence::RecordStore.new(organization: "operations")` after requiring
+`threat_intelligence/records`. The store retains redacted observations, normalized
+indicator identities, provider outcomes, scoring contributions, rule detections
+and audit entries. URLs with identical redacted representations share an identity.
+Active Record retention is operator-managed. Memory and the lightweight SQLite
+activity adapter retain their existing bounded windows. No automatic data migration
+from an existing activity window occurs.

@@ -126,6 +126,7 @@ jobs:
           ruby spec/integration/engine.rb
           gem install sqlite3 -v "~> 2.0" --no-document
           ruby spec/integration/sqlite.rb
+          ruby spec/integration/records.rb
           gem install json_schemer -v "~> 2.5" --no-document
           ruby spec/integration/schema.rb
       - name: Check PostgreSQL feed replacement and concurrent readers
@@ -136,6 +137,7 @@ jobs:
           docker run -d --rm --name ti-postgres -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD="$password" postgres:17-alpine
           for i in {1..30}; do docker exec ti-postgres pg_isready -h 127.0.0.1 -U postgres && break || sleep 1; done
           PGPASSWORD="$password" TI_TEST_POSTGRES=postgresql://postgres@127.0.0.1/postgres ruby spec/integration/postgres.rb
+          PGPASSWORD="$password" TI_TEST_POSTGRES=postgresql://postgres@127.0.0.1/postgres ruby spec/integration/records.rb
       - name: Validate STIX 2.1 export independently
         if: matrix.ruby == '3.4'
         run: |
