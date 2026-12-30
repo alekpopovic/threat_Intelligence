@@ -73,3 +73,26 @@ RSpec.describe(ThreatIntelligence::FeedReader) do
     end
   end
 end
+
+RSpec.describe("Feed checksums") do
+  it "reads verified snapshots and rejects missing or changed inputs on both backends" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "checked.csv")
+      config = ThreatIntelligence::Config.new
+      config.offline = true
+      config.local_feeds = [path]
+      config.database_path = ":memory:"
+      [:memory, :sqlite].each do |storage|
+        config.storage = storage
+        File.write(path, "type,value\ndomain,one.test\n")
+        config.feed_checksums = { path => Digest::SHA256.file(path).hexdigest }
+        ThreatIntelligence.with_service(config: config) do |service|
+          File.write(path, "type,value\ndomain,two.test\n")
+          expect { service.reload_local_feeds! }.to raise_error(ArgumentError, /mismatch/)
+          expect { service.reload_local_feeds!(["other.csv"]) }.to raise_error(ArgumentError, /Missing/)
+          expect(service.analyze("one.test")).to be_malicious
+        end
+      end
+    end
+  end
+end

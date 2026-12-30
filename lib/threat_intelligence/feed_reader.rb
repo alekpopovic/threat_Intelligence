@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
+require "tempfile"
+
 module ThreatIntelligence
   class FeedReader
     include Enumerable
 
-    def initialize(paths)
+    def initialize(paths, checksums: {})
+      @checksums = checksums
       @paths = paths
     end
 
@@ -12,14 +15,29 @@ module ThreatIntelligence
       return enum_for(:each) unless block_given?
 
       @paths.each_with_index do |path, index|
-        import(path, index) do |row|
-          key, entry = parse(row, index)
-          yield key.first, key.last, entry
+        verified(path) do |snapshot|
+          import(snapshot, index) do |row|
+            key, entry = parse(row, index)
+            yield key.first, key.last, entry
+          end
         end
       end
     end
 
     private
+
+    def verified(path)
+      return yield(path) if @checksums.empty?
+
+      expected = @checksums.fetch(path) { raise ArgumentError, "Missing feed checksum" }
+      Tempfile.create(["ti-feed", File.extname(path)]) do |copy|
+        File.open(path, "rb") { |source| IO.copy_stream(source, copy) }
+        copy.flush
+        raise ArgumentError, "Feed checksum mismatch" unless Digest::SHA256.file(copy.path).hexdigest == expected
+
+        yield copy.path
+      end
+    end
 
     def import(path, index)
       rows = case File.extname(path).downcase

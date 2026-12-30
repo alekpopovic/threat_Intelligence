@@ -2,7 +2,7 @@
 
 module ThreatIntelligence
   class Config
-    attr_accessor :conflict_threshold
+    attr_accessor :feed_checksums, :conflict_threshold
     attr_accessor :offline, :internal_suffixes, :max_input_bytes, :max_response_bytes, :retries,
       :provider_options, :allowlist, :blocklist, :thresholds, :min_sources, :max_age,
       :brands, :signal_weights, :cache_store, :observer, :distributed
@@ -29,6 +29,7 @@ module ThreatIntelligence
       @conflict_threshold = 50
       @offline = false
       @local_feeds = []
+      @feed_checksums = {}
       @storage = :memory
       @provider_concurrency = 1
       @provider_queue_size = 128
@@ -118,6 +119,9 @@ module ThreatIntelligence
     end
 
     def validate!
+      unless feed_checksums.is_a?(Hash) && feed_checksums.all? { |path, sum| path.is_a?(String) && sum.is_a?(String) && sum.match?(/\A[a-f0-9]{64}\z/) }
+        raise ArgumentError, "Invalid feed checksums"
+      end
       unless conflict_threshold.is_a?(Integer) && conflict_threshold.between?(1, 50)
         raise ArgumentError, "Invalid conflict threshold"
       end

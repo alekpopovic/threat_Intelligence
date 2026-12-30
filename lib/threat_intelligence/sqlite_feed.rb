@@ -2,7 +2,8 @@
 
 module ThreatIntelligence
   class SQLiteFeed
-    def initialize(path, paths)
+    def initialize(path, paths, checksums: {})
+      @checksums = checksums.dup
       require "sqlite3"
 
       @mutex = Mutex.new
@@ -25,7 +26,7 @@ module ThreatIntelligence
         @db.transaction do
           @db.execute("DELETE FROM ti_entries_v1")
           @db.prepare("INSERT OR IGNORE INTO ti_entries_v1 VALUES (?, ?, ?, ?, ?)") do |statement|
-            FeedReader.new(paths).each do |type, value, record|
+            FeedReader.new(paths, checksums: @checksums).each do |type, value, record|
               value = "#{value}/#{value.prefix}" if type == :cidr
               statement.execute!(type.to_s, value, record[:source], record[:score], record[:expires_at])
             end
@@ -40,13 +41,13 @@ module ThreatIntelligence
       changed = 0
       @mutex.synchronize do
         @db.transaction do
-          FeedReader.new(remove).each do |type, key, record|
+          FeedReader.new(remove, checksums: @checksums).each do |type, key, record|
             key = "#{key}/#{key.prefix}" if type == :cidr
             @db.execute("DELETE FROM ti_entries_v1 WHERE kind=? AND literal=? AND source=?", [type.to_s, key, record[:source]])
             changed += @db.changes
           end
           @db.prepare("INSERT OR IGNORE INTO ti_entries_v1 VALUES (?, ?, ?, ?, ?)") do |statement|
-            FeedReader.new(add).each do |type, key, record|
+            FeedReader.new(add, checksums: @checksums).each do |type, key, record|
               key = "#{key}/#{key.prefix}" if type == :cidr
               statement.execute!(type.to_s, key, record[:source], record[:score], record[:expires_at])
               changed += @db.changes

@@ -3,7 +3,7 @@
 module ThreatIntelligence
   module CLISettings
     KEYS = %w[offline share_query share_path redact_paths provider_concurrency analysis_timeout
-              local_feeds blocklist allowlist brands redis_namespace evidence_half_life provider_queue_size].freeze
+              local_feeds feed_checksums blocklist allowlist brands redis_namespace evidence_half_life provider_queue_size].freeze
 
     private
 
@@ -44,7 +44,7 @@ module ThreatIntelligence
       files = args.empty? ? config.local_feeds : args
       raise ArgumentError if files.empty? && action != "stats"
 
-      feed = LocalFeed.new(files)
+      feed = LocalFeed.new(files, checksums: config.feed_checksums)
       File.open(output, "wx", 0o600) { |io| feed.write_jsonl(io) } if output
       counts = Hash.new(0)
       feed.each_entry { |type, _, _| counts[type] += 1 }
