@@ -3,6 +3,7 @@
 module ThreatIntelligence
   # Write allowlisted fields from service results to local ingestion files.
   class EventExport
+    # Streaming formats for SIEM ingestion and compact decision reports.
     FORMATS = %w[elastic opensearch splunk sentinel summary].freeze
 
     # Stream one result at a time, including failed rows.

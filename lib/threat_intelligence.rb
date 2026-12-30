@@ -55,6 +55,9 @@ require_relative "threat_intelligence/provider"
 require_relative "threat_intelligence/registry"
 require_relative "threat_intelligence/audit_log"
 require_relative "threat_intelligence/history"
+require_relative "threat_intelligence/bulk_processor"
+require_relative "threat_intelligence/cli_output"
+require_relative "threat_intelligence/stix_report"
 require_relative "threat_intelligence/service"
 require_relative "threat_intelligence/html_report"
 require_relative "threat_intelligence/event_export"
@@ -75,6 +78,17 @@ module ThreatIntelligence
     # @return [Result] execution status, evidence and verdict
     def analyze(target, **options)
       with_service(**options) { |service| service.analyze(target) }
+    end
+
+    # Stream results in input order and close the service when the block exits.
+    # @yieldparam result [Result] one result per input
+    def each_result(targets, max_concurrency: 5, **options)
+      return enum_for(:each_result, targets, max_concurrency: max_concurrency, **options) unless block_given?
+
+      with_service(**options) do |service|
+        service.each_result(targets, max_concurrency: max_concurrency) { |row| yield row }
+      end
+      nil
     end
 
     # Open a shared service for the duration of the block. Always closes it on exit.

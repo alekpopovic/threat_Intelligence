@@ -101,6 +101,18 @@ module ThreatIntelligence
       @feed_checksums = original.feed_checksums.dup
     end
 
+    # Isolate validated settings while retaining caller-owned adapters.
+    def snapshot
+      copy = validate!.dup
+      copy.instance_variables.each do |key|
+        next if [:@observer, :@cache_store, :@history, :@audit_log].include?(key)
+
+        copy.instance_variable_set(key, immutable_setting(copy.instance_variable_get(key)))
+      end
+      copy.privacy.freeze
+      copy.freeze
+    end
+
     # Read or configure the shared privacy settings.
     # @yieldparam privacy [Privacy] URL sharing and display policy
     def privacy
@@ -245,6 +257,15 @@ module ThreatIntelligence
     end
 
     private
+
+    def immutable_setting(value)
+      case value
+      when Hash then value.transform_values { |item| immutable_setting(item) }.freeze
+      when Array then value.map { |item| immutable_setting(item) }.freeze
+      when String then value.dup.freeze
+      else value
+      end
+    end
 
     def validate_key(value)
       return if value.nil? || (value.is_a?(String) && !value.match?(/[[:cntrl:]]/))

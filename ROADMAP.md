@@ -1,4 +1,13 @@
-# ThreatIntelligence roadmap after 1.5.0
+# ThreatIntelligence roadmap after 2.0.0
+
+See [migration guidance](README.md#migrating-to-20) for service configuration and streaming.
+
+- [x] Preserve review decisions in extended reports, provide local SIEM exports and separate report writers from CLI status handling.
+- [x] Add opt-in expanded warnings, type-specific calibration, explicit provider probes, latency monitoring and read-only SQLite workers.
+- [ ] Validate each ingestion mapping in a dedicated deployment with approved fixtures.
+- [ ] Collect a new independent URL sample with representative HTTP, international and multi-tenant traffic before reconsidering default warnings.
+
+## Earlier evaluation
 
 See the [upgrade guide](CHANGELOG.md#upgrade-from-140) for SQLite and URL warning changes.
 

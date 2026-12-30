@@ -21,6 +21,26 @@ threat_intelligence check https://example.org --offline
 
 The installed gem retains the legacy `require "threat_Intelligence"`. Use lowercase `require "threat_intelligence"` for new applications.
 
+## Migrating to 2.0
+
+**Set privacy options before opening a service.** Each service takes a validated snapshot of the settings, including nested provider options and privacy flags. Mutating the original config no longer changes an existing service. Close existing workers before switching to offline mode, rotating credentials or restricting URL sharing. Create a fresh service for the next settings. Explicit feed reloads remain supported.
+
+```ruby
+require "threat_intelligence"
+
+settings = ThreatIntelligence::Config.new
+settings.offline = true
+settings.redact_paths = true
+targets = ["example.org", "https://example.org/login"]
+ThreatIntelligence.each_result(targets, config: settings, max_concurrency: 2) do |result|
+  puts [result.verdict, result.requires_review?].inspect
+end
+```
+
+The block form closes its service on completion, early exit or exceptions. Without a block the enumerator opens a service when iteration starts. Prefer a block for partial consumption. Pass `settings.snapshot` if you need to capture settings before iteration. Caller-provided cache stores, metrics observers, history and audit streams retain their identity. A service closes the provider registry it receives. Do not reuse closed clients.
+
+Existing `analyze`, `with_service`, `Service#each_result`, report schema 1.0, scoring 1.3, CLI exit codes and default CSV columns remain available. Start fresh resume files after an upgrade. The new CLI flags and SIEM exports are optional. See [release history](CHANGELOG.md) for classifier changes.
+
 ## Privacy defaults
 
 - Use `--offline` or `config.offline = true` to skip DNS, external providers and Redis. Public domains otherwise generate DNS queries even without credentials.

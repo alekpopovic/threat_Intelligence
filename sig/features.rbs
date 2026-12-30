@@ -51,11 +51,13 @@ module ThreatIntelligence
     attr_accessor feed_public_key: String?
     attr_accessor import_memory_limit: Integer?
     def initialize: () -> void
+    def snapshot: () -> Config
     def diagnostics: () -> data
     def encode_with: (untyped) -> void
     def to_json: (*untyped) -> String
     private
     def initialize_copy: (Config) -> void
+    def immutable_setting: (untyped) -> untyped
     def validate_key: (String?) -> void
     def validate_endpoint: (untyped, Array[String]) -> void
   end
@@ -137,6 +139,12 @@ module ThreatIntelligence
     def record_duration: (Numeric) -> void
     def collect: (Symbol, String, Deadline, **untyped) -> Hash[Symbol, data]
     def schedule: (untyped, Deadline) -> untyped
+  end
+
+  class BulkProcessor
+    def initialize: (Service) -> void
+    def run: (Enumerable[String], Integer) { (Result) -> void } -> void
+    private
     def worker_result: (untyped) -> Result
     def copy_result: (untyped) -> untyped
   end
@@ -162,7 +170,15 @@ module ThreatIntelligence
     def escape: (untyped) -> String
   end
 
+  module STIXReport
+    SCO_NAMESPACE: String
+    private
+    def observable_id: (data) -> String
+    def stix: (Array[data]) -> String
+  end
+
   class ReportGenerator
+    include STIXReport
     include HTMLReport
     FORMATS: Array[String]
     def initialize: (?extended: bool) -> void
@@ -173,7 +189,6 @@ module ThreatIntelligence
     private
     def decision_fields: (data) -> data
     def json_line: (data) -> String
-    SCO_NAMESPACE: String
     private
     def pdf_report: (Array[data]) -> String
     def github_summary: (Array[data]) -> String
@@ -182,8 +197,6 @@ module ThreatIntelligence
     def count_row: (Hash[String, Integer], data) -> void
     def csv_row: (data) -> Array[untyped]
     def csv: (Array[data]) -> String
-    def observable_id: (data) -> String
-    def stix: (Array[data]) -> String
     def generate_summary: (data) -> data
     def generate_recommendations: (data) -> Array[String]
     def format_report: (data) -> String
@@ -213,7 +226,10 @@ module ThreatIntelligence
     def self.clear_cache: (Config) -> void
     def self.diagnostics: (Config, String) -> void
     def self.analyze: (String, Array[String], Config, Array[String]) -> void
-    def self.emit: (untyped, untyped, String, String, data) -> Integer
+  end
+
+  class CLIOutput
+    def emit: (untyped, untyped, String, String, data) -> Integer
   end
 end
 

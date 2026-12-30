@@ -4,7 +4,8 @@ module ThreatIntelligence
   # Owns provider clients, caches, local feed snapshots and worker pools. Close after use.
   class Service
     def initialize(config: ThreatIntelligence.config, registry: nil)
-      @config = config.validate!
+      config = config.snapshot
+      @config = config
       @blocked = HostList.new(config.blocklist)
       @allowed = HostList.new(config.allowlist)
       if config.provider_concurrency > 1
@@ -223,23 +224,7 @@ module ThreatIntelligence
     def each_result(targets, max_concurrency: 5)
       return enum_for(:each_result, targets, max_concurrency: max_concurrency) unless block_given?
 
-      unless max_concurrency.is_a?(Integer) && (1..64).cover?(max_concurrency)
-        raise ArgumentError, "Expected concurrency between 1 and 64"
-      end
-
-      pool = Concurrent::FixedThreadPool.new(max_concurrency)
-      targets.each_slice(max_concurrency) do |batch|
-        tasks = batch.uniq.to_h do |value|
-          [value, Concurrent::Promise.execute(executor: pool) { analyze(value) }]
-        end
-        batch.each do |value|
-          result = worker_result(tasks.fetch(value))
-          yield copy_result(result)
-        end
-      end
-    ensure
-      pool&.shutdown
-      pool&.wait_for_termination
+      BulkProcessor.new(self).run(targets, max_concurrency) { |result| yield result }
     end
 
     private
@@ -295,25 +280,6 @@ module ThreatIntelligence
 
       sleep(0.001)
       retry
-    end
-
-    def worker_result(task)
-      task.value!
-    rescue StandardError
-      Result.new(status: "failed", error: "Analysis failed", error_type: "WorkerError")
-    end
-
-    def copy_result(value)
-      case value
-      when Hash
-        value.dup.transform_values! { |item| copy_result(item) }
-      when Array
-        value.map { |item| copy_result(item) }
-      when String
-        value.dup
-      else
-        value
-      end
     end
   end
 end

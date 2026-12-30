@@ -7,8 +7,9 @@ RSpec.describe("Privacy") do
   it "keeps internal domains and offline targets local" do
     expect(Resolv::DNS).not_to(receive(:new))
     expect(service.analyze("host.internal")[:is_private]).to(be(true))
+    service.close
     config.offline = true
-    expect(service.analyze("example.org")[:reputation][:risk_level]).to(eq("unknown"))
+    expect(ThreatIntelligence.analyze("example.org", config: config)[:reputation][:risk_level]).to(eq("unknown"))
   end
 
   it "removes fragments and query values from all results" do
@@ -74,7 +75,9 @@ RSpec.describe("Provider privacy") do
     config.share_query = true
     id = Base64.urlsafe_encode64(target, padding: false)
     stub_request(:get, "https://www.virustotal.com/api/v3/urls/#{id}").to_return(body: '{"data":{"attributes":{"last_analysis_stats":{"undetected":1}}}}')
-    result = service.analyze("#{target}#fragment")
+    expect(service.analyze(target).providers).to(be_empty)
+    service.close
+    result = ThreatIntelligence.analyze("#{target}#fragment", config: config)
     expect(result.providers).to(have_key(:virustotal))
     expect(result.to_json).not_to(include("token=test"))
   end

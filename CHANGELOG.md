@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-30
+
+- Services now snapshot settings at construction. Create a new service after changing configuration. Existing report defaults, exit codes and both require paths remain supported. Start new resume journals after upgrading.
+
 ## [1.9.0] - 2026-12-30
 
 - Stream local SIEM payloads for Elasticsearch, OpenSearch, Splunk HEC and Sentinel. Add concise decision summaries and history trends. No automatic delivery.

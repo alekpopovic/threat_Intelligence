@@ -5,6 +5,8 @@ module ThreatIntelligence
   def self.config=: (Config) -> Config
   def self.configure: () { (Config) -> untyped } -> untyped
   def self.analyze: (String, ?config: Config, ?registry: Registry) -> Result
+  def self.each_result: (Enumerable[String], ?max_concurrency: Integer, ?config: Config, ?registry: Registry) -> Enumerator[Result, untyped]
+                      | (Enumerable[String], ?max_concurrency: Integer, ?config: Config, ?registry: Registry) { (Result) -> void } -> nil
   def self.with_service: [A] (?config: Config, ?registry: Registry) { (Service) -> A } -> A
   def self.logger: () -> untyped
 
