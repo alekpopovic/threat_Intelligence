@@ -1,0 +1,49 @@
+name: GitHub Packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag (v4.0.0 for example) or all to synchronize the full history
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: rubygems-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'alekpopovic/threat_Intelligence' && (github.ref == 'refs/heads/main' || (github.event_name == 'release' && !github.event.release.prerelease))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+      - name: Publish exact release assets and verify registry downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: ruby bin/github_packages.rb
+      - name: Report package association and access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api users/alekpopovic/packages/rubygems/threat_Intelligence \
+            --jq '{name,html_url,visibility,version_count,repository:.repository.full_name}'
