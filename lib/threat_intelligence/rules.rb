@@ -19,6 +19,13 @@ module ThreatIntelligence
       end
     end
 
+    def simulate(row)
+      candidate = row.merge(rule_matches: matches(row))
+      decision = Decision.new(candidate)
+      { verdict: decision.verdict, requires_review: decision.requires_review?, reasons: decision.reasons,
+        matches: candidate[:rule_matches] }
+    end
+
     def matches(row)
       return [] if row[:policy] || row[:error]
 

@@ -17,3 +17,13 @@ RSpec.describe(ThreatIntelligence::Rules) do
     expect { described_class.new([{ name: "none", action: :review }]) }.to raise_error(ArgumentError)
   end
 end
+
+RSpec.describe("Rule simulation") do
+  it "leaves the recorded result unchanged at the threshold" do
+    row = ThreatIntelligence::Result.new(status: "success", reputation: { risk_score: 12, risk_level: "low" })
+    rules = ThreatIntelligence::Rules.new([{ name: "manual", risk_at_least: 12, action: :review }])
+    expect(rules.simulate(row)).to include(verdict: :low_risk, requires_review: true)
+    expect(row.requires_review?).to be(false)
+    expect(row).not_to have_key(:rule_matches)
+  end
+end
