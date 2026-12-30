@@ -18,7 +18,9 @@ module ThreatIntelligence
       end
     end
 
-    def initialize(paths, checksums: {}, public_key: nil)
+    def initialize(paths, checksums: {}, public_key: nil, memory_limit: nil)
+      @memory_limit = memory_limit
+      @record_limit = memory_limit && [memory_limit, 1_048_576].min
       @verifier = self.class.verifier(public_key) if public_key
       @checksums = checksums
       @paths = paths
@@ -27,17 +29,30 @@ module ThreatIntelligence
     def each
       return enum_for(:each) unless block_given?
 
+      count = 0
+      check_memory
       @paths.each_with_index do |path, index|
         verified(path) do |snapshot|
           import(snapshot, index) do |row|
             key, entry = parse(row, index)
             yield key.first, key.last, entry
+            count += 1
+            check_memory if @memory_limit && (count % 128).zero?
           end
         end
       end
+      check_memory
     end
 
     private
+
+    def check_memory
+      return unless @memory_limit
+      raise ArgumentError, "Memory accounting unavailable" unless File.readable?("/proc/self/status")
+
+      kib = File.read("/proc/self/status")[/^VmRSS:\s+(\d+)/, 1]
+      raise ArgumentError, "Import memory budget exceeded" unless kib && kib.to_i * 1024 <= @memory_limit
+    end
 
     def verified(path)
       return yield(path) if @checksums.empty? && !@verifier
@@ -61,9 +76,13 @@ module ThreatIntelligence
 
     def import(path, index)
       rows = case File.extname(path).downcase
-      when ".csv" then CSV.foreach(path, headers: true).lazy.map(&:to_h)
-      when ".jsonl" then File.foreach(path).lazy.reject { |line| line.strip.empty? }.map { |line| JSON.parse(line) }
-      when ".json" then JSONArray.new(path)
+      when ".csv" then CSV.foreach(path, headers: true, max_field_size: @record_limit).lazy.map(&:to_h)
+      when ".jsonl" then File.foreach(path, "\n", @record_limit && @record_limit + 1).lazy.map do |line|
+          raise ArgumentError if @record_limit && line.bytesize > @record_limit
+
+          line unless line.strip.empty?
+        end.compact.map { |line| JSON.parse(line) }
+      when ".json" then JSONArray.new(path, limit: @record_limit)
       else raise ArgumentError
       end
       rows.each { |row| yield row }

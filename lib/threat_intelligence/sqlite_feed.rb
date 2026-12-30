@@ -2,7 +2,8 @@
 
 module ThreatIntelligence
   class SQLiteFeed
-    def initialize(path, paths, checksums: {}, max_age: nil, public_key: nil)
+    def initialize(path, paths, checksums: {}, max_age: nil, public_key: nil, memory_limit: nil)
+      @memory_limit = memory_limit
       @public_key = public_key&.dup
       @checksums = checksums.dup
       require "sqlite3"
@@ -43,7 +44,7 @@ module ThreatIntelligence
         @db.transaction do
           @db.execute("DELETE FROM ti_entries_v1")
           @db.prepare("INSERT OR IGNORE INTO ti_entries_v1 VALUES (?, ?, ?, ?, ?, ?)") do |statement|
-            FeedReader.new(paths, checksums: @checksums, public_key: @public_key).each do |type, value, record|
+            FeedReader.new(paths, checksums: @checksums, public_key: @public_key, memory_limit: @memory_limit).each do |type, value, record|
               value = "#{value}/#{value.prefix}" if type == :cidr
               statement.execute!(type.to_s, value, record[:source], record[:score], record[:expires_at], record[:observed_at])
             end
@@ -58,13 +59,13 @@ module ThreatIntelligence
       changed = 0
       @mutex.synchronize do
         @db.transaction do
-          FeedReader.new(remove, checksums: @checksums, public_key: @public_key).each do |type, key, record|
+          FeedReader.new(remove, checksums: @checksums, public_key: @public_key, memory_limit: @memory_limit).each do |type, key, record|
             key = "#{key}/#{key.prefix}" if type == :cidr
             @db.execute("DELETE FROM ti_entries_v1 WHERE kind=? AND literal=? AND source=?", [type.to_s, key, record[:source]])
             changed += @db.changes
           end
           @db.prepare("INSERT OR IGNORE INTO ti_entries_v1 VALUES (?, ?, ?, ?, ?, ?)") do |statement|
-            FeedReader.new(add, checksums: @checksums, public_key: @public_key).each do |type, key, record|
+            FeedReader.new(add, checksums: @checksums, public_key: @public_key, memory_limit: @memory_limit).each do |type, key, record|
               key = "#{key}/#{key.prefix}" if type == :cidr
               statement.execute!(type.to_s, key, record[:source], record[:score], record[:expires_at], record[:observed_at])
               changed += @db.changes
@@ -98,7 +99,7 @@ module ThreatIntelligence
           end
         end
       end
-      reader = FeedReader.new(paths, checksums: pins, public_key: @public_key)
+      reader = FeedReader.new(paths, checksums: pins, public_key: @public_key, memory_limit: @memory_limit)
       reader.lazy.drop(offset).each_slice(batch_size) do |batch|
         checkpoint(fingerprint, offset) do
           @db.prepare("INSERT INTO ti_pending VALUES (?, ?, ?, ?, ?, ?)") do |statement|

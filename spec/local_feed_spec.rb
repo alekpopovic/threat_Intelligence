@@ -174,3 +174,19 @@ RSpec.describe("Signed feeds") do
     end
   end
 end
+
+RSpec.describe("Import budgets") do
+  it "refuses an exceeded memory budget and limits oversized records" do
+    config = ThreatIntelligence::Config.new
+    config.import_memory_limit = -1
+    expect { config.validate! }.to raise_error(ArgumentError)
+    expect { ThreatIntelligence::FeedReader.new([], memory_limit: 1).count }.to raise_error(ArgumentError)
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "items.jsonl")
+      File.write(file, " " * 1_048_577)
+      expect { ThreatIntelligence::FeedReader.new([file], memory_limit: 2**40).count }.to raise_error(ArgumentError)
+      File.write(file, '[{"type":"ip"}]')
+      expect { ThreatIntelligence::JSONArray.new(file, limit: 4).each { |_| nil } }.to raise_error(ArgumentError)
+    end
+  end
+end

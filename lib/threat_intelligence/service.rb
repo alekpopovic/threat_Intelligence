@@ -20,9 +20,9 @@ module ThreatIntelligence
       end
       @reload_lock = Mutex.new
       snapshot = if config.storage == :sqlite
-        SQLiteFeed.new(config.database_path, config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age, public_key: config.feed_public_key)
+        SQLiteFeed.new(config.database_path, config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age, public_key: config.feed_public_key, memory_limit: config.import_memory_limit)
       else
-        LocalFeed.new(config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age, public_key: config.feed_public_key)
+        LocalFeed.new(config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age, public_key: config.feed_public_key, memory_limit: config.import_memory_limit)
       end
       @local_feed = Concurrent::AtomicReference.new(snapshot)
       @engine = ScoringEngine.new(config)
@@ -49,7 +49,7 @@ module ThreatIntelligence
         current = @local_feed.get
         return current.replace(paths) if current.is_a?(SQLiteFeed)
 
-        snapshot = LocalFeed.new(paths, checksums: @config.feed_checksums, max_age: @config.max_age, public_key: @config.feed_public_key)
+        snapshot = LocalFeed.new(paths, checksums: @config.feed_checksums, max_age: @config.max_age, public_key: @config.feed_public_key, memory_limit: @config.import_memory_limit)
         @local_feed.set(snapshot)
         snapshot.size
       end
