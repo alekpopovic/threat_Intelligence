@@ -47,6 +47,8 @@ module ThreatIntelligence
   class Config
     PROFILES: Hash[Symbol, [Integer, Array[Integer]]]
     attr_accessor bulk_cache_size: Integer
+    attr_accessor cache_generation: Integer
+    attr_accessor postgres_pool_size: Integer
     attr_accessor scoring_version: String
     attr_accessor signal_model: SignalModel?
     attr_accessor expanded_warnings: bool
@@ -313,6 +315,7 @@ module ThreatIntelligence
     def close: () -> void
     private
     def write: () { (untyped) -> Integer } -> Integer
+    def copy_replace: (untyped, Array[String]) -> Integer
     def import: (untyped, Array[String], bool) -> Integer
   end
 end

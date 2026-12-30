@@ -776,3 +776,16 @@ With `TI_ORGANIZATION` set, run `bin/rails threat_intelligence:doctor`,
 `TI_APPLY=yes` after backup to delete eligible analyses and cascading
 evidence and reviews. Cases retain their latest linked analysis. Notes,
 audit records and indicators have separate operator-managed retention.
+
+### Large installations
+
+PostgreSQL replacements use a temporary table with COPY and publish distinct
+rows in one transaction. Grant TEMP on the database to the importer and
+allow space for staging, indexes and write-ahead logging. Pool size defaults
+to five and `config.postgres_pool_size` accepts 1–64. Set database statement,
+connection and lock timeouts for the dedicated database role. Choose import
+timeouts to accommodate the full replacement. Size all pools across processes.
+Increase `config.cache_generation` and recreate services to invalidate provider
+cache entries without resetting distributed provider quotas. Old keys retain
+their expiry. Rails caches daily aggregate counts for up to 30 seconds when a
+cache store is available. Keys include organization, date window and newest ID.

@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-30
+
+- Stage full PostgreSQL replacements through COPY, tune pool size and rotate cache generations independently of quota namespaces. Add workspace and PostgreSQL scale tests.
+
 ## [3.7.0] - 2026-12-30
 
 - Schedule signed, conditional HTTPS feed synchronization with quarantine and rollback. Add lifecycle management, bounded version retention and Rails maintenance tasks.

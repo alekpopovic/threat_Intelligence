@@ -5,6 +5,7 @@ module ThreatIntelligence
   class Config
     attr_accessor :bulk_cache_size, :scoring_version, :signal_model, :expanded_warnings, :rules
     attr_accessor :activity, :calibration_by_type, :calibration, :history, :audit_log
+    attr_accessor :cache_generation, :postgres_pool_size
     attr_accessor :import_memory_limit
     attr_accessor :feed_public_key
     attr_accessor :feed_checksums, :conflict_threshold
@@ -71,6 +72,8 @@ module ThreatIntelligence
       @redis_url = ENV["REDIS_URL"]
       @cache_capacity = 1024
       @cache_ttl = 3600 # 1 hour
+      @cache_generation = 0
+      @postgres_pool_size = 5
       @timeout = 10
       @rate_limit_per_minute = 60
       @log_level = Logger::INFO
@@ -164,7 +167,8 @@ module ThreatIntelligence
 
     # Build a versioned namespace for cached provider responses.
     def cache_prefix
-      "#{redis_namespace}:v4:"
+      prefix = "#{redis_namespace}:v4:"
+      cache_generation.zero? ? prefix : "#{prefix}g#{cache_generation}:"
     end
 
     # Validate limits and integrations before opening clients.
@@ -194,6 +198,9 @@ module ThreatIntelligence
       unless redis_namespace.is_a?(String) && redis_namespace.match?(/\A[a-zA-Z0-9_-]{1,64}\z/)
         raise ArgumentError, "Invalid Redis namespace"
       end
+      raise ArgumentError unless cache_generation.is_a?(Integer) && cache_generation.between?(0, 2_147_483_647)
+      raise ArgumentError unless postgres_pool_size.is_a?(Integer) && postgres_pool_size.between?(1, 64)
+
       raise ArgumentError, "Invalid storage" unless [:memory, :sqlite, :sqlite_readonly, :postgresql].include?(storage)
       if storage == :postgresql
         raise ArgumentError, "PostgreSQL requires online mode and explicit imports" if offline || local_feeds != []

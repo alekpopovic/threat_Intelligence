@@ -8,7 +8,7 @@ module ThreatIntelligence
       require "pg" unless connector
       @config = config
       @parser = LocalFeed.new([], max_age: config.max_age)
-      @pool = ConnectionPool.new(size: 5, timeout: config.timeout) { connector ? connector.call : PG.connect(config.database_url.to_s) }
+      @pool = ConnectionPool.new(size: config.postgres_pool_size, timeout: config.timeout) { connector ? connector.call : PG.connect(config.database_url.to_s) }
       @pool.with do |db|
         db.transaction do
           db.exec("SELECT pg_advisory_xact_lock(78123906)")
@@ -48,9 +48,7 @@ module ThreatIntelligence
       raise ArgumentError if paths.empty?
 
       write do |db|
-        db.exec("DELETE FROM ti_feed_v1")
-        import(db, paths, false)
-        db.exec("SELECT COUNT(DISTINCT (kind,literal)) FROM ti_feed_v1").getvalue(0, 0).to_i
+        copy_replace(db, paths)
       end
     end
 
@@ -78,6 +76,21 @@ module ThreatIntelligence
           yield db
         end
       end
+    end
+
+    def copy_replace(db, paths)
+      db.exec("CREATE TEMP TABLE ti_stage (LIKE ti_feed_v1) ON COMMIT DROP")
+      reader = FeedReader.new(paths, checksums: @config.feed_checksums, public_key: @config.feed_public_key, memory_limit: @config.import_memory_limit)
+      db.copy_data("COPY ti_stage FROM STDIN WITH (FORMAT csv)") do
+        reader.each do |type, key, row|
+          literal = key.is_a?(IPAddr) ? "#{key}/#{key.prefix}" : key
+          values = [type, literal, row[:source], row[:score], row[:expires_at], row[:observed_at], type == :cidr ? literal : nil]
+          db.put_copy_data(CSV.generate_line(values))
+        end
+      end
+      db.exec("DELETE FROM ti_feed_v1")
+      db.exec("INSERT INTO ti_feed_v1 SELECT DISTINCT * FROM ti_stage")
+      db.exec("SELECT count(*) FROM (SELECT DISTINCT kind,literal FROM ti_stage) d").getvalue(0, 0).to_i
     end
 
     def import(db, paths, remove)

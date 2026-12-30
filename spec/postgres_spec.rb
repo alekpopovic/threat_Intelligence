@@ -7,6 +7,9 @@ RSpec.describe(ThreatIntelligence::PostgresFeed) do
     config.storage = :postgresql
     connection = double
     allow(connection).to receive(:transaction).and_yield
+    allow(connection).to receive(:copy_data).and_yield
+    expect(connection).to receive(:put_copy_data).with("cidr,192.0.2.0/24,feed-1,0,,,192.0.2.0/24\n")
+    expect(connection).to receive(:put_copy_data).with("domain,example.test,feed-1,0,,,\n")
     allow(connection).to receive(:exec).and_return(double(getvalue: "2"))
     allow(connection).to receive(:exec_params).and_return(double(cmd_tuples: 1, values: [["feed", "0", nil, nil]]))
     expect(connection).to receive(:close)
@@ -16,6 +19,7 @@ RSpec.describe(ThreatIntelligence::PostgresFeed) do
       file.write("type,value\ncidr,192.0.2.0/24\ndomain,example.test\n")
       file.flush
       expect(store.replace([file.path])).to eq(2)
+      expect(store.update(add: [file.path])).to eq(2)
       expect(store.update(remove: [file.path])).to eq(2)
       expect(connection).to have_received(:exec_params).with(/DELETE/, [:cidr, "192.0.2.0/24", "feed-1"])
       expect(store.lookup(:ip, "192.0.2.4")).to include(reputation_score: 0)

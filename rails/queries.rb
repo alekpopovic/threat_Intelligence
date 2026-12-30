@@ -33,8 +33,16 @@ module ThreatIntelligence
       result = { rows: results, total: total, page: index }
       return result if filters["summary"] == false
 
-      daily = base.group(:day, :verdict).count.map { |(date, verdict), n| [date.iso8601, verdict, n] }
-      result.merge!(daily: daily, reviews: base.where(review: true).count)
+      totals = lambda do
+        daily = base.group(:day, :verdict).count.map { |(date, verdict), n| [date.iso8601, verdict, n] }
+        { daily: daily, reviews: base.where(review: true).count }
+      end
+      if defined?(Rails) && Rails.cache
+        key = ["ti-daily-v1", organization, Time.now.utc.to_date, days, base.maximum(:id)]
+        result.merge!(Rails.cache.fetch(key, expires_in: 30) { totals.call })
+      else
+        result.merge!(totals.call)
+      end
       if filters["providers"]
         evidence = scope(Records::Evidence).where(analysis_id: base.select(:id))
         result[:outcomes] = evidence.group(:name, :status).count.map { |(name, status), n| [name, status, n] }

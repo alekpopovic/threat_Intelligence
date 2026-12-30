@@ -14,3 +14,23 @@ Run from a clean checkout with the lockfile. Record Ruby, OS, processor, storage
 | benchmark/bulk.rb 5 200 | Ordered results under simulated latency and failure |
 
 The sharded workload includes CSV generation, six imports, verification and reopening. It is not a measurement of one shared index. Allow several GiB for scratch files. The soak timing includes forced garbage collections. Benchmark data must never be submitted to an external analysis provider.
+
+## Single SQLite index and workspace
+
+On the local Linux development machine with Ruby 4.1.0, the 50,000,000-row
+single-file SQLite replacement took 728.845 seconds (68,602 rows/s). The
+database occupied 3,561,701,376 bytes. Process peak RSS was 53,372 KiB.
+Input generation and verification are outside this timer. Reopening,
+deterministic positive and negative samples and SQLite quick_check passed.
+Use `bundle exec ruby benchmark/import.rb 50000000` on a scratch volume.
+
+Run `ruby -Ilib benchmark/workspace.rb 1000000` with the Rails adapter installed.
+This inserts synthetic summaries in batches and times one full-range dashboard
+query. Run `ruby -Ilib benchmark/postgres.rb 10000000` only with
+`TI_TEST_POSTGRES` set to a disposable PostgreSQL instance.
+
+With Ruby 4.0.5, Active Record 8.1.4.1 and SQLite, one million synthetic
+rows took 54.780 seconds to insert. Fetching the latest 15 rows, total,
+daily verdicts and review count from this dataset took 0.248 seconds without
+an aggregate cache. This is a single local SQL benchmark, excluding HTTP,
+browser rendering and concurrent users.

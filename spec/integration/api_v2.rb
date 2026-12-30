@@ -45,3 +45,14 @@ request.call("indicators", 429, reader)
 tokens.update_all(expires_at: Time.now - 1)
 request.call("indicators", 401, reader)
 puts "API v2 scopes, quotas, tenant boundaries, redaction, jobs, expiry and revocation passed"
+
+if ENV["TI_TEST_REDIS"]
+  redis = Redis.new(url: ENV.fetch("TI_TEST_REDIS"))
+  fresh = tokens.issue(organization: "one", actor: "client", permissions: ["read"], expires_at: Time.now + 3600)
+  client = Rack::MockRequest.new(api.new(per_minute: 1, redis: redis))
+  request.call("indicators", 200, fresh)
+  client = Rack::MockRequest.new(api.new(per_minute: 1, redis: redis))
+  request.call("indicators", 429, fresh)
+  redis.close
+  puts "Redis quota shared across API instances"
+end

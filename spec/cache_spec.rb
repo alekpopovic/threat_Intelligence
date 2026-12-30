@@ -16,6 +16,19 @@ RSpec.describe(ThreatIntelligence::Cache) do
     expect(cache.get("key")).to(be_nil)
   end
 
+  it "rotates provider entries without resetting distributed quotas" do
+    namespace = config.redis_namespace
+    original = config.cache_prefix
+    config.cache_generation = 3
+    expect(config.snapshot.cache_prefix).not_to eq(original)
+    expect(config.redis_namespace).to eq(namespace)
+    config.cache_generation = -1
+    expect { config.snapshot }.to raise_error(ArgumentError)
+    config.cache_generation = 0
+    config.postgres_pool_size = 0
+    expect { config.snapshot }.to raise_error(ArgumentError)
+  end
+
   it "supports disabled caches" do
     config.cache_store = :null
     cache.set("key", { ok: true })
