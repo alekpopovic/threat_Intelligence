@@ -29,3 +29,11 @@ RSpec.describe("Abuse confidence conversion") do
     expect(ThreatIntelligence::Evidence.new(:abuseipdb, { abuse_confidence_score: 75 }).score).to eq(25)
   end
 end
+
+RSpec.describe("Evidence data boundaries") do
+  it "keeps ordinary floats and rejects deeply nested arrays below the JSON parser limit" do
+    expect(ThreatIntelligence::Evidence.sanitize({ x: 1.5 }, 300)).to eq(x: 1.5)
+    nested = 26.times.reduce(0) { |value, _| [value] }
+    expect(ThreatIntelligence::Evidence.sanitize({ x: nested }, 300)).to include(error_type: "InvalidResponseError")
+  end
+end

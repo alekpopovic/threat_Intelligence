@@ -178,3 +178,13 @@ RSpec.describe("Profile comparison") do
     expect(config.scoring_profile).to eq(:balanced)
   end
 end
+
+RSpec.describe("Scoring contracts at partial coverage") do
+  it "distinguishes a miss from a score, complements risk and explains expiry" do
+    engine = ThreatIntelligence::ScoringEngine.new(ThreatIntelligence::Config.new)
+    result = engine.evaluate(a: { reputation_score: 84 }, b: { matched: false, reputation_score: 99 })
+    expect(result).to include(status: "partial", overall_score: 84, risk_score: 16)
+    expired = engine.evaluate(a: { reputation_score: 32, last_analysis_date: 1 })
+    expect(expired[:reasons]).to include("a evidence expired", "Insufficient evidence")
+  end
+end

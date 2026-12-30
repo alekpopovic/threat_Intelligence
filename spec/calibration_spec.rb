@@ -13,3 +13,10 @@ RSpec.describe(ThreatIntelligence::Calibration) do
     expect { described_class.new([], minimum: 0) }.to raise_error(ArgumentError)
   end
 end
+
+RSpec.describe("Empirical accuracy") do
+  it "uses correct predictions as the numerator in an asymmetric sample" do
+    model = ThreatIntelligence::Calibration.new([[50, true], [50, true], [50, true], [50, false]], minimum: 4)
+    expect(model.estimate(50)).to eq(accuracy: 75.0, samples: 4)
+  end
+end
