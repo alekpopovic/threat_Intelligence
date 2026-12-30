@@ -76,3 +76,14 @@ RSpec.describe("Localized learning pages") do
     end
   end
 end
+
+RSpec.describe("International signals") do
+  it "scores Unicode and ASCII representations consistently" do
+    client = ThreatIntelligence::URLClassifier.new
+    host = "примерсрбија.test"
+    raw = client.classify("https://#{host}/")
+    expect(raw[:indicators]).not_to include("High entropy label")
+    expect(client.classify("https://#{ThreatIntelligence::Target.normalize(host)}/")[:risk_score]).to eq(raw[:risk_score])
+    expect(client.classify("https://example.test/ｖｉｒｕｓ")[:risk_score]).to eq(25)
+  end
+end

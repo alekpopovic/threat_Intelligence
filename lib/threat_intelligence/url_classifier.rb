@@ -18,7 +18,7 @@ module ThreatIntelligence
       signals["Long URL"] = 15 if url.length > 100
       signals["Multiple subdomains"] = 10 if host.count(".") > 4
       keyword = /\b(phish|phishing|hack|crack|virus|malware|trojan)\b/i
-      path = URI::DEFAULT_PARSER.unescape(uri.path).scrub
+      path = URI::DEFAULT_PARSER.unescape(uri.path).scrub.unicode_normalize(:nfkc)
       if host.match?(keyword) || path.match?(keyword)
         educational = !host.match?(keyword) && educational_path?(path)
         signals["Suspicious keywords"] = educational ? 10 : 25
@@ -28,12 +28,12 @@ module ThreatIntelligence
       label = (registered || host).split(".").first
       unicode = unicode_label(label)
       signals["Mixed scripts"] = 35 if host.split(".").any? { |part| part.start_with?("xn--") && mixed?(unicode_label(part)) }
-      skeleton = unicode.tr("аеорсхуіο", "aeopcxyio")
+      skeleton = unicode.tr("аеорсхуіοαερκτ", "aeopcxyioaepkt")
       brands = @config.brands.map { |name| unicode_label(name) }
       if !brands.include?(unicode) && brands.any? { |brand| imitates?(unicode, skeleton, brand) }
         signals["Similar to protected brand"] = 35
       end
-      signals["High entropy label"] = 15 if label.length >= 16 && entropy(label) >= 3.7
+      signals["High entropy label"] = 15 if unicode.length >= 16 && entropy(unicode) >= 3.7
       if uri.query && URI.decode_www_form(uri.query).any? { |k, v| k.match?(/\A(next|redirect|return_url)\z/i) && external_redirect?(host, v) }
         signals["External redirect parameter"] = 15
       end
