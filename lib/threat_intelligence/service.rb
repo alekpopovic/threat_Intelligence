@@ -101,7 +101,9 @@ module ThreatIntelligence
         reputation.merge!(Reputation.summarize(score), risk_score: 100 - score, reasons: ["Local policy"], status: "success")
       end
       data[:domain_reputation] = finalize(data[:domain_reputation]) if data[:domain_reputation]
-      Result.new(data.merge(reputation: reputation, providers: sources, status: reputation[:status]))
+      result = Result.new(data.merge(reputation: reputation, providers: sources, status: reputation[:status]))
+      result[:rule_matches] = @config.rules.matches(result) if @config.rules
+      result
     end
 
     def dispatch(target, deadline)

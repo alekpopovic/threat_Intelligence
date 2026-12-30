@@ -11,6 +11,7 @@ module ThreatIntelligence
       return :low_risk if @row[:policy] == "allow"
       return :inconclusive if @row.dig(:reputation, :conflicting_evidence)
       return :malicious if %w[critical high].include?(level)
+      return :suspicious if @row[:rule_matches]&.any? { |match| match[:action] == "flag" }
       return :suspicious if level == "medium" || @row.dig(:classification, :classification) == "suspicious"
       return :low_risk if level == "low"
 
@@ -24,11 +25,13 @@ module ThreatIntelligence
       items << "provider_conflict" if @row.dig(:reputation, :conflicting_evidence)
       items << "url_warning" if @row.dig(:classification, :classification) == "suspicious"
       items << "incomplete_analysis" unless @row[:status] == "success"
+      @row[:rule_matches]&.each { |match| items << "rule_#{match[:name]}" }
       items
     end
 
     def requires_review?
       return false if @row[:policy]
+      return true if @row[:rule_matches]&.any?
 
       @row[:status] != "success" || [:unknown, :inconclusive, :suspicious].include?(verdict)
     end
