@@ -57,3 +57,12 @@ RSpec.describe("IDN labels") do
     expect(classifier.classify("https://тест.example.test")[:indicators]).not_to include("Mixed scripts")
   end
 end
+
+RSpec.describe("Training paths") do
+  it "limits the discount to a whole leading section and preserves independent warnings" do
+    client = ThreatIntelligence::URLClassifier.new
+    expect(client.classify("https://example.test/training/virus")[:risk_score]).to eq(10)
+    expect(client.classify("https://example.test/training-site/virus")[:risk_score]).to eq(25)
+    expect(client.classify("https://192.0.2.1/training/virus")[:classification]).to eq("suspicious")
+  end
+end

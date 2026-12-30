@@ -20,7 +20,7 @@ module ThreatIntelligence
       keyword = /\b(phish|phishing|hack|crack|virus|malware|trojan)\b/i
       path = URI::DEFAULT_PARSER.unescape(uri.path).scrub
       if host.match?(keyword) || path.match?(keyword)
-        educational = !host.match?(keyword) && path.match?(%r{\A/(?:tutorials?|courses?|articles|library|docs|education|help|reference|guides|learn)/}i)
+        educational = !host.match?(keyword) && path.match?(%r{\A/(?:training|workshops?|tutorials?|courses?|articles|library|docs|education|help|reference|guides|learn)/}i)
         signals["Suspicious keywords"] = educational ? 10 : 25
       end
       signals["Non-standard port"] = 10 unless [80, 443].include?(uri.port)
