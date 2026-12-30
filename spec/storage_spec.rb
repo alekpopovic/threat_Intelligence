@@ -147,3 +147,19 @@ RSpec.describe("Concurrent SQLite access") do
     end
   end
 end
+
+RSpec.describe("SQLite expiry maintenance") do
+  it "removes expired records on open, retains undated entries and supports repeated cleanup" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "feed.csv")
+      db = File.join(dir, "items.db")
+      File.write(path, "type,value,expires_at\nasn,1,2000-01-01T00:00:00Z\nasn,2,\n")
+      store = ThreatIntelligence::SQLiteFeed.new(db, [path])
+      expect(store.prune_expired!).to eq(0)
+      store.replace([path])
+      expect(store.prune_expired!).to eq(1)
+      expect(store.lookup(:asn, "2")).not_to be_nil
+      store.close
+    end
+  end
+end

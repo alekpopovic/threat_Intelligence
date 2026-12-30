@@ -23,9 +23,17 @@ module ThreatIntelligence
         @db.execute("CREATE UNIQUE INDEX IF NOT EXISTS ti_record_v2 ON ti_entries_v1(kind, literal, source, score, IFNULL(expiry, 'none'), IFNULL(observed, -1))")
       end
       replace(paths) unless paths.empty?
+      prune_expired!
     rescue StandardError
       @db&.close
       raise
+    end
+
+    def prune_expired!
+      @mutex.synchronize do
+        @db.execute("DELETE FROM ti_entries_v1 WHERE expiry IS NOT NULL AND expiry <= ?", [Time.now.to_i])
+        @db.changes
+      end
     end
 
     def replace(paths)
