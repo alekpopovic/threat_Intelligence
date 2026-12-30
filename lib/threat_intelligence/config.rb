@@ -2,7 +2,7 @@
 
 module ThreatIntelligence
   class Config
-    attr_accessor :calibration
+    attr_accessor :calibration, :history
     attr_accessor :feed_checksums, :conflict_threshold
     attr_accessor :offline, :internal_suffixes, :max_input_bytes, :max_response_bytes, :retries,
       :provider_options, :allowlist, :blocklist, :thresholds, :min_sources, :max_age,
@@ -120,6 +120,7 @@ module ThreatIntelligence
     end
 
     def validate!
+      raise ArgumentError if history && !history.is_a?(History)
       raise ArgumentError if calibration && !calibration.is_a?(Calibration)
       unless feed_checksums.is_a?(Hash) && feed_checksums.all? { |path, sum| path.is_a?(String) && sum.is_a?(String) && sum.match?(/\A[a-f0-9]{64}\z/) }
         raise ArgumentError, "Invalid feed checksums"

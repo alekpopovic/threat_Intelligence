@@ -34,7 +34,9 @@ module ThreatIntelligence
 
     def analyze(target)
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      finalize(dispatch(target, Deadline.new(@config.analysis_timeout)))
+      result = finalize(dispatch(target, Deadline.new(@config.analysis_timeout)))
+      @config.history&.record(target, result)
+      result
     ensure
       record_duration(started) if @config.observer
     end

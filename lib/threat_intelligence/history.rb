@@ -1,0 +1,60 @@
+# frozen_string_literal: true
+
+require "openssl"
+
+module ThreatIntelligence
+  class History
+    def initialize(path, key:, limit: 100)
+      require "sqlite3"
+      raise ArgumentError unless key.is_a?(String) && key.bytesize >= 32 && limit.is_a?(Integer) && limit.positive?
+
+      @mutex = Mutex.new
+      @key = key.dup.freeze
+      @limit = limit
+      File.open(path, File::WRONLY | File::CREAT, 0o600, &:close) unless path == ":memory:"
+      @db = SQLite3::Database.new(path)
+      @db.busy_timeout(5000)
+      @db.execute("CREATE TABLE IF NOT EXISTS ti_history (id INTEGER PRIMARY KEY, ref TEXT, snapshot TEXT)")
+      @db.execute("CREATE INDEX IF NOT EXISTS ti_by_target ON ti_history(ref, id)")
+    rescue StandardError
+      @db&.close
+      raise
+    end
+
+    def inspect
+      "#<ThreatIntelligence::History>"
+    end
+
+    def record(target, result)
+      return if result[:error]
+
+      ref = identifier(target)
+      snapshot = { at: Time.now.utc.iso8601, verdict: result.verdict, status: result[:status],
+                   reputation: result[:reputation].slice(:risk_level, :overall_score, :confidence, :scoring_version) }
+      @mutex.synchronize do
+        @db.transaction do
+          @db.execute("INSERT INTO ti_history (ref, snapshot) VALUES (?, ?)", [ref, JSON.generate(snapshot)])
+          @db.execute("DELETE FROM ti_history WHERE ref=? AND id <= (SELECT id FROM ti_history WHERE ref=? ORDER BY id DESC LIMIT 1 OFFSET ?)",
+            [ref, ref, @limit])
+        end
+      end
+    end
+
+    def entries(target)
+      @mutex.synchronize do
+        @db.execute("SELECT snapshot FROM ti_history WHERE ref=? ORDER BY id DESC LIMIT ?", [identifier(target), @limit])
+          .map { |row| JSON.parse(row.first, symbolize_names: true) }
+      end
+    end
+
+    def close
+      @mutex.synchronize { @db.close unless @db.closed? }
+    end
+
+    private
+
+    def identifier(target)
+      OpenSSL::HMAC.hexdigest("SHA256", @key, target.to_s.strip)
+    end
+  end
+end
