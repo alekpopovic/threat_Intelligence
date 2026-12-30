@@ -2,18 +2,47 @@
 
 See [Rails setup](guide/Manual.md#rails-engine-and-dashboard) and the [upgrade guide](guide/Manual.md#upgrading-to-40).
 
+## Next improvements
+
+Start with recovery under load and independent URL evaluation. A missed job can hide an alert, and a URL with no warnings can still be malicious. The version numbers below are proposed milestones. Dates remain open.
+
+### 4.1.0 — Reliability and recovery
+
+- [ ] Run the [offline soak](benchmark/soak.rb) for two hours and then eight hours. Publish throughput, peak memory, garbage collection time and final thread count alongside the [five-minute baseline](#load-checks). Require zero result drift and no leaked workers.
+- [ ] Interrupt Active Job and Sidekiq workers during a batch, restart them and replay queued work. Reconcile observation IDs to verify that every accepted row has a recorded outcome and retries create no duplicate alerts.
+- [ ] Repeat the [workspace benchmark](benchmark/workspace.rb) with representative organization sizes during a feed replacement. Compare 95th-percentile query latency and write throughput before deciding whether to partition PostgreSQL tables.
+
+### 4.2.0 — URL warnings and evidence quality
+
+- [ ] Collect a fresh, independently labeled sample spanning HTTP, internationalized domains and shared hosting. Reserve later observations from unseen registrable domains for [temporal evaluation](benchmark/temporal.rb).
+- [ ] Compare default and expanded warnings on the same sample. Publish counts of missed threats, false alarms and rejected inputs by traffic group. Keep current defaults until the trade-offs are reviewed against the [historical results](guide/Manual.md#classifier-regression-data).
+- [ ] Show why a verdict needs review in the CLI and Rails dashboard. Cover missing evidence, expired sources and conflicting signals with examples that produce the same explanation in both interfaces.
+
+### 4.3.0 — Rails review workflow
+
+- [ ] Let analysts save alert filters by owner, severity and due date. Test that saved views respect organization boundaries and changes to the user's role.
+- [ ] Add bulk assignment with a preview, per-alert permission checks and an audit entry for every change. Report stale records without overwriting another analyst's edits.
+- [ ] Make the review flow usable by keyboard on desktop and mobile. Test focus after live refresh and provide text equivalents for chart values and color-coded statuses.
+
+### 4.4.0 — Provider and SIEM compatibility
+
+- [ ] Run the [opt-in provider checks](guide/Manual.md#authorized-provider-checks) with approved indicators and dedicated credentials, starting with VirusTotal and AbuseIPDB. Keep normal CI offline and record only redacted outcomes.
+- [ ] Send approved synthetic fixtures to staging receivers for each supported ingestion mapping. Verify parsed timestamps, severity, observation IDs and redaction. Test partial acknowledgements and retries, then publish a compatibility table by receiver version.
+
+### Release and documentation maintenance
+
+- [ ] Configure RubyGems Trusted Publishing for this repository and verify a new release through the [publication workflow](CONTRIBUTING.md#publishing-releases). Compare registry checksums and test installation in a clean Ruby project.
+- [ ] Check generated Wiki pages for drift against the [manual](guide/Manual.md) on every documentation change. Report differences for review before overwriting any edits made on GitHub.
+
+## Delivered through 4.0.0
+
 - [x] Ship an optional Active Record workspace, host roles and organization-scoped activity.
 - [x] Provide review workflows, authenticated API v2, host checks and signed feed updates.
 - [x] Ship signed model registry, SQL performance tests, ECS and OCSF export mappings.
-- [ ] Run two-hour and eight-hour soak tests under representative deployment load.
-- [ ] Validate long-running queue recovery and tune database partitioning with production data.
-
 - [x] Add an isolated Rails dashboard, authenticated Rack API and opt-in redacted activity storage.
 - [x] Support temporal model evaluation, scoring 2.0, authenticated audit records and local snapshot rollback.
 - [x] Test PostgreSQL with concurrent readers, Redis batching and local correlation of existing results.
 - [x] Provide explicit SIEM delivery and local CEF output. HTTP acknowledgements are tested using mocked collectors.
-- [ ] Validate third-party ingestion mappings on staging receivers.
-- [ ] Evaluate a new, independently labeled temporal sample before publishing model quality claims.
 
 ## Load checks
 
@@ -27,8 +56,6 @@ See [migration guidance](guide/Manual.md#migrating-to-20) for service configurat
 
 - [x] Preserve review decisions in extended reports, provide local SIEM exports and separate report writers from CLI status handling.
 - [x] Add opt-in expanded warnings, type-specific calibration, explicit provider probes, latency monitoring and read-only SQLite workers.
-- [ ] Validate each ingestion mapping in a dedicated deployment with approved fixtures.
-- [ ] Collect a new independent URL sample with representative HTTP, international and multi-tenant traffic before reconsidering default warnings.
 
 ## Earlier evaluation
 
@@ -36,8 +63,6 @@ See the [upgrade guide](CHANGELOG.md#upgrade-from-140) for SQLite and URL warnin
 
 - [x] Split the [PhiUSIIL evaluation](guide/Manual.md#classifier-regression-data) by registrable domain and improve holdout recall from 1.60% to 9.22%. False alarms increased from two to nine.
 - [x] Exercise concurrent readers during a large mixed import and add a smaller repeatable CI check.
-- [ ] Evaluate further detection improvements on a fresh, independently labeled sample. Most phishing URLs still receive no local warning.
-- [ ] Verify live provider contracts when approved test indicators and dedicated credentials are available. The default checks replay local responses.
 
 ## Local measurements for 1.5.0
 
