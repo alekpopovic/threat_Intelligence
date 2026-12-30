@@ -14,7 +14,10 @@ module ThreatIntelligence
           Resolv::DNS.open do |resolver|
             resolver.timeouts = @timeout
             records = resolver.getresources("#{prefix}.dq.spamhaus.net.", Resolv::DNS::Resource::IN::A)
-            answers = records.map { |record| record.address.to_s }
+            answers = records.map do |record|
+              # @type var record: Resolv::DNS::Resource::IN::A
+              record.address.to_s
+            end
             raise InvalidResponseError, "Unexpected DQS response" unless answers.all? { |ip| ip.start_with?("127.0.") }
 
             match(answers.any?)

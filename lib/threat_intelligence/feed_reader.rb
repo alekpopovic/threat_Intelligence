@@ -81,7 +81,7 @@ module ThreatIntelligence
           raise ArgumentError if @record_limit && line.bytesize > @record_limit
 
           line unless line.strip.empty?
-        end.compact.map { |line| JSON.parse(line) }
+        end.compact.map { |line| JSON.parse(line.to_s) }
       when ".json" then JSONArray.new(path, limit: @record_limit)
       else raise ArgumentError
       end

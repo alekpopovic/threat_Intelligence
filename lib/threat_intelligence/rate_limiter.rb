@@ -8,7 +8,7 @@ module ThreatIntelligence
       @limit = limit
       @clock = clock
       @sleeper = sleeper
-      @requests = []
+      @requests = Array.new
       @mutex = Mutex.new
     end
 

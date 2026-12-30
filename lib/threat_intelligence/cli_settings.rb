@@ -8,14 +8,14 @@ module ThreatIntelligence
     private
 
     def open_history(path)
-      History.new(path, key: ENV["TI_HISTORY_KEY"])
+      History.new(path, key: ENV["TI_HISTORY_KEY"].to_s)
     rescue LoadError
       raise ArgumentError, "History requires sqlite3"
     end
 
     def show_history(args)
-      target, option, path = args
-      raise ArgumentError unless args.size == 3 && option == "--history" && File.file?(path)
+      target, option, path = args.values_at(0, 1, 2)
+      raise ArgumentError unless args.size == 3 && target && path && option == "--history" && File.file?(path)
 
       history = open_history(path)
       puts JSON.generate(history.entries(target))
@@ -34,7 +34,7 @@ module ThreatIntelligence
       when "zsh" then puts "compdef '_values command #{words.gsub("--", "\\\\-\\\\-")}' threat_intelligence"
       when "fish"
         puts "complete -c threat_intelligence -f -a '#{commands.join(" ")}'"
-        flags.each { |flag| puts "complete -c threat_intelligence -l #{flag.delete_prefix("--")}" }
+        flags.each { |flag| puts "complete -c threat_intelligence -l #{flag.to_s.delete_prefix("--")}" }
       else raise ArgumentError
       end
     end
@@ -42,19 +42,19 @@ module ThreatIntelligence
     def load_settings(config, args)
       env_index = args.index("--environment")
       if env_index
-        environment = args.slice!(env_index, 2).last
-        raise ArgumentError if environment == "--environment" || !args.include?("--config")
+        environment = args.slice!(env_index, 2)&.last
+        raise ArgumentError if !environment || environment == "--environment" || !args.include?("--config")
       end
       index = args.index("--config")
       return unless index
 
-      path = args.slice!(index, 2).last
-      raise ArgumentError if path == "--config"
+      path = args.slice!(index, 2)&.last
+      raise ArgumentError if !path || path == "--config"
 
       data = YAML.safe_load_file(path, aliases: false)
       raise ArgumentError unless data.is_a?(Hash)
 
-      environments = data.delete("environments") { {} }
+      environments = data.delete("environments") { Hash.new }
       raise ArgumentError unless environments.is_a?(Hash)
 
       [data, *environments.values].each do |settings|
@@ -72,7 +72,7 @@ module ThreatIntelligence
     def init_settings(args)
       interactive = args.delete("--interactive")
       raise ArgumentError if args.size > 2
-      settings = { "offline" => true, "redact_paths" => true, "profile" => "balanced", "local_feeds" => [] }
+      settings = { "offline" => true, "redact_paths" => true, "profile" => "balanced", "local_feeds" => Array.new }
       if interactive
         %w[offline redact_paths].each do |option|
           $stderr.print("#{option} [Y/n] ")

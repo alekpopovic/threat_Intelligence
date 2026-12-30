@@ -3,13 +3,13 @@
 module ThreatIntelligence
   class NetworkIndex
     def initialize
-      @families = { 32 => {}, 128 => {} }
+      @families = { 32 => Hash.new, 128 => Hash.new }
     end
 
     def add(range, value = true)
       bits = range.ipv4? ? 32 : 128
       shift = bits - range.prefix
-      (@families[bits][shift] ||= {})[range.to_i >> shift] = value
+      (@families[bits][shift] ||= Hash.new)[range.to_i >> shift] = value
     end
 
     def matches(address)

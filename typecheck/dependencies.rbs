@@ -1,0 +1,83 @@
+class CSV
+  def self.generate_line: (Array[untyped]) -> String
+end
+module ThreatIntelligence
+  class AnalysisJob
+    def self.log_arguments=: (bool) -> bool
+  end
+  class ReputationValidator
+    def options: () -> ThreatIntelligence::data
+  end
+end
+module Addressable
+  module IDNA
+    def self.to_ascii: (String) -> String
+    def self.to_unicode: (String) -> String
+  end
+  class URI
+    class InvalidURIError < StandardError
+    end
+    def self.parse: (String) -> untyped
+  end
+end
+module PublicSuffix
+  def self.domain: (String) -> String?
+end
+class Redis
+  class BaseError < StandardError
+  end
+  def self.new: (url: String) -> untyped
+end
+class ConnectionPool
+  def self.new: (size: Integer, timeout: Numeric) { () -> untyped } -> untyped
+end
+module Concurrent
+  class AtomicFixnum
+    def self.new: () -> untyped
+  end
+  class AtomicReference
+    def self.new: (untyped) -> untyped
+  end
+  class FixedThreadPool
+    def self.new: (Integer, **untyped) -> untyped
+  end
+  class RejectedExecutionError < StandardError
+  end
+  class Future
+    def self.execute: (executor: untyped) { () -> untyped } -> untyped
+  end
+  class Promise
+    def self.execute: (executor: untyped) { () -> untyped } -> untyped
+  end
+end
+module SQLite3
+  class Exception < StandardError
+  end
+  class Database
+    def self.new: (String, ?readonly: bool) -> untyped
+  end
+end
+module Prawn
+  class Document
+    def self.new: (**untyped) -> untyped
+  end
+end
+module Sidekiq
+  module Job
+  end
+end
+module ActiveModel
+  class EachValidator
+    def options: () -> untyped
+  end
+end
+module ActiveJob
+  class Base
+    def self.log_arguments=: (bool) -> bool
+  end
+end
+module ActiveSupport
+  module Notifications
+    def self.instrument: (String, **untyped) -> void
+  end
+end

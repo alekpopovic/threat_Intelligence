@@ -24,10 +24,15 @@ module ThreatIntelligence
     protected
 
     def evaluate_at(providers, now)
+      # @type var reasons: Array[String]
       reasons = []
+      # @type var scores: Hash[Symbol, Float]
       scores = {}
+      # @type var weights: Hash[Symbol, Float]
       weights = {}
+      # @type var statuses: Hash[Symbol, String]
       statuses = {}
+      # @type var freshness: Array[Float]
       freshness = []
       providers.each do |name, data|
         evidence = Evidence.new(name, data, now: now, max_age: @config.max_age)
@@ -37,8 +42,8 @@ module ThreatIntelligence
         next unless statuses[name] == "scored"
 
         freshness << 1.0 - evidence.age.fdiv(@config.max_age) if evidence.age
-        scores[name] = value
-        options = @config.provider_options.fetch(name, {})
+        scores[name] = value.to_f
+        options = @config.provider_options.fetch(name, Hash.new)
         weights[name] = options.fetch(:weight, 1.0) * options.fetch(:reliability, 1.0)
         if evidence.age && @config.evidence_half_life
           periods = evidence.age.fdiv(@config.evidence_half_life)
@@ -57,15 +62,16 @@ module ThreatIntelligence
       groups.each_value do |members|
         next if members.one?
 
-        values = weights.values_at(*members)
-        factor = values.max.fdiv(values.sum)
-        members.each { |name| weights[name] *= factor }
+        # @type var values: Array[Float]
+        values = members.map { |member| weights.fetch(member) }
+        factor = values.max.to_f / values.sum.to_f
+        members.each { |name| weights[name] = weights.fetch(name) * factor.to_f }
       end
       count = groups.size
       eligible_count = eligible.keys.map(&group).uniq.size
       spread = scores.empty? ? 0 : scores.values.max - scores.values.min
       conflict = spread >= @config.conflict_threshold
-      conflict_sources = conflict ? scores.select { |_, n| [scores.values.min, scores.values.max].include?(n) }.keys : []
+      conflict_sources = conflict ? scores.select { |_, n| [scores.values.min, scores.values.max].include?(n) }.keys : Array.new
       reasons << "Providers disagree" if conflict
       coverage = 100 * count.fdiv([eligible_count, @config.min_sources].max)
       quality = (100 * freshness.sum / freshness.size).round unless freshness.empty?
@@ -73,7 +79,7 @@ module ThreatIntelligence
       score = nil
       level = "unknown"
       if count >= @config.min_sources
-        score = (scores.sum { |name, n| n * weights[name] }.fdiv(weights.values.sum)).round(2)
+        score = (scores.sum { |name, n| n * weights[name] } / weights.values.sum.to_f).round(2)
         level = %w[critical high medium low][@config.thresholds.count { |threshold| score >= threshold }]
       else
         reasons << "Insufficient evidence"
@@ -88,6 +94,7 @@ module ThreatIntelligence
       end
       total_weight = weights.values.sum
       explanation = statuses.map do |name, state|
+        # @type var entry: data
         entry = { provider: name, status: state }
         if scores.key?(name)
           share = weights[name].fdiv(total_weight)

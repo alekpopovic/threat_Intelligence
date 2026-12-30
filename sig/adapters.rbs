@@ -1,0 +1,87 @@
+module ThreatIntelligence
+  module Checkers
+    class DomainReputation
+      private
+      def get_dns_info: (String) -> data
+    end
+  end
+
+  module Clients
+    class BaseAPI
+      def inspect: () -> String
+      private
+      def fetch_with_cache: (String) { () -> data } -> data
+      def make_request: (URI::Generic, ?document) -> document
+      def request_json: (URI::Generic, ?document, ?body: String?) -> document
+      def perform_request: (URI::Generic, document, String?) -> document
+      def observe: (Symbol, **untyped) -> void
+      def monotonic: () -> Float
+      def retry_delay: (String?, Integer) -> (Integer | Float)
+      def exchange: (URI::Generic, document, String?) -> [Integer, String?, String]
+      def connection: (URI::Generic) -> untyped
+    end
+    class VirusTotal
+      BASE_URL: String
+      private
+      def api_key_configured?: () -> bool
+      def parse_domain_response: (document) -> data
+      def parse_ip_response: (document) -> data
+      def parse_url_response: (document) -> data
+      def parse_response: (document, *Symbol, ?context: bool) -> data
+      def calculate_reputation_score: (document) -> Numeric?
+    end
+    class AbuseIPDB
+      BASE_URL: String
+      private
+      def api_key_configured?: () -> bool
+      def parse_response: (document, String) -> data
+    end
+    class Feed
+      TYPES: Hash[Symbol, Array[Symbol]]
+      ADAPTERS: Hash[Symbol, Module]
+      private
+      def fetch_evidence: (Symbol, String) -> data
+      def match: (untyped) -> data
+      def post: (String, document, untyped, ?form: bool) -> document
+      def records!: (untyped, String) -> Array[document]
+    end
+    module Feeds
+      module GreyNoise : Feed
+        private
+        def fetch_evidence: (Symbol, String) -> data
+      end
+      module MalwareBazaar : Feed
+        private
+        def fetch_evidence: (Symbol, String) -> data
+      end
+      module MISP : Feed
+        private
+        def fetch_evidence: (Symbol, String) -> data
+      end
+      module OTX : Feed
+        private
+        def fetch_evidence: (Symbol, String) -> data
+      end
+      module PhishTank : Feed
+        private
+        def fetch_evidence: (Symbol, String) -> data
+      end
+      module SafeBrowsing : Feed
+        private
+        def fetch_evidence: (Symbol, String) -> data
+      end
+      module Spamhaus : Feed
+        private
+        def fetch_evidence: (Symbol, String) -> data
+      end
+      module ThreatFox : Feed
+        private
+        def fetch_evidence: (Symbol, String) -> data
+      end
+      module URLhaus : Feed
+        private
+        def fetch_evidence: (Symbol, String) -> data
+      end
+    end
+  end
+end

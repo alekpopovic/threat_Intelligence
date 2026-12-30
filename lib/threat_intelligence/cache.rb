@@ -6,12 +6,12 @@ module ThreatIntelligence
       @ttl = config.cache_ttl
       @capacity = config.cache_capacity
       @mutex = Mutex.new
-      @memory = {}
+      @memory = Hash.new
       @store = config.cache_store
       @disabled = @store == :null || config.offline
       return if @disabled || @store || config.redis_url.to_s.empty?
 
-      @redis = Redis.new(url: config.redis_url)
+      @redis = Redis.new(url: config.redis_url.to_s)
     end
 
     def get(key)

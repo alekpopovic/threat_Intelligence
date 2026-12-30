@@ -1,0 +1,205 @@
+module ThreatIntelligence
+  class AuditLog
+    def initialize: (untyped) -> void
+    def record: (Result) -> void
+  end
+
+  class Calibration
+    def initialize: (Enumerable[[Integer, bool]], ?minimum: Integer) -> void
+    def estimate: (Integer) -> data?
+    private
+    def index: (Integer) -> Integer
+  end
+
+  class Deadline
+    private
+    def invoke: [A] () { () -> A } -> (A | data)
+    def failure: () -> data
+  end
+
+  class History
+    def initialize: (String, key: String, ?limit: Integer) -> void
+    def inspect: () -> String
+    def record: (String, Result) -> void
+    def entries: (String) -> Array[data]
+    def close: () -> void
+    private
+    def identifier: (String) -> String
+  end
+
+  class Rules
+    FIELDS: Array[Symbol]
+    def initialize: (Array[data]) -> void
+    def simulate: (data) -> data
+    def matches: (data) -> Array[data]
+  end
+
+  class JSONArray
+    def initialize: (String, ?limit: Integer?) -> void
+    def each: () { (document) -> void } -> void
+  end
+
+  class Config
+    PROFILES: Hash[Symbol, [Integer, Array[Integer]]]
+    attr_accessor rules: Rules?
+    attr_accessor audit_log: AuditLog?
+    attr_accessor history: History?
+    attr_accessor calibration: Calibration?
+    attr_accessor feed_public_key: String?
+    attr_accessor import_memory_limit: Integer?
+    def initialize: () -> void
+    def diagnostics: () -> data
+    def encode_with: (untyped) -> void
+    def to_json: (*untyped) -> String
+    private
+    def initialize_copy: (Config) -> void
+    def validate_key: (String?) -> void
+    def validate_endpoint: (untyped, Array[String]) -> void
+  end
+
+  class SQLiteFeed
+    def self.healthy?: (String) -> bool
+    def self.rebuild: (String, Array[String], **untyped) -> String
+    def prune_expired!: () -> Integer
+    def resume_import: (Array[String], ?batch_size: Integer, ?restart: bool) ?{ (Integer) -> void } -> Integer
+    private
+    def checkpoint: (String, Integer) { () -> void } -> void
+    def clear_import: () -> void
+  end
+
+  class FeedReader
+    def lazy: () -> Enumerator::Lazy[[Symbol, String | IPAddr, data], untyped]
+    def self.verifier: (String) -> untyped
+    private
+    def check_memory: () -> void
+    def verified: (String) { (String) -> void } -> void
+    def import: (String, Integer) { (document) -> void } -> void
+    def normalize: (String, String) -> [Symbol, String | IPAddr]
+  end
+
+  module STIX
+    TYPES: Hash[String, String]
+    HASHES: Hash[String, Integer]
+  end
+
+  class TAXII
+    MIME: String
+  end
+
+  class Metrics
+    BUCKETS: Array[Numeric]
+  end
+
+  class ScoringEngine
+    def evaluate_at: (Hash[Symbol, data], Integer) -> data
+  end
+
+  class URLClassifier
+    private
+    def educational_path?: (String) -> bool
+    def unicode_label: (String) -> String
+    def mixed?: (String) -> bool
+    def external_redirect?: (String, String) -> bool?
+    def entropy: (String) -> Numeric
+    def imitates?: (String, String, String) -> bool
+    def similar?: (String, String) -> bool
+  end
+
+  module Target
+    LABEL: Regexp
+    NON_PUBLIC: Array[IPAddr]
+  end
+
+  class Cache
+    private
+    def external?: () -> untyped
+    def now: () -> Float
+  end
+
+  class DistributedLimiter
+    RESERVE: String
+  end
+
+  class Service
+    private
+    def finalize: (data) -> Result
+    def dispatch: (String, Deadline) -> data
+    def url_result: (String, Deadline) -> data
+    def indicator: (Symbol, String, Deadline) -> data
+    def listed?: (String) -> bool
+    def listed: (String) -> data
+    def record_duration: (Numeric) -> void
+    def collect: (Symbol, String, Deadline, **untyped) -> Hash[Symbol, data]
+    def schedule: (untyped, Deadline) -> untyped
+    def worker_result: (untyped) -> Result
+    def copy_result: (untyped) -> untyped
+  end
+
+  class ReportComparison
+    private
+    def index: (document) -> untyped
+    def changes: (Array[document], Array[document]) -> Array[data]
+  end
+
+  interface _ReportContext
+    def empty_summary: () -> Hash[String, Integer]
+    def count_row: (Hash[String, Integer], data) -> void
+    def generate_summary: (data) -> data
+    def generate_recommendations: (data) -> Array[String]
+  end
+
+  module HTMLReport
+    include _ReportContext
+    private
+    def html_report: (Array[data]) -> String
+    def html_result: (data, Integer) -> String
+    def escape: (untyped) -> String
+  end
+
+  class ReportGenerator
+    include HTMLReport
+    FORMATS: Array[String]
+    CSV_FIELDS: Array[Symbol]
+    SCO_NAMESPACE: String
+    private
+    def pdf_report: (Array[data]) -> String
+    def github_summary: (Array[data]) -> String
+    def markdown: (Array[data]) -> String
+    def empty_summary: () -> Hash[String, Integer]
+    def count_row: (Hash[String, Integer], data) -> void
+    def csv_row: (data) -> Array[untyped]
+    def csv: (Array[data]) -> String
+    def observable_id: (data) -> String
+    def stix: (Array[data]) -> String
+    def generate_summary: (data) -> data
+    def generate_recommendations: (data) -> Array[String]
+    def format_report: (data) -> String
+  end
+
+  interface _CLIContext
+    def usage: () -> String
+  end
+
+  module CLISettings : _CLIContext
+    KEYS: Array[String]
+    private
+    def open_history: (String) -> History
+    def show_history: (Array[String]) -> void
+    def completion: (Array[String]) -> void
+    def load_settings: (Config, Array[String]) -> void
+    def init_settings: (Array[String]) -> void
+    def manage_feeds: (Array[String], Config) -> void
+    def benchmark_offline: (Array[String], Config) -> void
+  end
+
+  class CLI
+    extend CLISettings
+    LEVELS: Array[String]
+    def self.usage: () -> String
+    def self.providers: (Config) -> Hash[Symbol, bool]
+    def self.clear_cache: (Config) -> void
+    def self.diagnostics: (Config, String) -> void
+    def self.analyze: (String, Array[String], Config, Array[String]) -> void
+    def self.emit: (untyped, untyped, String, String, data) -> Integer
+  end
+end

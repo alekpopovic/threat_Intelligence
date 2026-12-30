@@ -20,7 +20,7 @@ module ThreatIntelligence
       end
       @reload_lock = Mutex.new
       snapshot = if config.storage == :sqlite
-        SQLiteFeed.new(config.database_path, config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age, public_key: config.feed_public_key, memory_limit: config.import_memory_limit)
+        SQLiteFeed.new(config.database_path.to_s, config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age, public_key: config.feed_public_key, memory_limit: config.import_memory_limit)
       else
         LocalFeed.new(config.local_feeds, checksums: config.feed_checksums, max_age: config.max_age, public_key: config.feed_public_key, memory_limit: config.import_memory_limit)
       end
@@ -118,7 +118,7 @@ module ThreatIntelligence
         return indicator(:hash, target.downcase, deadline)
       end
       if target.match?(/\AAS[1-9]\d{0,9}\z/i) && target[2..].to_i <= 4_294_967_295
-        return indicator(:asn, target[2..], deadline)
+        return indicator(:asn, target[2..].to_s, deadline)
       end
       if target.match?(/\A[^@\s\/]{1,64}@[^@\s\/]+\z/)
         domain = Target.normalize(target.split("@").last)
@@ -159,15 +159,15 @@ module ThreatIntelligence
       uri = Target.url(url)
       return { error: "Invalid HTTP(S) URL" } unless uri
 
-      address = Target.ip(uri.hostname)
-      host = address&.to_s || uri.hostname.downcase
+      address = Target.ip(uri.hostname.to_s)
+      host = address&.to_s || uri.hostname.to_s.downcase
       visible = @config.privacy.display_url(uri)
       redacted = visible != uri.to_s
       return listed(host).merge(url: visible, url_redacted: redacted) if listed?(host)
       local = @config.offline || Target.private_host?(host, @config)
       uri.fragment = nil
       skip = local || !@config.privacy.permits_url?(uri)
-      evidence = skip ? {} : collect(:url, uri.to_s, deadline, virustotal: -> { @vt.analyze_url(uri.to_s) })
+      evidence = skip ? Hash.new : collect(:url, uri.to_s, deadline, virustotal: -> { @vt.analyze_url(uri.to_s) })
       vt = evidence.delete(:virustotal) || {}
       {
         url: visible, url_redacted: redacted,
@@ -182,7 +182,7 @@ module ThreatIntelligence
     end
 
     def indicator(type, value, deadline)
-      result = { type => value, reputation: {}, timestamp: Time.now.iso8601 }
+      result = { type => value, reputation: Hash.new, timestamp: Time.now.iso8601 }
       return result if @config.offline
 
       evidence = collect(type, value, deadline, virustotal: -> { @vt.indicator(type, value) })
@@ -205,7 +205,7 @@ module ThreatIntelligence
     end
 
     def each_result(targets, max_concurrency: 5)
-      return enum_for(__method__, targets, max_concurrency: max_concurrency) unless block_given?
+      return enum_for(:each_result, targets, max_concurrency: max_concurrency) unless block_given?
 
       unless max_concurrency.is_a?(Integer) && (1..64).cover?(max_concurrency)
         raise ArgumentError, "Expected concurrency between 1 and 64"
@@ -248,7 +248,7 @@ module ThreatIntelligence
       if type == :url
         uri = URI(value)
         jobs.each_key do |name|
-          next if @config.privacy.permits_url?(uri, @config.provider_options.fetch(name, {}))
+          next if @config.privacy.permits_url?(uri, @config.provider_options.fetch(name, Hash.new))
 
           jobs[name] = -> { { status: "skipped" } }
         end

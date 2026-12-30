@@ -168,8 +168,8 @@ module ThreatIntelligence
 
     def observable_id(properties)
       bytes = Digest::SHA1.digest(SCO_NAMESPACE + JSON.generate(properties).b)
-      bytes.setbyte(6, (bytes.getbyte(6) & 0x0f) | 0x50)
-      bytes.setbyte(8, (bytes.getbyte(8) & 0x3f) | 0x80)
+      bytes.setbyte(6, (bytes.getbyte(6).to_i & 0x0f) | 0x50)
+      bytes.setbyte(8, (bytes.getbyte(8).to_i & 0x3f) | 0x80)
       bytes.unpack("H8H4H4H4H12").join("-")
     end
 
@@ -224,6 +224,7 @@ module ThreatIntelligence
       return [] if result[:error]
 
       risk_level = result.dig(:reputation, :risk_level)
+      # @type var recommendations: Array[String]
       recommendations = []
 
       case risk_level

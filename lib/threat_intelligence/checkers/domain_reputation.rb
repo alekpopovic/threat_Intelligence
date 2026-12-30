@@ -43,7 +43,10 @@ module ThreatIntelligence
 
         {
           a_records: resolver.getaddresses(domain).map(&:to_s),
-          mx_records: resolver.getresources(domain, Resolv::DNS::Resource::IN::MX).map { |r| r.exchange.to_s },
+          mx_records: resolver.getresources(domain, Resolv::DNS::Resource::IN::MX).map do |record|
+            # @type var record: Resolv::DNS::Resource::IN::MX
+            record.exchange.to_s
+          end,
         }
       rescue StandardError
         { error: "Lookup failed" }

@@ -10,8 +10,8 @@ module ThreatIntelligence
       @notifications = notifications
       @mutex = Mutex.new
       @counters = Hash.new(0)
-      @gauges = {}
-      @histograms = {}
+      @gauges = Hash.new
+      @histograms = Hash.new
     end
 
     def call(event)

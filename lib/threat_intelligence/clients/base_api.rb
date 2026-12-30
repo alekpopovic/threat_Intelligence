@@ -7,11 +7,11 @@ module ThreatIntelligence
         @config = config.validate!
         @cache = Cache.new(config: config)
         @provider = provider || self.class.name.split("::").last.downcase.to_sym
-        options = config.provider_options.fetch(@provider, {})
+        options = config.provider_options.fetch(@provider, Hash.new)
         @locks = Array.new(64) { Mutex.new }
         limit = options.fetch(:limit, config.rate_limit_per_minute)
         @rate_limiter = if config.distributed && !config.offline
-          DistributedLimiter.new(config.redis_url, @provider, limit, namespace: config.redis_namespace)
+          DistributedLimiter.new(config.redis_url.to_s, @provider, limit, namespace: config.redis_namespace)
         else
           RateLimiter.new(limit)
         end
@@ -66,10 +66,10 @@ module ThreatIntelligence
         raise InvalidResponseError, "Invalid response data" unless data["data"].is_a?(Hash)
 
         identifier = data["data"]["id"]
-        if @provider == :virustotal && identifier && !uri.path.include?("/urls/")
-          expected = uri.path.split("/").last
+        if @provider == :virustotal && identifier && !uri.path.to_s.include?("/urls/")
+          expected = uri.path.to_s.split("/").last
           aliases = data["data"]["attributes"]
-          field = { 32 => "md5", 40 => "sha1" }[expected.size] if uri.path.include?("/files/")
+          field = { 32 => "md5", 40 => "sha1" }[expected.size] if uri.path.to_s.include?("/files/")
           actual = field && aliases.is_a?(Hash) ? aliases[field] : identifier
           raise InvalidResponseError, "Unrelated indicator" unless actual == expected
         end
@@ -190,7 +190,7 @@ module ThreatIntelligence
       end
 
       def connection(uri)
-        http = Net::HTTP.new(uri.hostname, uri.port)
+        http = Net::HTTP.new(uri.hostname.to_s, uri.port)
         http.use_ssl = true
         http.max_retries = 0
         http.open_timeout = http.read_timeout = http.write_timeout = @timeout

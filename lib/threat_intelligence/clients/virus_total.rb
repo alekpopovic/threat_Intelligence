@@ -81,11 +81,12 @@ module ThreatIntelligence
         timestamp = data["last_analysis_date"]
         raise InvalidResponseError, "Invalid analysis date" unless timestamp.nil? || (timestamp.is_a?(Integer) && (0..Time.now.to_i).cover?(timestamp))
 
-        stats = data.fetch("last_analysis_stats", context ? {} : nil)
+        stats = data.fetch("last_analysis_stats", context ? Hash.new : nil)
         unless stats.is_a?(Hash) && stats.values.all? { |n| n.is_a?(Integer) && (0..2_147_483_647).cover?(n) }
           raise InvalidResponseError, "Invalid VirusTotal counts"
         end
 
+        # @type var result: data
         result = {
           reputation_score: calculate_reputation_score(stats),
           malicious: stats.fetch("malicious", 0),

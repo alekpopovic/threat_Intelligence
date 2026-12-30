@@ -8,8 +8,8 @@ module ThreatIntelligence
       (left.keys | right.keys).filter_map do |key|
         next if left[key] == right[key]
 
-        a = left.fetch(key, [])
-        b = right.fetch(key, [])
+        a = left.fetch(key, Array.new)
+        b = right.fetch(key, Array.new)
         { type: key.first, target: key.last, before: a, after: b, changes: changes(a, b) }
       end
     end
@@ -35,7 +35,7 @@ module ThreatIntelligence
       rows = report.fetch("results", [report["details"]])
       raise ArgumentError unless rows.is_a?(Array)
 
-      rows.each_with_object({}) do |row, groups|
+      rows.each_with_object(Hash.new) do |row, groups|
         raise ArgumentError unless row.is_a?(Hash) && row["schema_version"] == Result::SCHEMA_VERSION
 
         type = %w[url domain ip hash asn].find { |field| row[field] }
@@ -46,7 +46,9 @@ module ThreatIntelligence
         raise ArgumentError unless score.is_a?(Hash)
 
         snapshot = score.slice("risk_level", "overall_score", "confidence", "conflicting_evidence", "scoring_version", "thresholds", "minimum_sources", "profile")
-        snapshot["sources"] = Array(score["explanation"]).filter_map do |entry|
+        # @type var explanation: Array[untyped]
+        explanation = Array(score["explanation"])
+        snapshot["sources"] = explanation.filter_map do |entry|
           entry.slice("provider", "status", "reputation", "weight", "contribution") if entry.is_a?(Hash)
         end
         snapshot.merge!(row.slice("status", "policy", "url_redacted", "rule_matches"))

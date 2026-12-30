@@ -105,7 +105,7 @@ module ThreatIntelligence
     end
 
     def enabled?(name)
-      options = provider_options.fetch(name, {})
+      options = provider_options.fetch(name, Hash.new)
       return false if options[:enabled] == false
 
       key = case name
@@ -131,7 +131,7 @@ module ThreatIntelligence
     end
 
     def to_json(*args)
-      diagnostics.to_json(*args)
+      diagnostics.to_json(args.first)
     end
 
     def cache_prefix
@@ -201,7 +201,7 @@ module ThreatIntelligence
           raise ArgumentError, "Invalid source group"
         end
         reliability = options.fetch(:reliability, 1)
-        unless reliability.is_a?(Numeric) && reliability.real? && reliability.to_f.between?(0.000001, 1)
+        unless reliability.is_a?(Numeric) && reliability.real? && reliability.between?(0.000001, 1)
           raise ArgumentError, "Invalid provider reliability"
         end
         negative = options.fetch(:negative_cache_ttl, 0)
@@ -234,7 +234,7 @@ module ThreatIntelligence
 
     def validate_endpoint(value, schemes)
       uri = URI.parse(value.to_s)
-      valid = schemes.include?(uri.scheme) && (uri.scheme == "unix" ? uri.path.start_with?("/") : uri.hostname)
+      valid = schemes.include?(uri.scheme) && (uri.scheme == "unix" ? uri.path.to_s.start_with?("/") : uri.hostname)
       valid = false if uri.scheme == "https" && (uri.userinfo || uri.fragment || uri.query)
       raise ArgumentError, "Invalid endpoint" unless valid
     rescue URI::Error

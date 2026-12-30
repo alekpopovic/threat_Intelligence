@@ -10,7 +10,8 @@ module ThreatIntelligence
       uri = Target.url(url)
       return { classification: "invalid", risk_score: nil, error: "Invalid HTTP(S) URL" } unless uri
 
-      host = uri.hostname.downcase
+      host = uri.hostname.to_s.downcase
+      # @type var signals: Hash[String, Integer]
       signals = {}
       signals["IP address in URL"] = 35 if Target.ip(host)
       signals["Suspicious TLD"] = 15 if host.match?(/\.(tk|ml|ga|cf|gq)\z/)
@@ -18,7 +19,7 @@ module ThreatIntelligence
       signals["Long URL"] = 15 if url.length > 100
       signals["Multiple subdomains"] = 10 if host.count(".") > 4
       keyword = /\b(phish|phishing|hack|crack|virus|malware|trojan)\b/i
-      path = URI::DEFAULT_PARSER.unescape(uri.path).scrub.unicode_normalize(:nfkc)
+      path = URI::RFC2396_PARSER.unescape(uri.path.to_s).scrub.unicode_normalize(:nfkc)
       if host.match?(keyword) || path.match?(keyword)
         educational = !host.match?(keyword) && educational_path?(path)
         signals["Suspicious keywords"] = educational ? 10 : 25
@@ -48,7 +49,7 @@ module ThreatIntelligence
         domain: host,
         registered_domain: registered,
         protocol: uri.scheme,
-        path_segments: uri.path.split("/").reject(&:empty?).size,
+        path_segments: uri.path.to_s.split("/").reject(&:empty?).size,
       }
     end
 
@@ -104,12 +105,15 @@ module ThreatIntelligence
         changed = a.size.times.select { |i| a[i] != b[i] }
         return true if changed.size <= 1
 
-        i, j = changed
-        return changed.size == 2 && j == i + 1 && a[i] == b[j] && a[j] == b[i]
+        return false unless changed.size == 2
+        i = changed.fetch(0)
+        j = changed.fetch(1)
+        return j == i + 1 && a[i] == b[j] && a[j] == b[i]
       end
 
-      short, long = [a, b].sort_by(&:length)
-      long.size.times.any? { |i| long[0...i] + long[(i + 1)..] == short }
+      short = a.size < b.size ? a : b
+      long = a.size < b.size ? b : a
+      long.size.times.any? { |i| long[0...i].to_s + long[(i + 1)..].to_s == short }
     end
   end
 end

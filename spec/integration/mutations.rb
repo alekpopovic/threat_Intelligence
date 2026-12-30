@@ -27,7 +27,7 @@ mutations = [
   ["scoring_engine", "100 - score", "100 + score"],
   ["scoring_engine", "0.5**", "1.0**"],
   ["scoring_engine", "* options.fetch(:reliability, 1.0)", "* 1.0"],
-  ["scoring_engine", "values.max.fdiv(values.sum)", "1.0"],
+  ["scoring_engine", "values.max.to_f / values.sum.to_f", "1.0"],
   ["scoring_engine", "groups.size", "scores.size"],
   ["scoring_engine", "count.fdiv", "0.fdiv"],
   ["scoring_engine", "score >= threshold", "score < threshold"],

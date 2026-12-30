@@ -17,7 +17,7 @@ module ThreatIntelligence
         when "compare"
           raise ArgumentError unless args.size == 2
 
-          puts JSON.pretty_generate(ReportComparison.new.compare(*args.map { |path| JSON.parse(File.read(path)) }))
+          puts JSON.pretty_generate(ReportComparison.new.compare(JSON.parse(File.read(args.fetch(0))), JSON.parse(File.read(args.fetch(1)))))
         when "completion" then completion(args)
         when "help", "--help", "-h" then puts usage
         when "version", "--version", "-v" then puts VERSION
@@ -108,6 +108,7 @@ module ThreatIntelligence
       end
 
       def analyze(command, args, config, original)
+        # @type var options: data
         options = { concurrency: 5 }
         OptionParser.new do |parser|
           parser.on("--history PATH") { |path| options[:history] = path }
@@ -147,7 +148,7 @@ module ThreatIntelligence
           end
         end
         targets = if file&.end_with?(".csv")
-          CSV.new(input, headers: true).lazy.map { |row| row.fetch("target") { raise ArgumentError } }
+          CSV.new(input || raise(ArgumentError), headers: true).lazy.map { |row| row.fetch("target") { raise ArgumentError } }
         elsif input
           input.each_line.lazy.map(&:strip).reject(&:empty?)
         else
@@ -176,7 +177,7 @@ module ThreatIntelligence
           io = output ? File.open(output, "wx", 0o600) : $stdout
         end
         stream = service.each_result(targets, max_concurrency: options[:concurrency])
-        stream = io.replay(stream) if options[:resume]
+        stream = io.replay(stream) if io.is_a?(Resume)
         code = emit(stream, io, command, format, options)
         exit(code) unless code.zero?
       ensure

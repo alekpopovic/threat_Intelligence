@@ -95,7 +95,7 @@ module ThreatIntelligence
       statuses = row.dig(:reputation, :provider_statuses) || {}
       scores = result.explanation.to_h { |entry| [entry[:provider], entry] }
       evidence = statuses.map do |name, state|
-        detail = scores.fetch(name, {})
+        detail = scores.fetch(name, Hash.new)
         cells = [name, state, detail[:reputation], detail[:contribution]]
         "<tr>#{cells.map { |cell| "<td>#{escape(cell || "—")}</td>" }.join}</tr>"
       end.join

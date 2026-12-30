@@ -28,7 +28,7 @@ module ThreatIntelligence
 
       def network(value)
         literal, prefix = value.split("/", 2)
-        raise ArgumentError, "Invalid CIDR" unless ip(literal) && prefix&.match?(/\A\d{1,3}\z/)
+        raise ArgumentError, "Invalid CIDR" unless literal && ip(literal) && prefix&.match?(/\A\d{1,3}\z/)
 
         address = IPAddr.new(literal)
         bits = prefix.to_i
@@ -99,7 +99,7 @@ module ThreatIntelligence
         end
         uri = URI.parse(value)
         return unless uri.is_a?(URI::HTTP) && uri.hostname && !uri.userinfo && (1..65535).cover?(uri.port)
-        host = policy_host(uri.hostname)
+        host = policy_host(uri.hostname.to_s)
         return unless domain?(host) || ip(host)
 
         uri.hostname = host

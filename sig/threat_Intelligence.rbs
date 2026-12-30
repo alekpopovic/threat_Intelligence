@@ -26,7 +26,7 @@ module ThreatIntelligence
     def self.sanitize: (untyped, Integer) -> data
     def self.invalid: () -> data
     def self.valid?: (untyped, Integer, Integer) -> bool
-    attr_reader score: Numeric?
+    attr_reader score: (Integer | Float)?
     attr_reader status: String
     attr_reader age: Integer?
     def initialize: (Symbol, data, ?now: Integer, ?max_age: Integer) -> void
@@ -68,7 +68,7 @@ module ThreatIntelligence
   end
 
   class SQLiteFeed
-    def initialize: (String, Array[String], ?checksums: Hash[String, String]) -> void
+    def initialize: (String, Array[String], ?checksums: Hash[String, String], ?max_age: Integer?, ?public_key: String?, ?memory_limit: Integer?) -> void
     def update: (?add: Array[String], ?remove: Array[String]) -> Integer
     def lookup: (Symbol, String) -> data?
     def replace: (Array[String]) -> Integer
@@ -143,7 +143,7 @@ module ThreatIntelligence
   end
 
   class LocalFeed
-    def initialize: (Array[String], ?checksums: Hash[String, String]) -> void
+    def initialize: (Array[String], ?checksums: Hash[String, String], ?max_age: Integer?, ?public_key: String?, ?memory_limit: Integer?) -> void
     def each_entry: () { (Symbol, String, data) -> void } -> untyped
     def summarize: (Enumerable[data]) -> data?
     def size: () -> Integer

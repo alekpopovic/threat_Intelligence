@@ -1,14 +1,8 @@
 # frozen_string_literal: true
 
-target :public_api do
-  library "timeout", "uri", "json", "ipaddr"
-  signature "sig", "examples"
-  check "examples"
-  check "lib/threat_intelligence/decision.rb"
-  check "lib/threat_intelligence/result.rb"
-  check "lib/threat_intelligence/privacy.rb"
-  check "lib/threat_intelligence/evidence.rb"
-  check "lib/threat_intelligence/provider.rb"
-
-  check "lib/threat_intelligence/registry.rb"
+target :gem do
+  library "timeout", "uri", "json", "ipaddr", "csv", "time", "logger", "erb", "yaml", "optparse",
+    "tempfile", "base64", "securerandom", "digest", "openssl", "net-http", "resolv", "socket"
+  signature "sig", "examples", "typecheck"
+  check "examples", "lib", "compat", "exe/threat_intelligence"
 end

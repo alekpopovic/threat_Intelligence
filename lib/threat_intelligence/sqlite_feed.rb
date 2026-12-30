@@ -74,7 +74,7 @@ module ThreatIntelligence
           @db.execute("DELETE FROM ti_entries_v1")
           @db.prepare("INSERT OR IGNORE INTO ti_entries_v1 VALUES (?, ?, ?, ?, ?, ?)") do |statement|
             FeedReader.new(paths, checksums: @checksums, public_key: @public_key, memory_limit: @memory_limit).each do |type, value, record|
-              value = "#{value}/#{value.prefix}" if type == :cidr
+              value = "#{value}/#{value.prefix}" if value.is_a?(IPAddr)
               statement.execute!(type.to_s, value, record[:source], record[:score], record[:expires_at], record[:observed_at])
             end
           end
@@ -89,13 +89,13 @@ module ThreatIntelligence
       @mutex.synchronize do
         @db.transaction do
           FeedReader.new(remove, checksums: @checksums, public_key: @public_key, memory_limit: @memory_limit).each do |type, key, record|
-            key = "#{key}/#{key.prefix}" if type == :cidr
+            key = "#{key}/#{key.prefix}" if key.is_a?(IPAddr)
             @db.execute("DELETE FROM ti_entries_v1 WHERE kind=? AND literal=? AND source=?", [type.to_s, key, record[:source]])
             changed += @db.changes
           end
           @db.prepare("INSERT OR IGNORE INTO ti_entries_v1 VALUES (?, ?, ?, ?, ?, ?)") do |statement|
             FeedReader.new(add, checksums: @checksums, public_key: @public_key, memory_limit: @memory_limit).each do |type, key, record|
-              key = "#{key}/#{key.prefix}" if type == :cidr
+              key = "#{key}/#{key.prefix}" if key.is_a?(IPAddr)
               statement.execute!(type.to_s, key, record[:source], record[:score], record[:expires_at], record[:observed_at])
               changed += @db.changes
             end
@@ -133,7 +133,7 @@ module ThreatIntelligence
         checkpoint(fingerprint, offset) do
           @db.prepare("INSERT INTO ti_pending VALUES (?, ?, ?, ?, ?, ?)") do |statement|
             batch.each do |type, value, record|
-              value = "#{value}/#{value.prefix}" if type == :cidr
+              value = "#{value}/#{value.prefix}" if value.is_a?(IPAddr)
               statement.execute!(type.to_s, value, record[:source], record[:score], record[:expires_at], record[:observed_at])
             end
           end

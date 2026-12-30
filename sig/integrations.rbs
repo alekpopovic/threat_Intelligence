@@ -19,7 +19,7 @@ module ThreatIntelligence
   end
 
   class FeedReader
-    def initialize: (Array[String], ?checksums: Hash[String, String]) -> void
+    def initialize: (Array[String], ?checksums: Hash[String, String], ?public_key: String?, ?memory_limit: Integer?) -> void
     def each: () -> Enumerator[[Symbol, String | IPAddr, data], untyped]
             | () { (Symbol, String | IPAddr, data) -> void } -> void
     def parse: (document, Integer) -> [[Symbol, String | IPAddr], data]
