@@ -61,3 +61,15 @@ RSpec.describe("Atomic reload") do
     end
   end
 end
+
+RSpec.describe(ThreatIntelligence::FeedReader) do
+  it "yields normalized records before reading the rest of a JSONL file" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "listing.jsonl")
+      File.write(path, "{\"type\":\"domain\",\"value\":\"One.TEST\"}\ninvalid")
+      records = described_class.new([path]).each
+      expect(records.next.first(2)).to eq([:domain, "one.test"])
+      expect { records.next }.to raise_error(ArgumentError)
+    end
+  end
+end
