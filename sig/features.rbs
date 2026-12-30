@@ -21,6 +21,7 @@ module ThreatIntelligence
     def initialize: (String, key: String, ?limit: Integer) -> void
     def inspect: () -> String
     def record: (String, Result) -> void
+    def trend: (String) -> data
     def entries: (String) -> Array[data]
     def close: () -> void
     private
@@ -223,5 +224,14 @@ module ThreatIntelligence
     private
     def valid?: (Symbol, Symbol, String) -> bool
     def lookup: (Symbol, Symbol, String) -> data
+  end
+end
+
+module ThreatIntelligence
+  class EventExport
+    FORMATS: Array[String]
+    def stream: (Enumerable[data], untyped, String) -> void
+    private
+    def event: (data) -> data
   end
 end

@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-30
+
+- Stream local SIEM payloads for Elasticsearch, OpenSearch, Splunk HEC and Sentinel. Add concise decision summaries and history trends. No automatic delivery.
+
 ## [1.8.0] - 2026-12-30
 
 - Open existing SQLite indexes in read-only mode. Add bounded latency percentiles, optional histogram recording and CLI metrics on stderr.

@@ -8,7 +8,7 @@ module ThreatIntelligence
     include HTMLReport
 
     # Accepted report format names.
-    FORMATS = %w[json jsonl csv yaml html stix markdown md pdf github].freeze
+    FORMATS = (%w[json jsonl csv yaml html stix markdown md pdf github] + EventExport::FORMATS).freeze
 
     # Include decision fields in CSV and JSONL without changing the default contract.
     def initialize(extended: false)
@@ -21,6 +21,11 @@ module ThreatIntelligence
     # @return [String] text or binary PDF data
     def generate(analysis_result, format: :json)
       rows = analysis_result.is_a?(Array) ? analysis_result : [analysis_result]
+      if EventExport::FORMATS.include?(format.to_s)
+        buffer = String.new
+        stream(rows, buffer, format: format)
+        return buffer
+      end
       case format.to_s
       when "jsonl" then return rows.map { |row| json_line(row) }.join("\n")
       when "csv" then return csv(rows)
@@ -64,6 +69,10 @@ module ThreatIntelligence
 
     # Write ordered JSON, JSONL or CSV to an open stream. A failed write may leave partial output.
     def stream(rows, io, format:)
+      if EventExport::FORMATS.include?(format.to_s)
+        EventExport.new.stream(rows, io, format.to_s)
+        return
+      end
       case format.to_s
       when "csv"
         io << CSV.generate_line(@columns)

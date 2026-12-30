@@ -43,6 +43,23 @@ module ThreatIntelligence
       end
     end
 
+    # Summarize the retained window. Positive deltas mean better reputation.
+    def trend(target)
+      rows = entries(target)
+      return { samples: 0 } if rows.empty?
+
+      latest = rows.fetch(0)
+      oldest = rows.fetch(-1)
+      a = oldest.dig(:reputation, :overall_score)
+      b = latest.dig(:reputation, :overall_score)
+      comparable = rows.size > 1 && a && b && rows.all? do |row|
+        row.dig(:reputation, :scoring_version) == latest.dig(:reputation, :scoring_version)
+      end
+      { samples: rows.size, from: oldest[:at], to: latest[:at], verdict: latest[:verdict],
+        verdict_changes: rows.each_cons(2).count { |pair| pair.fetch(0)[:verdict] != pair.fetch(1)[:verdict] },
+        reputation_delta: comparable ? (b - a).round(2) : nil }
+    end
+
     # Look up the exact trimmed input using the same secret. Newest first.
     def entries(target)
       @mutex.synchronize do

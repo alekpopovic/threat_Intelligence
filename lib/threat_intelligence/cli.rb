@@ -71,7 +71,7 @@ module ThreatIntelligence
 
       def usage
         <<~USAGE
-          threat_intelligence history TARGET --history DATABASE
+          threat_intelligence history TARGET --history DATABASE [--trend]
           threat_intelligence compare OLD.json NEW.json
           threat_intelligence completion bash|zsh|fish
           threat_intelligence check TARGET [options]
@@ -83,7 +83,7 @@ module ThreatIntelligence
           threat_intelligence feeds list | feeds validate FILE | feeds stats [FILE]
           threat_intelligence config init [PATH] [--interactive] | providers health [--live] | benchmark --iterations N
           Options: --profile balanced|strict|conservative --fail-on-review --config PATH --environment NAME --quiet
-                   --metrics json|prometheus --expanded-warnings --extended --resume --eta --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
+                   --summary --metrics json|prometheus --expanded-warnings --extended --resume --eta --explain --timeout SECONDS --progress --fail-on low|medium|high|critical
                    --feed PATH --provider-concurrency N --history DATABASE
           Options: --offline --redact-paths --no-share-path --verbose --concurrency N --output NEW_FILE
                    --format #{ReportGenerator::FORMATS.join("|")}
@@ -128,6 +128,7 @@ module ThreatIntelligence
           parser.on("--history PATH") { |path| options[:history] = path }
           parser.on("--profile PROFILE", Config::PROFILES.keys.map(&:to_s)) { |value| config.scoring_profile = value.to_sym }
           parser.on("--fail-on-review") { options[:fail_review] = true }
+          parser.on("--summary") { options[:summary] = true }
           parser.on("--metrics FORMAT", %w[json prometheus]) { |format| options[:metrics] = format }
           parser.on("--expanded-warnings") { config.expanded_warnings = true }
           parser.on("--extended") { options[:extended] = true }
@@ -172,6 +173,11 @@ module ThreatIntelligence
           args
         end
         output = options[:output]
+        if options[:summary]
+          raise ArgumentError if options[:format]
+
+          options[:format] = "summary"
+        end
         format = options[:format] || File.extname(output.to_s).delete_prefix(".")
         format = "json" if format.empty?
         raise ArgumentError if options[:extended] && !%w[csv jsonl].include?(format)
@@ -237,7 +243,7 @@ module ThreatIntelligence
           threshold_hit = true if options[:threshold] && level && level >= options[:threshold]
           result
         end
-        if command == "bulk" && %w[json csv jsonl].include?(format)
+        if command == "bulk" && (%w[json csv jsonl].include?(format) || EventExport::FORMATS.include?(format))
           checked = checked.drop(io.count) if options[:resume]
           generator.stream(checked, io, format: format)
         else

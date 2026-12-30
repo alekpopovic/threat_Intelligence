@@ -16,11 +16,12 @@ module ThreatIntelligence
     end
 
     def show_history(args)
+      trend = args.pop if args.last == "--trend"
       target, option, path = args.values_at(0, 1, 2)
       raise ArgumentError unless args.size == 3 && target && path && option == "--history" && File.file?(path)
 
       history = open_history(path)
-      puts JSON.generate(history.entries(target))
+      puts JSON.generate(trend ? history.trend(target) : history.entries(target))
     ensure
       history&.close
     end

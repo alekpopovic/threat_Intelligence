@@ -42,7 +42,24 @@ printf '%s\n' ::1 example.org | threat_intelligence bulk --file - --offline --fo
 threat_intelligence bulk --file indicators.csv --concurrency 4 --output new-report.jsonl
 ```
 
-Use one target per line or a CSV file with a `target` header. Output files must be new unless continuing a checkpointed run. JSON is the default. Use `--format` or the output extension to select JSON, JSONL, CSV, YAML, Markdown (`md` or `markdown`), interactive HTML, PDF, GitHub summaries or STIX. Bulk JSON, CSV and JSONL stream in input order. Other formats accumulate the batch in memory. CSV contains summary fields. STIX exports an [observable bundle](https://docs.oasis-open.org/cti/stix/v2.1/cs03/stix-v2.1-cs03.html) without verdicts and skips invalid rows and redacted URLs. For collection imports, see [STIX and TAXII](#stix-and-taxii).
+Use one target per line or a CSV file with a `target` header. Output files must be new unless continuing a checkpointed run. JSON is the default. Use `--format` or the output extension to select JSON, JSONL, CSV, YAML, Markdown (`md` or `markdown`), interactive HTML, PDF, GitHub summaries or STIX. Bulk JSON, CSV, JSONL, summary and SIEM formats stream in input order. Other formats accumulate the batch in memory. CSV contains summary fields. STIX exports an [observable bundle](https://docs.oasis-open.org/cti/stix/v2.1/cs03/stix-v2.1-cs03.html) without verdicts and skips invalid rows and redacted URLs. For collection imports, see [STIX and TAXII](#stix-and-taxii).
+
+Use `--summary` for one compact JSON decision per line. Use `history TARGET --history DATABASE --trend` to summarize retained observations. A positive delta means improved reputation. Scores must exist at both ends and share one scoring version throughout the window. Compare runs using the same profile and providers.
+
+### Local SIEM exports
+
+```sh
+threat_intelligence bulk --offline --redact-paths --file targets.txt --format elastic --output events.ndjson
+threat_intelligence check example.org --offline --format splunk
+```
+
+| Format | Local payload | Consumer setup |
+| --- | --- | --- |
+| `elastic`, `opensearch` | Bulk action and document pairs, newline terminated | Select the destination index in your bulk request |
+| `splunk` | One HEC event envelope per line | Configure a collector and sourcetype mapping |
+| `sentinel` | JSON array of event records | Map the fields in your Azure Monitor data collection rule |
+
+These commands write files or stdout only. Your ingestion client handles authentication, batching, retries and delivery. Use service results as input. Events contain the displayed target, including paths unless redacted, decision, rule identifiers, indicator labels, version and scores. They omit provider payloads and raw error messages. `exported_at` is UTC export time. Failed inputs have a null target. Protect these files like analysis reports.
 
 Use `--extended` with CSV or JSONL (Ruby `ReportGenerator.new(extended: true)`) to include `verdict`, `requires_review`, `decision_reasons`, `classification_score` and `indicators`. Arrays in CSV are JSON strings. The default columns and raw JSONL remain unchanged.
 
