@@ -24,6 +24,12 @@ RSpec.describe(ThreatIntelligence::EventExport) do
       when "elastic", "opensearch"
         expect(documents.values_at(0, 2)).to eq([{ "index" => {} }] * 2)
         documents = documents.values_at(1, 3)
+      when "ecs"
+        documents = documents.map { |doc| doc.fetch("threat_intelligence") }
+      when "ocsf"
+        expect(documents.size).to eq(1)
+        expect(documents.first.dig("unmapped", "verdict")).to eq("suspicious")
+        next
       when "splunk"
         documents = documents.map { |doc| doc.fetch("event") }
       end

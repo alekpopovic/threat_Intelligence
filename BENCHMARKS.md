@@ -34,3 +34,8 @@ rows took 54.780 seconds to insert. Fetching the latest 15 rows, total,
 daily verdicts and review count from this dataset took 0.248 seconds without
 an aggregate cache. This is a single local SQL benchmark, excluding HTTP,
 browser rendering and concurrent users.
+
+PostgreSQL 17 on a disposable local container with Ruby 4.0.5 completed
+the 10,000,000-row COPY replacement, deduplication and distinct count in
+343.236 seconds (29,134 rows/s). First, middle, last and absent ASN checks
+passed. Data generation and verification are outside the import timer.

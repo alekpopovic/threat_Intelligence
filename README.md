@@ -789,3 +789,34 @@ Increase `config.cache_generation` and recreate services to invalidate provider
 cache entries without resetting distributed provider quotas. Old keys retain
 their expiry. Rails caches daily aggregate counts for up to 30 seconds when a
 cache store is available. Keys include organization, date window and newest ID.
+
+### Optional integrations
+
+Use `--format ecs` for redacted JSON Lines with [ECS event fields](https://www.elastic.co/docs/reference/ecs/ecs-event)
+or `--format ocsf` for [OCSF 1.3 detection findings](https://github.com/ocsf/ocsf-schema/blob/v1.3.0/events/findings/detection_finding.json).
+The latter emits only suspicious and malicious observations. Local decision
+fields live in `threat_intelligence` or `unmapped`. Both formats strip URL
+paths, queries and fragments. Validate the mapping against your collector
+and index templates before routing production events.
+
+```ruby
+router = ThreatIntelligence::Integrations.new(
+  slack: ->(payload) { approved_slack_client.post(payload) },
+  webhook: ->(payload) { internal_queue.push(payload) }
+)
+router.notify(:webhook, store.cases("alert").first)
+router.archive(rows, client: private_s3_client, bucket: "approved-archive", format: "ecs")
+```
+
+The host provides each authenticated transport. Slack, Teams, email, Jira
+(pass `project:`), ServiceNow and webhook payloads omit indicators, notes and
+owner details. Only explicit calls send data. Use an S3-compatible client
+configured for AWS or MinIO with private access, encryption and lifecycle
+policies. The archive defaults to a 50 MB temporary file limit.
+Import `examples/grafana.json` with a default Prometheus datasource scraping
+the host's protected `Metrics#prometheus` output.
+
+For local API v1 testing, export a private `TI_API_TOKEN` and run
+`docker compose up --build`. The container runs offline as a non-root
+user and publishes port 9292 only on IPv4 loopback. Stop with
+`docker compose down`. Keep the token out of files and shell history.

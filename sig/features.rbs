@@ -276,7 +276,15 @@ module ThreatIntelligence
 end
 
 module ThreatIntelligence
+  class Integrations
+    def initialize: (?data) -> void
+    def inspect: () -> String
+    def notify: (Symbol, document, ?project: String?) -> untyped
+    def archive: (Enumerable[data], client: untyped, bucket: String, ?format: String, ?max_bytes: Integer) -> String
+  end
+
   class EventExport
+    def mapping: (data, String) -> data
     FORMATS: Array[String]
     def stream: (Enumerable[data], untyped, String) -> void
     def cef: (data, ?syslog: bool) -> String
