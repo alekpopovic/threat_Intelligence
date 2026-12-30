@@ -2,6 +2,35 @@
 
 module ThreatIntelligence
   class SQLiteFeed
+    class << self
+      def healthy?(path)
+        require "sqlite3"
+        return false unless File.file?(path) && File.size?(path)
+
+        db = SQLite3::Database.new(path, readonly: true)
+        db.get_first_value("PRAGMA integrity_check") == "ok" &&
+          db.table_info("ti_entries_v1").map { |col| col["name"] }.first(5) == %w[kind literal source score expiry]
+      rescue SQLite3::Exception
+        false
+      ensure
+        db&.close
+      end
+
+      def rebuild(destination, paths, **options)
+        raise ArgumentError if paths.empty?
+        File.open(destination, "wx", 0o600, &:close)
+        created = true
+        store = new(destination, paths, **options)
+        store.close
+        raise ArgumentError, "Failed integrity check" unless healthy?(destination)
+
+        destination
+      rescue StandardError
+        File.unlink(destination) if created && File.file?(destination)
+        raise
+      end
+    end
+
     def initialize(path, paths, checksums: {}, max_age: nil, public_key: nil, memory_limit: nil)
       @memory_limit = memory_limit
       @public_key = public_key&.dup

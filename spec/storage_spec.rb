@@ -163,3 +163,25 @@ RSpec.describe("SQLite expiry maintenance") do
     end
   end
 end
+
+RSpec.describe("Feed database recovery") do
+  it "rebuilds from verified sources and never overwrites the damaged file" do
+    Dir.mktmpdir do |dir|
+      bad = File.join(dir, "broken.db")
+      fresh = File.join(dir, "fresh.db")
+      path = File.join(dir, "source.csv")
+      File.write(bad, "damaged")
+      File.write(path, "type,value\nasn,123\n")
+      feed = ThreatIntelligence::SQLiteFeed
+      expect(feed.healthy?(bad)).to be(false)
+      expect(feed.healthy?(fresh)).to be(false)
+      expect { feed.rebuild(bad, [path]) }.to raise_error(Errno::EEXIST)
+      expect(File.read(bad)).to eq("damaged")
+      expect { feed.rebuild(fresh, [path], checksums: { path => "bad" }) }.to raise_error(ArgumentError)
+      expect(File.exist?(fresh)).to be(false)
+      expect(feed.rebuild(fresh, [path])).to eq(fresh)
+      expect(feed.healthy?(fresh)).to be(true)
+      expect { feed.rebuild(fresh, []) }.to raise_error(ArgumentError)
+    end
+  end
+end
