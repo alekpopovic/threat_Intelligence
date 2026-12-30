@@ -74,7 +74,7 @@ module ThreatIntelligence
       files = args.empty? ? config.local_feeds : args
       raise ArgumentError if files.empty? && action != "stats"
 
-      feed = LocalFeed.new(files, checksums: config.feed_checksums)
+      feed = LocalFeed.new(files, checksums: config.feed_checksums, public_key: config.feed_public_key)
       File.open(output, "wx", 0o600) { |io| feed.write_jsonl(io) } if output
       counts = Hash.new(0)
       feed.each_entry { |type, _, _| counts[type] += 1 }

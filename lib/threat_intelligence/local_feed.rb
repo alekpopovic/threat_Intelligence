@@ -5,10 +5,10 @@ module ThreatIntelligence
   class LocalFeed
     attr_reader :size
 
-    def initialize(paths, checksums: {}, max_age: nil)
+    def initialize(paths, checksums: {}, max_age: nil, public_key: nil)
       @max_age = max_age
       @entries = {}
-      FeedReader.new(paths, checksums: checksums).each do |type, key, record|
+      FeedReader.new(paths, checksums: checksums, public_key: public_key).each do |type, key, record|
         (@entries[[type, key]] ||= Set.new) << record
       end
       @size = @entries.size

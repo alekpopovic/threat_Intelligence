@@ -6,7 +6,20 @@ module ThreatIntelligence
   class FeedReader
     include Enumerable
 
-    def initialize(paths, checksums: {})
+    class << self
+      def verifier(pem)
+        raise ArgumentError unless pem.is_a?(String) && pem.start_with?("-----BEGIN PUBLIC KEY-----")
+        key = OpenSSL::PKey.read(pem)
+        raise ArgumentError unless key.oid == "ED25519"
+
+        key
+      rescue OpenSSL::PKey::PKeyError
+        raise ArgumentError, "Invalid public key", cause: nil
+      end
+    end
+
+    def initialize(paths, checksums: {}, public_key: nil)
+      @verifier = self.class.verifier(public_key) if public_key
       @checksums = checksums
       @paths = paths
     end
@@ -27,13 +40,20 @@ module ThreatIntelligence
     private
 
     def verified(path)
-      return yield(path) if @checksums.empty?
+      return yield(path) if @checksums.empty? && !@verifier
 
-      expected = @checksums.fetch(path) { raise ArgumentError, "Missing feed checksum" }
+      expected = @checksums.fetch(path) { raise ArgumentError, "Missing feed checksum" } unless @checksums.empty?
       Tempfile.create(["ti-feed", File.extname(path)]) do |copy|
         File.open(path, "rb") { |source| IO.copy_stream(source, copy) }
         copy.flush
-        raise ArgumentError, "Feed checksum mismatch" unless Digest::SHA256.file(copy.path).hexdigest == expected
+        digest = Digest::SHA256.file(copy.path).hexdigest
+        raise ArgumentError, "Feed checksum mismatch" if expected && digest != expected
+        if @verifier
+          signature = File.binread("#{path}.sig", 65)
+          unless signature&.bytesize == 64 && @verifier.verify(nil, signature, "threat-intelligence-feed-v1:#{digest}")
+            raise ArgumentError, "Feed signature mismatch"
+          end
+        end
 
         yield copy.path
       end

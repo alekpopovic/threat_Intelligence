@@ -151,3 +151,26 @@ RSpec.describe("Streaming JSON arrays") do
     end
   end
 end
+
+RSpec.describe("Signed feeds") do
+  it "accepts a pinned public key, rejects tampering and keeps the last verified snapshot" do
+    Dir.mktmpdir do |dir|
+      key = OpenSSL::PKey.generate_key("ED25519")
+      path = File.join(dir, "feed.csv")
+      File.write(path, "type,value\nasn,9\n")
+      message = "threat-intelligence-feed-v1:#{Digest::SHA256.file(path).hexdigest}"
+      File.binwrite("#{path}.sig", key.sign(nil, message))
+      config = ThreatIntelligence::Config.new
+      config.local_feeds = [path]
+      config.offline = true
+      config.feed_public_key = key.public_to_pem
+      ThreatIntelligence.with_service(config: config) do |service|
+        File.write(path, "type,value\nasn,10\n")
+        expect { service.reload_local_feeds! }.to raise_error(ArgumentError, /signature/)
+        expect(service.analyze("AS9")).to be_malicious
+      end
+      expect { ThreatIntelligence::FeedReader.verifier(key.private_to_pem) }.to raise_error(ArgumentError)
+      expect { ThreatIntelligence::FeedReader.verifier("-----BEGIN PUBLIC KEY-----") }.to raise_error(ArgumentError)
+    end
+  end
+end
