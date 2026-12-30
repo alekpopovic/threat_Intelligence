@@ -87,3 +87,21 @@ RSpec.describe("International signals") do
     expect(client.classify("https://example.test/ｖｉｒｕｓ")[:risk_score]).to eq(25)
   end
 end
+
+RSpec.describe("Combined URL signals") do
+  let(:classifier) { ThreatIntelligence::URLClassifier.new }
+
+  it "warns about cleartext account actions and disguised host boundaries" do
+    %w[http://example.test/%6Cogin http://webmail.example.test/ https://bank.com.other.test/
+       https://verify-account.test/ https://item12345.test/login].each do |url|
+      expect(classifier.classify(url)[:classification]).to eq("suspicious"), url
+    end
+  end
+
+  it "avoids ordinary login pages, search terms, articles and public suffixes" do
+    %w[https://example.org/login http://example.org/training/login-guide http://example.org/?q=login
+       https://www.example.co.uk/ https://item12345.test/ https://example.com/].each do |url|
+      expect(classifier.classify(url)[:classification]).to eq("no_strong_indicators"), url
+    end
+  end
+end

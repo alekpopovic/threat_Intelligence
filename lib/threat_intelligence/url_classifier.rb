@@ -32,6 +32,25 @@ module ThreatIntelligence
       signals["Non-standard port"] = 10 unless [80, 443].include?(uri.port)
       registered = PublicSuffix.domain(host) unless Target.ip(host)
       label = (registered || host).split(".").first
+      # Treat cleartext account paths as warnings even on familiar hosts.
+      login = /(?:\A|[.\/_-])(?:log-?in|sign-?in|password|webmail|auth|account|verification|verify)(?:[.\/_-]|\z)/i
+      credential_path = path.match?(login) && !educational_path?(path)
+      if uri.scheme == "http" && (credential_path || host.match?(login))
+        signals["Unencrypted account access"] = 25
+      end
+      if registered
+        prefix = host.delete_suffix(registered)
+        if prefix.match?(/(?:\A|\.)[a-z0-9-]+\.(?:com|org|net|co\.uk|gov|edu)\./)
+          signals["Embedded domain in subdomain"] = 25
+        end
+        if label.include?("-") && label.match?(login) && !label.start_with?("xn--")
+          signals["Account prompt in hyphenated domain"] = 25
+        end
+        if (label.count("-") >= 3 || label.count("0-9") >= 5) && !label.start_with?("xn--")
+          signals["Dense digits or separators in domain"] = 15
+          signals["Account path on unusual domain"] = 10 if credential_path
+        end
+      end
       unicode = unicode_label(label)
       signals["Mixed scripts"] = 35 if host.split(".").any? { |part| part.start_with?("xn--") && mixed?(unicode_label(part)) }
       skeleton = unicode.tr("аеорсхуіοαερκτ", "aeopcxyioaepkt")
