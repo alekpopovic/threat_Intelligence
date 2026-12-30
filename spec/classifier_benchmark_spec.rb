@@ -100,3 +100,17 @@ RSpec.describe(PhiUSIIL) do
     end
   end
 end
+
+RSpec.describe(PhiUSIIL) do
+  it "keeps sibling hosts together and accounts for each row once" do
+    Tempfile.create(["sample", ".csv"]) do |file|
+      file.write("URL,label\nhttps://shop.example.org/a,1\nhttp://other.example.org/b,0\nbad,0\n")
+      file.flush
+      groups = %w[development holdout].map { |subset| described_class.partition({ registered_domain: "example.org" }, subset) }
+      expect(groups.uniq.size).to eq(1)
+      expect(described_class.evaluate(file.path, subset: groups.first)).to include(tn: 1, fn: 1)
+      expect(described_class.evaluate(file.path)).to include(rejected_phishing: 1)
+      expect { described_class.evaluate(file.path, subset: "missing") }.to raise_error(ArgumentError)
+    end
+  end
+end

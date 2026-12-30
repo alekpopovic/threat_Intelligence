@@ -7,7 +7,14 @@ require_relative "classifier"
 
 module PhiUSIIL
   class << self
-    def evaluate(path)
+    def partition(result, url)
+      group = result[:registered_domain] || result[:domain] || url
+      Digest::SHA256.hexdigest(group)[0, 8].to_i(16) % 5 == 0 ? "holdout" : "development"
+    end
+
+    def evaluate(path, subset: "all")
+      raise ArgumentError unless %w[all development holdout].include?(subset)
+
       config = ThreatIntelligence::Config.new
       config.offline = true
       classifier = ThreatIntelligence::URLClassifier.new(config: config)
@@ -17,7 +24,11 @@ module PhiUSIIL
         label = row.fetch("label")
         raise ArgumentError unless %w[1 0].include?(label)
 
-        actual = classifier.classify(row.fetch("URL").to_s)[:classification]
+        url = row.fetch("URL").to_s
+        result = classifier.classify(url)
+        next unless subset == "all" || partition(result, url) == subset
+
+        actual = result[:classification]
         if actual == "invalid"
           skipped[label] += 1
           next
@@ -30,9 +41,11 @@ module PhiUSIIL
         end
         counts[key] += 1
       end
+      raise ArgumentError, "Empty cohort" if counts.empty? && skipped.empty?
+
       ClassifierBenchmark.metrics(counts).merge(rejected_phishing: skipped["0"], rejected_legitimate: skipped["1"])
     end
   end
 end
 
-puts JSON.generate(PhiUSIIL.evaluate(ARGV.fetch(0))) if $PROGRAM_NAME == __FILE__
+puts JSON.generate(PhiUSIIL.evaluate(ARGV.fetch(0), subset: ARGV.fetch(1, "all"))) if $PROGRAM_NAME == __FILE__
