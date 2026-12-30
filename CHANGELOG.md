@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-30
+
+- Mount a scoped Rack API v2 with revocable expiring tokens, shared quotas, OpenAPI, host-only Active Job checks and authenticated operational endpoints.
+
 ## [3.4.0] - 2026-12-30
 
 - Resolve organization, actor and role from the host policy. Authorize every action server-side and separate per-organization provider cache namespaces.

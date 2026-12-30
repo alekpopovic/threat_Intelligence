@@ -693,3 +693,36 @@ namespaces. It defaults to offline analysis. To enable custom policies provide
 `Engine.tenant_settings = ->(org) { configurations.fetch(org) }`. Use dedicated
 feed stores, credentials, history, metrics and audit destinations for each
 organization. The host controls those integrations.
+
+### API v2
+
+Require `threat_intelligence/api_v2` with Active Record, Active Job, Rack
+and the installer migrations. Mount `ThreatIntelligence::APIv2.new` at
+`/api/v2` or map it in a Rack host. Keep API v1 mounted separately if needed.
+
+```ruby
+tokens = ThreatIntelligence::Records::Token
+secret = tokens.issue(organization: "operations", actor: "reporter",
+  permissions: ["read"], expires_at: Time.now + 86_400)
+# Transfer the secret once via a confidential channel. Revoke with tokens.revoke(secret).
+```
+
+Send `Authorization: Bearer <secret>` over TLS. Tokens are random, stored as
+digests and limited to 60 requests per calendar minute by default, across
+processes. Pass `redis:` for Redis counters. Read tokens can download the
+OpenAPI 3.1 description at `GET /api/v2/openapi.json`. Import it in Swagger UI.
+List pages are zero-based. An `x-request-id` identifies each response.
+The server records permission checks without the token or input.
+
+| Permission | Routes relative to the mount |
+| --- | --- |
+| read | GET indicators, indicators/{id}, indicators/{id}/history, alerts, reports, statistics, providers, feeds, jobs/{id}, openapi.json |
+| analyze | POST analyze or jobs with a target, bulk with up to 100 targets |
+| manage | PATCH alerts/{id} with current lock_version and case fields |
+| monitor | GET health, readiness, version, metrics |
+
+Jobs accept a single bare hostname or IP. Active Job receives an organization
+and job ID. The database holds the host until completion. Configure a durable
+queue in production. Set `ThreatIntelligence::APIv2.tenant_settings` in both
+server and workers to opt into organization-specific configuration. The
+default is offline. Apply TLS, body and request limits at the ingress.
