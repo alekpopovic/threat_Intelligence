@@ -24,6 +24,10 @@ module ThreatIntelligence
         @unavailable_until = Concurrent::AtomicReference.new(0)
       end
 
+      def inspect
+        "#<#{self.class.name}>"
+      end
+
       def close
         @cache.close
         @rate_limiter.close if @rate_limiter.respond_to?(:close)

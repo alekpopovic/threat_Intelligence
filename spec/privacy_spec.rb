@@ -181,3 +181,21 @@ RSpec.describe("Report privacy matrix") do
     end
   end
 end
+
+RSpec.describe("Confidential settings") do
+  it "exports only non-sensitive diagnostics and isolates copied provider settings" do
+    config = ThreatIntelligence::Config.new
+    config.virustotal_api_key = "SECRET_TOKEN"
+    config.redis_url = "redis://:SECRET_PASSWORD@localhost"
+    config.provider_options[:custom] = { key: "SECRET_KEY", endpoint: "https://SECRET_URL" }
+    config.local_feeds = ["SECRET_PATH"]
+    config.dup.provider_options[:custom][:key] = "changed"
+    expect(config.provider_options[:custom][:key]).to eq("SECRET_KEY")
+    expect(JSON.parse(config.to_json)["redis_configured"]).to be(true)
+    expect(YAML.safe_load(YAML.dump(config))["storage"]).to eq("memory")
+    client = ThreatIntelligence::Clients::VirusTotal.new(config: config)
+    [YAML.dump(config), config.to_json, config.inspect, client.inspect].each { |text| expect(text).not_to include("SECRET") }
+  ensure
+    client&.close
+  end
+end

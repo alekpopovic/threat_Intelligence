@@ -89,6 +89,8 @@ module ThreatIntelligence
     def initialize_copy(original)
       super
       @privacy = original.privacy.dup
+      @provider_options = original.provider_options.transform_values(&:dup)
+      @feed_checksums = original.feed_checksums.dup
     end
 
     def privacy
@@ -115,6 +117,20 @@ module ThreatIntelligence
 
     def inspect
       "#<ThreatIntelligence::Config offline=#{offline}>"
+    end
+
+    def diagnostics
+      { offline: offline, scoring_profile: scoring_profile.to_s, storage: storage.to_s,
+        provider_concurrency: provider_concurrency, redis_configured: !redis_url.nil? }
+    end
+
+    def encode_with(coder)
+      coder.tag = nil
+      coder.map = diagnostics.transform_keys(&:to_s)
+    end
+
+    def to_json(*args)
+      diagnostics.to_json(*args)
     end
 
     def cache_prefix
