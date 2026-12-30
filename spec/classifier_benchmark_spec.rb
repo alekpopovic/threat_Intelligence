@@ -88,3 +88,15 @@ RSpec.describe(URLsV5) do
     expect(labels).to eq("ordinary" => 50_000, "suspicious" => 50_000)
   end
 end
+
+require_relative "../benchmark/phiusiil"
+
+RSpec.describe(PhiUSIIL) do
+  it "interprets zero as phishing and counts rejected inputs separately" do
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "sample.csv")
+      File.write(file, "URL,label\nhttps://example.test/,1\nhttps://example.test/virus,0\ninvalid,0\n")
+      expect(described_class.evaluate(file)).to include(tp: 1, tn: 1, rejected_phishing: 1)
+    end
+  end
+end

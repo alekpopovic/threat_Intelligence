@@ -38,6 +38,8 @@ module ClassifierBenchmark
       numerator.fdiv(denominator).round(4) if denominator.positive?
     end
 
+    public
+
     def metrics(counts)
       tp, fp, tn, fn = [:tp, :fp, :tn, :fn].map { |key| counts.fetch(key, 0) }
       { tp: tp, fp: fp, tn: tn, fn: fn, precision: ratio(tp, tp + fp), recall: ratio(tp, tp + fn),
