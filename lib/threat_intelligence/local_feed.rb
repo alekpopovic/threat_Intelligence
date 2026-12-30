@@ -16,6 +16,7 @@ module ThreatIntelligence
       @entries.each { |(type, key), records| @ranges.add(key, records) if type == :cidr }
     end
 
+    # Return active evidence for an exact key or covering network.
     def lookup(type, value)
       entries = @entries[[type, value]]
       if type == :ip && !@ranges.empty?
@@ -28,6 +29,7 @@ module ThreatIntelligence
       summarize(entries)
     end
 
+    # Select the lowest active reputation score and include all active sources.
     def summarize(entries)
       now = Time.now.to_i
       active = entries.select { |entry| !entry[:expires_at] || entry[:expires_at] > now }
@@ -40,6 +42,7 @@ module ThreatIntelligence
         sources: active.map { |e| e[:source].dup }.uniq }
     end
 
+    # Yield type, value and source record for each entry in the snapshot.
     def each_entry
       @entries.each do |(type, key), records|
         value = type == :cidr ? "#{key}/#{key.prefix}" : key
@@ -47,6 +50,7 @@ module ThreatIntelligence
       end
     end
 
+    # Export one JSON line per record, including timestamps.
     def write_jsonl(io)
       @entries.each do |(type, value), records|
         literal = type == :cidr ? "#{value}/#{value.prefix}" : value

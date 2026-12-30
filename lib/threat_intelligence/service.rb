@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Owns provider clients, caches, local feed snapshots and worker pools. Close after use.
   class Service
     def initialize(config: ThreatIntelligence.config, registry: nil)
       @config = config.validate!
@@ -33,6 +34,8 @@ module ThreatIntelligence
       @url_classifier = URLClassifier.new(config: config)
     end
 
+    # Run one analysis under the configured deadline. Records optional audit and history entries.
+    # @return [Result]
     def analyze(target)
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       result = finalize(dispatch(target, Deadline.new(@config.analysis_timeout)))
@@ -43,6 +46,8 @@ module ThreatIntelligence
       record_duration(started) if @config.observer
     end
 
+    # Replace all indicators atomically from a nonempty list of trusted files.
+    # @return [Integer] number of distinct indicators
     def reload_local_feeds!(paths = @config.local_feeds)
       raise ArgumentError, "Expected local feed files" unless paths.is_a?(Array) && !paths.empty?
 
@@ -56,6 +61,8 @@ module ThreatIntelligence
       end
     end
 
+    # Remove source-specific records before adding records in one SQLite transaction.
+    # @return [Integer] number of changed database rows
     def update_local_feeds!(add: [], remove: [])
       @reload_lock.synchronize do
         store = @local_feed.get
@@ -65,6 +72,7 @@ module ThreatIntelligence
       end
     end
 
+    # Wait for workers and release owned resources. Callers retain ownership of the history and audit log.
     def close
       @executor&.shutdown
       @executor&.wait_for_termination
@@ -149,6 +157,7 @@ module ThreatIntelligence
       { error: "Unable to determine target type" }
     end
 
+    # Validate a URL before dispatching an analysis.
     def analyze_url(url)
       return Result.new(error: "Invalid HTTP(S) URL", status: "failed") unless url.to_s.valid_encoding? && url.to_s.match?(%r{\Ahttps?://}i)
 
@@ -200,10 +209,15 @@ module ThreatIntelligence
 
     private :dispatch, :finalize, :listed?, :listed, :indicator, :url_result
 
+    # Collect ordered results in memory.
+    # @return [Array<Result>]
     def bulk_analyze(targets, max_concurrency: 5)
       each_result(targets, max_concurrency: max_concurrency).to_a
     end
 
+    # Yield independent results in input order using bounded batches.
+    # @param max_concurrency [Integer] worker count from 1 to 64
+    # @yieldparam result [Result] one result per input, including failed rows
     def each_result(targets, max_concurrency: 5)
       return enum_for(:each_result, targets, max_concurrency: max_concurrency) unless block_given?
 

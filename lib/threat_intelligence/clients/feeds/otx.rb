@@ -2,7 +2,9 @@
 
 module ThreatIntelligence
   module Clients
+    # Lookup implementations for optional online sources.
     module Feeds
+      # Read AlienVault pulse counts for context.
       module OTX
         private
 

@@ -1,13 +1,16 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Calculate weighted reputation using independent source groups and evidence age.
   class ScoringEngine
+    # Version identifier for the scoring algorithm.
     VERSION = "1.3"
 
     def initialize(config)
       @config = config
     end
 
+    # Evaluate a fixed set of provider responses using a shared timestamp across profiles.
     def compare(providers, profiles: Config::PROFILES.keys)
       now = Time.now.to_i
       profiles.to_h do |name|
@@ -17,6 +20,7 @@ module ThreatIntelligence
       end
     end
 
+    # @return [Hash] risk level, quorum, weights, coverage and conflicts
     def evaluate(providers)
       evaluate_at(providers, Time.now.to_i)
     end

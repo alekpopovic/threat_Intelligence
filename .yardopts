@@ -1,0 +1,5 @@
+--no-private
+--no-cache
+--output-dir doc/api
+--title "ThreatIntelligence Ruby API"
+lib/**/*.rb

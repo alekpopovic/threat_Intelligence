@@ -3,10 +3,12 @@
 require "tempfile"
 
 module ThreatIntelligence
+  # Validate local files and yield normalized rows one at a time.
   class FeedReader
     include Enumerable
 
     class << self
+      # Read an Ed25519 public key in PEM format for detached signatures.
       def verifier(pem)
         raise ArgumentError unless pem.is_a?(String) && pem.start_with?("-----BEGIN PUBLIC KEY-----")
         key = OpenSSL::PKey.read(pem)
@@ -26,6 +28,7 @@ module ThreatIntelligence
       @paths = paths
     end
 
+    # Yield indicator type, normalized value and source record.
     def each
       return enum_for(:each) unless block_given?
 

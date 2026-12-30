@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Shared cache interface for memory, Redis and application stores.
   class Cache
     def initialize(config: ThreatIntelligence.config)
       @ttl = config.cache_ttl
@@ -14,6 +15,7 @@ module ThreatIntelligence
       @redis = Redis.new(url: config.redis_url.to_s)
     end
 
+    # Read a cached response or return nil on a miss.
     def get(key)
       return if @disabled
       return @store.read(key) if external?
@@ -35,6 +37,7 @@ module ThreatIntelligence
       nil
     end
 
+    # Store a response with a time to live in seconds.
     def set(key, value, ttl: @ttl)
       return if @disabled || ttl <= 0
       return @store.write(key, value, expires_in: ttl) if external?
@@ -49,6 +52,7 @@ module ThreatIntelligence
       ThreatIntelligence.logger.warn("Cache write failed: #{e.class}")
     end
 
+    # Invalidate a single cache entry.
     def delete(key)
       return if @disabled
       return @store.delete(key) if external?
@@ -57,6 +61,7 @@ module ThreatIntelligence
       @mutex.synchronize { @memory.delete(key) }
     end
 
+    # Disconnect the owned Redis client.
     def close
       @redis&.close
     end

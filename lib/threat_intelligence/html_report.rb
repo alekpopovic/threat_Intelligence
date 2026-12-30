@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Render standalone HTML with local search, filters and sorting.
   module HTMLReport
     private
 

@@ -3,6 +3,7 @@
 module ThreatIntelligence
   module Clients
     module Feeds
+      # Check URL matches with Safe Browsing.
       module SafeBrowsing
         private
 

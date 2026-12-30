@@ -141,6 +141,8 @@ jobs:
           ruby-version: '3.4'
           bundler-cache: true
       - run: bundle exec ruby bin/prepare_release.rb
+      - run: bundle exec rake docs
+      - run: tar -C doc -czf pkg/api.tar.gz api
       - run: cd pkg && sha256sum --check SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -150,3 +152,4 @@ jobs:
             pkg/threat_Intelligence-*.gem
             pkg/sbom.cdx.json
             pkg/SHA256SUMS
+            pkg/api.tar.gz

@@ -2,9 +2,12 @@
 
 module ThreatIntelligence
   module Clients
+    # IP reputation client for AbuseIPDB.
     class AbuseIPDB < BaseAPI
+      # AbuseIPDB API endpoint.
       BASE_URL = "https://api.abuseipdb.com/api/v2"
 
+      # Request the abuse confidence score and supporting metadata.
       def check_ip(ip)
         return { error: "Provider disabled or missing key", status: "disabled" } unless api_key_configured?
 

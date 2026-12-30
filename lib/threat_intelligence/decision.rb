@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Interpret policy, reputation, warnings and rule matches for one row.
   class Decision
     def initialize(row)
       @row = row
     end
 
+    # Return the verdict symbol, giving explicit policy precedence.
     def verdict
       return :malicious if @row[:policy] == "block"
       return :low_risk if @row[:policy] == "allow"
@@ -18,6 +20,7 @@ module ThreatIntelligence
       :unknown
     end
 
+    # Return machine-readable codes for this decision.
     def reasons
       return ["policy_#{@row[:policy]}"] if @row[:policy]
 
@@ -36,6 +39,7 @@ module ThreatIntelligence
       @row[:status] != "success" || [:unknown, :inconclusive, :suspicious].include?(verdict)
     end
 
+    # Return the legacy detection flag or nil for insufficient evidence.
     def threat_detected
       return if [:inconclusive, :unknown].include?(verdict) || level == "unknown"
 

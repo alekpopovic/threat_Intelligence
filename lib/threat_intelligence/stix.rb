@@ -1,12 +1,16 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Import supported STIX 2.1 cyber-observable objects.
   module STIX
+    # Map input types to STIX object types.
     TYPES = { "ipv4-addr" => "ip", "ipv6-addr" => "ip", "domain-name" => "domain",
               "url" => "url", "autonomous-system" => "asn", "file" => "hash" }.freeze
+    # Digest algorithms indexed by hash length.
     HASHES = { "SHA-256" => 64, "SHA-1" => 40, "MD5" => 32 }.freeze
 
     class << self
+      # Write JSONL records with explicit source and reputation. Skip unsupported objects.
       def import(bundle, io, source:, reputation_score:)
         raise ArgumentError unless bundle.is_a?(Hash) && bundle["type"] == "bundle" && bundle["objects"].is_a?(Array)
 

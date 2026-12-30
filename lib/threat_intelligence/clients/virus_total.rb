@@ -2,9 +2,12 @@
 
 module ThreatIntelligence
   module Clients
+    # Read existing reports from VirusTotal.
     class VirusTotal < BaseAPI
+      # VirusTotal API endpoint.
       BASE_URL = "https://www.virustotal.com/api/v3"
 
+      # Retrieve a domain report.
       def analyze_domain(domain)
         return { error: "Provider disabled or missing key", status: "disabled" } unless api_key_configured?
 
@@ -17,6 +20,7 @@ module ThreatIntelligence
         end
       end
 
+      # Retrieve an IP report.
       def analyze_ip(ip)
         return { error: "Provider disabled or missing key", status: "disabled" } unless api_key_configured?
 
@@ -29,6 +33,7 @@ module ThreatIntelligence
         end
       end
 
+      # Look up an existing URL report by its encoded identifier.
       def analyze_url(url)
         return { error: "Provider disabled or missing key", status: "disabled" } unless api_key_configured?
 
@@ -45,6 +50,7 @@ module ThreatIntelligence
         end
       end
 
+      # Request file evidence by digest or network context by ASN.
       def indicator(type, value)
         return { error: "Provider disabled or missing key", status: "disabled" } unless api_key_configured?
 

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Control outbound URL sharing and redaction in results.
   class Privacy
     attr_accessor :share_query, :share_path, :redact_paths
 
@@ -17,6 +18,7 @@ module ThreatIntelligence
       true
     end
 
+    # Strip query and fragment and optionally hide the path.
     def display_url(uri)
       Target.redact(uri, hide_path: redact_paths)
     end

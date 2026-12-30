@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Local URL warning rules. An absence of warnings cannot establish safety.
   class URLClassifier
     def initialize(config: ThreatIntelligence.config)
       @config = config
     end
 
+    # Return local signals without requesting the target URL.
     def classify(url)
       uri = Target.url(url)
       return { classification: "invalid", risk_score: nil, error: "Invalid HTTP(S) URL" } unless uri

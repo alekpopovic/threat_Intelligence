@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Validate and classify a single provider response.
   class Evidence
     class << self
+      # Reject oversized or malformed responses before including them in results.
       def sanitize(data, limit)
         if data.is_a?(Hash) && valid?(data, 0, limit) && JSON.generate(data).bytesize <= limit
           return data

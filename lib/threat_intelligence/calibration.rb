@@ -17,6 +17,7 @@ module ThreatIntelligence
       end
     end
 
+    # Return empirical correctness and bin size, or nil when support is insufficient.
     def estimate(score)
       count, correct = @bins.fetch(index(score))
       return if count < @minimum

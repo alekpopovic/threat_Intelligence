@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Compare schema-versioned JSON reports by displayed target and occurrence.
   class ReportComparison
+    # @return [Array<Hash>] additions, removals and changes to evidence or decisions
     def compare(before, after)
       left = index(before)
       right = index(after)

@@ -3,6 +3,7 @@
 module ThreatIntelligence
   module Clients
     module Feeds
+      # Search for matching ThreatFox indicators.
       module ThreatFox
         private
 

@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Declarative thresholds for requesting manual review or raising a warning.
   class Rules
+    # Allowed rule attributes.
     FIELDS = [:risk_at_least, :confidence_below, :sources_below].freeze
 
     def initialize(rules)
@@ -19,6 +21,7 @@ module ThreatIntelligence
       end
     end
 
+    # Return a proposed decision without changing the supplied row.
     def simulate(row)
       candidate = row.merge(rule_matches: matches(row))
       decision = Decision.new(candidate)
@@ -26,6 +29,7 @@ module ThreatIntelligence
         matches: candidate[:rule_matches] }
     end
 
+    # Return matching names and actions. Explicit host policies take precedence.
     def matches(row)
       return [] if row[:policy] || row[:error]
 

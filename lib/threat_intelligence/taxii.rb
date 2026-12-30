@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # HTTPS reader for an authorized TAXII collection objects endpoint.
   class TAXII < Clients::BaseAPI
+    # Media type used for TAXII requests.
     MIME = "application/taxii+json;version=2.1"
 
     def initialize(endpoint:, token: nil, config: ThreatIntelligence.config)
@@ -17,10 +19,12 @@ module ThreatIntelligence
       super(config: config, provider: :taxii)
     end
 
+    # Display client identity without exposing its credentials.
     def inspect
       "#<ThreatIntelligence::TAXII>"
     end
 
+    # Yield each response as a bundle. Invalid or repeated cursors raise an error.
     def each_bundle(max_pages: 100)
       return enum_for(:each_bundle, max_pages: max_pages) unless block_given?
       raise ArgumentError unless max_pages.is_a?(Integer) && max_pages.positive?

@@ -2,6 +2,7 @@
 
 module ThreatIntelligence
   module Checkers
+    # Gather DNS and provider evidence for a domain.
     class DomainReputation
       def initialize(config: ThreatIntelligence.config, vt_client: Clients::VirusTotal.new)
         @vt_client = vt_client
@@ -9,6 +10,7 @@ module ThreatIntelligence
         @url_classifier = URLClassifier.new(config: config)
       end
 
+      # Return normalized domain details or a lookup error.
       def check(domain, deadline: Deadline.new, vt: nil)
         domain = domain.to_s.strip.downcase
 

@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Load and validate file settings before processing command flags.
   module CLISettings
+    # Configuration keys accepted from local settings files.
     KEYS = %w[offline share_query share_path redact_paths provider_concurrency analysis_timeout
               local_feeds import_memory_limit feed_checksums blocklist allowlist brands redis_namespace evidence_half_life provider_queue_size].freeze
 

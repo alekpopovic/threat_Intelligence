@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Command dispatcher for the threat_intelligence executable.
   class CLI
     extend CLISettings
 
+    # Risk levels ordered by increasing severity.
     LEVELS = %w[low medium high critical].freeze
 
     class << self
+      # Consume the argument array and write output to the selected destination.
       def run(args)
         command = args.shift
         config = ThreatIntelligence.config.dup

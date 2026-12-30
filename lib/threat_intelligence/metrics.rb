@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Collect analysis and provider events for monitoring.
   class Metrics
+    # Upper latency bounds in seconds.
     BUCKETS = [0.01, 0.05, 0.1, 0.5, 1, 5, 10, 30].freeze
 
     def initialize(io: nil, tracer: nil, notifications: nil)
@@ -14,6 +16,7 @@ module ThreatIntelligence
       @histograms = Hash.new
     end
 
+    # Count a provider event and forward it to the configured observers.
     def call(event)
       name = event.fetch(:event)
       provider = event.fetch(:provider)
@@ -40,6 +43,7 @@ module ThreatIntelligence
       end
     end
 
+    # Render counters, gauges and latency histograms in Prometheus text format.
     def prometheus
       @mutex.synchronize do
         output = @counters.map do |(name, provider), value|

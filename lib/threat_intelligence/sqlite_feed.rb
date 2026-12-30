@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Persistent local reputation storage. Opening with nonempty input paths replaces existing records.
   class SQLiteFeed
     class << self
+      # Perform a read-only integrity check and verify expected feed columns.
       def healthy?(path)
         require "sqlite3"
         return false unless File.file?(path) && File.size?(path)
@@ -16,6 +18,7 @@ module ThreatIntelligence
         db&.close
       end
 
+      # Create and check a new database. The destination must not already exist.
       def rebuild(destination, paths, **options)
         raise ArgumentError if paths.empty?
         File.open(destination, "wx", 0o600, &:close)
@@ -60,6 +63,7 @@ module ThreatIntelligence
       raise
     end
 
+    # @return [Integer] number of expired records deleted
     def prune_expired!
       @mutex.synchronize do
         @db.execute("DELETE FROM ti_entries_v1 WHERE expiry IS NOT NULL AND expiry <= ?", [Time.now.to_i])
@@ -67,6 +71,7 @@ module ThreatIntelligence
       end
     end
 
+    # Stream all records into a replacement transaction.
     def replace(paths)
       count = 0
       @mutex.synchronize do
@@ -84,6 +89,7 @@ module ThreatIntelligence
       count
     end
 
+    # Apply removals and additions in one transaction.
     def update(add: [], remove: [])
       changed = 0
       @mutex.synchronize do
@@ -105,6 +111,9 @@ module ThreatIntelligence
       changed
     end
 
+    # Checkpoint batches before replacing the live index. Restart with identical input files.
+    # @yieldparam offset [Integer] number of staged rows
+    # @return [Integer] input rows including duplicates
     def resume_import(paths, batch_size: 1000, restart: false)
       raise ArgumentError unless batch_size.is_a?(Integer) && batch_size.between?(1, 10_000) && !paths.empty?
 
@@ -150,6 +159,7 @@ module ThreatIntelligence
       offset
     end
 
+    # Return active evidence for a normalized key, including matching network ranges.
     def lookup(type, value)
       sql = "SELECT source, score, expiry, observed FROM ti_entries_v1 WHERE (kind = ? AND literal = ?)"
       params = [type.to_s, value]
@@ -182,6 +192,7 @@ module ThreatIntelligence
     end
     private :checkpoint, :clear_import
 
+    # Close the database connection.
     def close
       @mutex.synchronize { @db.close unless @db.closed? }
     end

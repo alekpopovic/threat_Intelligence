@@ -2,6 +2,7 @@
 
 module ThreatIntelligence
   module Clients
+    # Shared provider transport, cache and retry handling.
     class BaseAPI
       def initialize(config: ThreatIntelligence.config, provider: nil)
         @config = config.validate!
@@ -24,10 +25,12 @@ module ThreatIntelligence
         @unavailable_until = Concurrent::AtomicReference.new(0)
       end
 
+      # Show client identity without credentials.
       def inspect
         "#<#{self.class.name}>"
       end
 
+      # Release connection pools and client resources.
       def close
         @cache.close
         @rate_limiter.close if @rate_limiter.respond_to?(:close)
@@ -199,16 +202,27 @@ module ThreatIntelligence
       end
     end
 
+    # Base error for provider failures.
     class APIError < StandardError; end
+    # Provider request exceeded its time budget.
     class ProviderTimeout < APIError; end
+    # Transport failure while contacting a provider.
     class NetworkError < APIError; end
+    # Provider data did not satisfy the expected contract.
     class InvalidResponseError < APIError; end
+    # Client could not reach an available provider.
     class ProviderUnavailable < APIError; end
+    # Unexpected HTTP status.
     class HTTPError < APIError; end
+    # Provider cache operation failed.
     class CacheError < APIError; end
+    # Client settings could not be used.
     class ConfigurationError < APIError; end
+    # Transient failure eligible for retry.
     class TemporaryError < APIError; end
+    # Provider quota exhausted.
     class RateLimitError < TemporaryError; end
+    # Provider credentials were rejected.
     class AuthenticationError < APIError; end
   end
 end

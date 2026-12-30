@@ -3,6 +3,7 @@
 module ThreatIntelligence
   module Clients
     module Feeds
+      # Check a URL against URLhaus records.
       module URLhaus
         private
 

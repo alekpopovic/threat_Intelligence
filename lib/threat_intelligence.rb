@@ -63,13 +63,20 @@ require_relative "threat_intelligence/resume"
 require_relative "threat_intelligence/cli_settings"
 require_relative "threat_intelligence/cli"
 
+# Local heuristics, optional reputation providers and reporting for defensive indicator analysis.
 module ThreatIntelligence
+  # Base exception for gem errors.
   class Error < StandardError; end
   class << self
+    # Analyze one indicator with a fresh service. Use {with_service} for repeated lookups.
+    # @param target [String] IP, domain, sender, HTTP(S) URL, file hash or ASN
+    # @return [Result] execution status, evidence and verdict
     def analyze(target, **options)
       with_service(**options) { |service| service.analyze(target) }
     end
 
+    # Open a shared service for the duration of the block. Always closes it on exit.
+    # @yieldparam service [Service] reusable analysis context
     def with_service(**options)
       service = Service.new(**options)
       yield service

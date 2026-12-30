@@ -3,6 +3,7 @@
 module ThreatIntelligence
   module Clients
     module Feeds
+      # Look up domain or address listings.
       module Spamhaus
         private
 

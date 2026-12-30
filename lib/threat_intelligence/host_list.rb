@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Match normalized hosts and network ranges for local policy.
   class HostList
     def initialize(values)
       @exact = Set.new

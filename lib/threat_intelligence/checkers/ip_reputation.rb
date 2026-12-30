@@ -1,13 +1,16 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Legacy reputation checks for individual hosts.
   module Checkers
+    # Combine VirusTotal and AbuseIPDB responses for an address.
     class IPReputation
       def initialize(vt_client: Clients::VirusTotal.new, abuse_client: Clients::AbuseIPDB.new)
         @vt_client = vt_client
         @abuseipdb_client = abuse_client
       end
 
+      # Return address metadata and reputation, skipping local addresses.
       def check(ip, deadline: Deadline.new, vt: nil, abuse: nil)
         address = Target.ip(ip.to_s.strip)
 

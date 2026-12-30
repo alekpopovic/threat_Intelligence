@@ -11,8 +11,11 @@ require_relative "feeds/misp"
 require_relative "feeds/spamhaus"
 
 module ThreatIntelligence
+  # Provider adapters and shared transport errors.
   module Clients
+    # Dispatch opt-in feed lookups to individual provider adapters.
     class Feed < BaseAPI
+      # Map provider names to lookup implementations.
       ADAPTERS = {
         urlhaus: Feeds::URLhaus,
         malwarebazaar: Feeds::MalwareBazaar,
@@ -25,6 +28,7 @@ module ThreatIntelligence
         spamhaus: Feeds::Spamhaus,
       }.freeze
 
+      # Indicator types supported by each optional adapter.
       TYPES = {
         urlhaus: [:url], phishtank: [:url], safe_browsing: [:url],
         threatfox: [:domain, :url], malwarebazaar: [:hash], greynoise: [:ip],

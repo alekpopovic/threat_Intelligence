@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Legacy score summary used by individual checkers.
   module Reputation
     class << self
+      # Average available reputation scores and assign a risk level.
       def summarize(*scores)
         available = scores.compact
         return { overall_score: nil, risk_level: "unknown" } if available.empty?

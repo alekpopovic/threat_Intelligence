@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Base class for custom evidence clients. Declare a symbolic name and supported types.
   class Provider
+    # Indicator types available to provider implementations.
     TYPES = [:ip, :domain, :url, :hash, :asn].freeze
 
     class << self
@@ -32,6 +34,7 @@ module ThreatIntelligence
       registry.register(name, types: types, client: self)
     end
 
+    # Implement this method in the adapter and return JSON-compatible evidence.
     def lookup(_type, _value)
       raise ArgumentError, "Implement lookup(type, value)"
     end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Supply settings before creating a service. Use offline mode to suppress remote lookups.
   class Config
     attr_accessor :rules
     attr_accessor :calibration, :history, :audit_log
@@ -70,6 +71,7 @@ module ThreatIntelligence
       @log_level = Logger::INFO
     end
 
+    # Named scoring presets.
     PROFILES = {
       balanced: [1, [20, 50, 80].freeze].freeze,
       strict: [2, [30, 60, 90].freeze].freeze,
@@ -78,6 +80,7 @@ module ThreatIntelligence
 
     attr_reader :scoring_profile
 
+    # Selecting a named preset resets minimum sources and thresholds. Use custom to retain current values.
     def scoring_profile=(name)
       unless name == :custom
         minimum, thresholds = PROFILES.fetch(name) { raise ArgumentError, "Invalid scoring profile" }
@@ -87,6 +90,7 @@ module ThreatIntelligence
       @scoring_profile = name
     end
 
+    # Copy privacy settings, provider option maps and feed checksums.
     def initialize_copy(original)
       super
       @privacy = original.privacy.dup
@@ -94,6 +98,8 @@ module ThreatIntelligence
       @feed_checksums = original.feed_checksums.dup
     end
 
+    # Read or configure the shared privacy settings.
+    # @yieldparam privacy [Privacy] URL sharing and display policy
     def privacy
       yield @privacy if block_given?
       @privacy
@@ -116,28 +122,35 @@ module ThreatIntelligence
       !key.to_s.strip.empty?
     end
 
+    # Display offline status without printing secrets.
     def inspect
       "#<ThreatIntelligence::Config offline=#{offline}>"
     end
 
+    # Return the allowlisted subset of settings used for diagnostic exports.
     def diagnostics
       { offline: offline, scoring_profile: scoring_profile.to_s, storage: storage.to_s,
         provider_concurrency: provider_concurrency, redis_configured: !redis_url.nil? }
     end
 
+    # Write only diagnostic settings to YAML.
     def encode_with(coder)
       coder.tag = nil
       coder.map = diagnostics.transform_keys(&:to_s)
     end
 
+    # Serialize only the diagnostic allowlist.
     def to_json(*args)
       diagnostics.to_json(args.first)
     end
 
+    # Build a versioned namespace for cached provider responses.
     def cache_prefix
       "#{redis_namespace}:v4:"
     end
 
+    # Validate limits and integrations before opening clients.
+    # @raise [ArgumentError] for invalid settings
     def validate!
       raise ArgumentError if rules && !rules.is_a?(Rules)
       raise ArgumentError if audit_log && !audit_log.is_a?(AuditLog)
@@ -253,6 +266,7 @@ module ThreatIntelligence
       yield(config)
     end
 
+    # Logger used for library diagnostics.
     def logger
       @logger ||= Logger.new($stderr).tap do |log|
         log.level = config.log_level

@@ -3,11 +3,16 @@
 require "digest/sha1"
 
 module ThreatIntelligence
+  # Create documents from previously analyzed rows. No new lookups are issued.
   class ReportGenerator
     include HTMLReport
 
+    # Accepted report format names.
     FORMATS = %w[json jsonl csv yaml html stix markdown md pdf github].freeze
 
+    # Format one row or a batch. PDF requires the optional Prawn gem.
+    # @param analysis_result [Result, Array<Result>] data to render
+    # @return [String] text or binary PDF data
     def generate(analysis_result, format: :json)
       rows = analysis_result.is_a?(Array) ? analysis_result : [analysis_result]
       case format.to_s
@@ -31,6 +36,7 @@ module ThreatIntelligence
       end
     end
 
+    # Return JSON with details, a summary and recommendations.
     def generate_single_report(result)
       report = {
         schema_version: Result::SCHEMA_VERSION,
@@ -43,12 +49,14 @@ module ThreatIntelligence
       format_report(report)
     end
 
+    # Return a JSON document with totals and individual results.
     def generate_bulk_report(results)
       summary = empty_summary
       results.each { |row| count_row(summary, row) }
       format_report(schema_version: Result::SCHEMA_VERSION, generated_at: Time.now.iso8601, total_analyzed: results.size, summary: summary, results: results)
     end
 
+    # Write ordered JSON, JSONL or CSV to an open stream. A failed write may leave partial output.
     def stream(rows, io, format:)
       case format.to_s
       when "csv"

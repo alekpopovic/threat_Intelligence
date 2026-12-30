@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Track request quotas within one process.
   class RateLimiter
     def initialize(limit, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, sleeper: Kernel)
       raise ArgumentError, "Expected a positive request limit" unless limit.is_a?(Integer) && limit.positive?
@@ -12,6 +13,7 @@ module ThreatIntelligence
       @mutex = Mutex.new
     end
 
+    # Wait for the next available request slot.
     def wait_if_needed
       loop do
         delay = @mutex.synchronize do
@@ -30,6 +32,7 @@ module ThreatIntelligence
 end
 
 module ThreatIntelligence
+  # Enforce a provider quota across processes using Redis.
   class DistributedLimiter
     # Redis time keeps the moving window consistent across application hosts.
     RESERVE = <<~LUA
@@ -50,6 +53,7 @@ module ThreatIntelligence
       @limit = limit
     end
 
+    # Wait until Redis grants a request slot.
     def wait_if_needed
       loop do
         delay = @redis.eval(RESERVE, keys: [@key], argv: [@limit, SecureRandom.uuid])
@@ -61,6 +65,7 @@ module ThreatIntelligence
       raise Clients::CacheError, "Quota store unavailable"
     end
 
+    # Disconnect from the quota store.
     def close
       @redis.close
     end

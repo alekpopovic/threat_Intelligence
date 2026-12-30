@@ -3,6 +3,7 @@
 require "openssl"
 
 module ThreatIntelligence
+  # SQLite store of recent reputation snapshots keyed by a private HMAC identifier.
   class History
     def initialize(path, key:, limit: 100)
       require "sqlite3"
@@ -21,10 +22,12 @@ module ThreatIntelligence
       raise
     end
 
+    # Display the history object without disclosing the key.
     def inspect
       "#<ThreatIntelligence::History>"
     end
 
+    # Append a summary and prune older records for this target. Invalid inputs are skipped.
     def record(target, result)
       return if result[:error]
 
@@ -40,6 +43,7 @@ module ThreatIntelligence
       end
     end
 
+    # Look up the exact trimmed input using the same secret. Newest first.
     def entries(target)
       @mutex.synchronize do
         @db.execute("SELECT snapshot FROM ti_history WHERE ref=? ORDER BY id DESC LIMIT ?", [identifier(target), @limit])
@@ -47,6 +51,7 @@ module ThreatIntelligence
       end
     end
 
+    # Release the history database connection.
     def close
       @mutex.synchronize { @db.close unless @db.closed? }
     end

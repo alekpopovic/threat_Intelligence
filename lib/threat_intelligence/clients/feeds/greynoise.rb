@@ -3,6 +3,7 @@
 module ThreatIntelligence
   module Clients
     module Feeds
+      # Retrieve context for an IP address.
       module GreyNoise
         private
 

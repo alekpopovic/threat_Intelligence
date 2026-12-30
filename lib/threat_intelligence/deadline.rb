@@ -14,6 +14,7 @@ module ThreatIntelligence
       !!@expires && @clock.call >= @expires
     end
 
+    # Run a lookup in the remaining budget and convert timeouts to error records.
     def call(&block)
       return invoke(&block) unless @expires
 

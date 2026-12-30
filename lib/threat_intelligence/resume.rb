@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module ThreatIntelligence
+  # Track completed JSONL rows in a locked sidecar journal.
   class Resume
     attr_reader :count
 
@@ -39,6 +40,7 @@ module ThreatIntelligence
       raise
     end
 
+    # Yield verified rows from disk followed by the incoming stream.
     def replay(stream)
       Enumerator.new do |rows|
         @count.times { rows << Result.new(JSON.parse(@output.gets, symbolize_names: true)) }
@@ -47,6 +49,7 @@ module ThreatIntelligence
       end
     end
 
+    # Flush a JSON line before recording its digest.
     def puts(json)
       line = "#{json}\n"
       @output.write(line)
@@ -55,6 +58,7 @@ module ThreatIntelligence
       @log.flush
     end
 
+    # Release output and journal handles.
     def close
       @output&.close
       @log&.close

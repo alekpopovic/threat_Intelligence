@@ -3,6 +3,7 @@
 module ThreatIntelligence
   module Clients
     module Feeds
+      # Query the configured MISP instance for matching attributes.
       module MISP
         private
 
