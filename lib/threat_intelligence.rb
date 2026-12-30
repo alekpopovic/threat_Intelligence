@@ -23,6 +23,7 @@ require "uri"
 
 require_relative "threat_intelligence/version"
 require_relative "threat_intelligence/privacy"
+require_relative "threat_intelligence/calibration"
 require_relative "threat_intelligence/config"
 require_relative "threat_intelligence/deadline"
 require_relative "threat_intelligence/metrics"

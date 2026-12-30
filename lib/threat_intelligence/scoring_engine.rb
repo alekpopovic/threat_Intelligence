@@ -96,7 +96,8 @@ module ThreatIntelligence
         end
         entry
       end
-      { scoring_version: VERSION, profile: @config.scoring_profile, thresholds: @config.thresholds.dup,
+      calibration = @config.calibration&.estimate(confidence.round) if score && !conflict
+      { calibration: calibration, scoring_version: VERSION, profile: @config.scoring_profile, thresholds: @config.thresholds.dup,
         minimum_sources: @config.min_sources, conflict_threshold: @config.conflict_threshold,
         conflict_sources: conflict_sources, spread: spread, explanation: explanation, overall_score: score, risk_level: level, risk_score: score && (100 - score).round(2),
         coverage: coverage.round, evidence_quality: quality, dated_sources: freshness.size,
