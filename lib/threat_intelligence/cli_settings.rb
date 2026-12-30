@@ -99,6 +99,23 @@ module ThreatIntelligence
 
     def manage_feeds(args, config)
       action = args.shift
+      if %w[update verify status rollback prune].include?(action.to_s)
+        manager = FeedManager.new(args.shift || raise(ArgumentError), config: config)
+        result = case action
+        when "update"
+          preview = args.delete("--dry-run")
+          manager.update(args, dry_run: !!preview)
+        when "rollback"
+          raise ArgumentError unless args.size == 1
+
+          manager.rollback(args.fetch(0))
+        else
+          raise ArgumentError unless args.empty?
+
+          action == "prune" ? manager.prune : manager.status
+        end
+        return puts JSON.generate(result)
+      end
       if action == "lookup"
         target = args.shift
         raise ArgumentError unless target

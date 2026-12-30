@@ -261,3 +261,19 @@ module ThreatIntelligence
     def event: (data) -> data
   end
 end
+
+module ThreatIntelligence
+  class FeedManager
+    def initialize: (String, ?config: Config) -> void
+    def update: (Array[String], ?dry_run: bool) -> data
+    def rollback: (String) -> data
+    def status: () -> data
+    def prune: () -> data
+    private
+    def summary: (LocalFeed) -> data
+    def publish: () { (untyped) -> void } -> data
+    def activate: (String) -> void
+    def current: () -> String
+    def verified: (String) -> String
+  end
+end

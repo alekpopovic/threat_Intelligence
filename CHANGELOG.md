@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-30
+
+- Manage immutable normalized feed versions, verify and roll back snapshots, preview imports and prune expired records.
+
 ## [2.2.0] - 2026-12-30
 
 - Opt into scoring 2.0 with type-specific source reliability, group-adjusted confidence and Wilson intervals. Existing installations keep 1.3 by default.

@@ -497,3 +497,18 @@ For dated, independently labeled data use `bundle exec ruby benchmark/temporal.r
 ### Scoring 2.0 preview
 
 Set `config.scoring_version = "2.0"` (YAML requires quotes). Configure e.g. `config.provider_options[:virustotal] = { reliability_by_type: { ip: 0.8, domain: 0.9 } }`. Per-type reliability replaces the provider default for score weighting. Confidence additionally scales coverage by the mean of the best reliability × time decay in each contributing group. Conflict still halves confidence. Calibrated bins include approximate Wilson 95% bounds. Fit separate calibration samples for the selected version and use independently verified outcomes. Version 1.3 remains the default.
+
+### Managed local snapshots
+
+Use a dedicated private POSIX directory and a single writer. Run these commands against your authorized local inputs. Schedule the update in your own job runner after each source refresh.
+
+```sh
+threat_intelligence feeds update versions source.csv --dry-run
+threat_intelligence feeds update versions source.csv
+threat_intelligence feeds verify versions
+threat_intelligence check example.org --offline --feed versions/current.jsonl
+threat_intelligence feeds prune versions
+threat_intelligence feeds rollback versions SAVED_DIGEST
+```
+
+Save the version returned by each update. The current symlink switches atomically. Reload long-lived services explicitly. Status reports distinct indicators and active, expired and stale record counts. Pruning writes a new version without expired rows. Archive or delete unneeded inactive versions according to retention requirements. Input pins and signatures apply before normalization. Output digests detect corruption and do not authenticate the publisher. This manager builds snapshots in memory. Use SQLite imports for larger sources.

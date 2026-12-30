@@ -80,6 +80,7 @@ module ThreatIntelligence
           threat_intelligence feeds lookup TARGET [FILE...]
           threat_intelligence feeds import FILE... [--output NEW.jsonl]
           threat_intelligence cache stats | cache clear --yes
+          threat_intelligence feeds update DIR FILE... [--dry-run] | status DIR | verify DIR | rollback DIR DIGEST | prune DIR
           threat_intelligence feeds list | feeds validate FILE | feeds stats [FILE]
           threat_intelligence config init [PATH] [--interactive] | providers health [--live] | benchmark --iterations N
           Options: --profile balanced|strict|conservative --fail-on-review --config PATH --environment NAME --quiet
