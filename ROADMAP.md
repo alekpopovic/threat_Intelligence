@@ -1,10 +1,16 @@
-# ThreatIntelligence roadmap after 1.2.0
+# ThreatIntelligence roadmap after 1.3.0
 
-See the [upgrade guide](CHANGELOG.md#upgrade-from-110) for changes to scoring, export formats and operations. Track follow-up work below.
+See the [upgrade guide](CHANGELOG.md#upgrade-from-120) for changes to scoring, export formats and operations. Track follow-up work below.
 
 - [ ] Verify provider contracts with approved test indicators and dedicated credentials. Record each adapter separately using the [live runner](README.md#authorized-provider-checks).
-- [ ] Evaluate URL warnings against independently labeled, permissioned samples. Preserve v3 as a baseline. In particular, review the 360 false alarms among 1,000 educational URLs before changing thresholds.
-- [ ] Measure peak import memory for larger local datasets. SQLite lookups are indexed, but the importer still builds a complete snapshot in memory.
+- [ ] Evaluate URL warnings against independently labeled, permissioned samples. Preserve v4 as a baseline. The training path template accounts for 1,000 false alarms in v4.
+- [ ] Measure SQLite performance with permissioned mixed feeds, including concurrent readers during replacements. JSON arrays still require a complete parse.
+
+## Local measurements for 1.3.0
+
+- An offline run on Ruby 4.1.0 imported one million synthetic ASNs from CSV into SQLite in 14.096 seconds. Peak process memory was 44,172 KiB. The benchmark checked count, persisted samples and a missing value after reopening the database.
+- A 120-second soak processed 848,896 offline rows. Sampled resident memory ranged from a baseline of 47,268 KiB to a peak of 55,588 KiB. The run ended with one thread.
+- Run `bundle exec ruby benchmark/import.rb` and `bundle exec ruby benchmark/soak.rb 120` to repeat these workloads. Compare runs on the same hardware.
 
 ## Verification history
 

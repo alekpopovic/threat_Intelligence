@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+
+### Upgrade from 1.2.0
+
+- URL warnings now consider all IDN labels, exact protected brand matches, compact account-related affixes and additional learning paths. Re-evaluate local overrides against your own traffic. The [synthetic v4 benchmark](README.md#classifier-regression-data) has a 4% false alarm rate.
+- Scoring version 1.3 adds optional provider reliability, manually designated source groups and an adjustable conflict threshold. Default weights, risk thresholds and the JSON schema version are unchanged. Compare profiles with `ScoringEngine#compare`. Inspect decision reasons before automating actions.
+- SQLite streams CSV and JSONL replacements, supports transactional deltas and creates a unique index on first open. Allow space for index creation. Local evidence now includes per-source provenance. Optional SHA-256 pins apply to every imported file.
+- Set per-provider negative cache lifetimes for explicit misses. A provider resuming after a cooldown admits one probe. Provider contract checks use local fixtures.
+- Import supported STIX observables with an explicit score and source. Read authorized TAXII collections with bounded pagination. See [exchange limits](README.md#stix-and-taxii).
+- Start bulk JSONL with `--resume` to make later continuation possible. Add `--eta` for file jobs. Use `compare` for JSON report changes, `completion` for shell setup and `config init --interactive` for guided settings. HTML reports now offer a risk chart and filters.
+
+### Verification and packaging
+
+- Expand public API signatures, run selected mutations and enforce offline classifier, performance and memory budgets.
+- Archive the gem, a CycloneDX runtime dependency inventory and checksums after CI. Publishing remains separate.
+
 ## [1.2.0] - 2026-12-30
 
 ### Upgrade from 1.1.0

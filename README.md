@@ -13,7 +13,7 @@ gem "threat_Intelligence", git: "https://github.com/alekpopovic/threat_Intellige
 
 ```sh
 gem build threat_Intelligence.gemspec
-gem install ./threat_Intelligence-1.2.0.gem
+gem install ./threat_Intelligence-1.3.0.gem
 threat_intelligence check https://example.org --offline
 ```
 
@@ -40,9 +40,24 @@ printf '%s\n' ::1 example.org | threat_intelligence bulk --file - --offline --fo
 threat_intelligence bulk --file indicators.csv --concurrency 4 --output new-report.jsonl
 ```
 
-Use one target per line or a CSV file with a `target` header. Output files must be new. JSON is the default. Use `--format` or the output extension to select JSON, JSONL, CSV, YAML, Markdown (`md` or `markdown`), printable HTML or STIX. Bulk JSON, CSV and JSONL stream in input order. Other formats accumulate the batch in memory. CSV contains summary fields. STIX exports an [observable bundle](https://docs.oasis-open.org/cti/stix/v2.1/cs03/stix-v2.1-cs03.html) without verdicts and skips invalid rows and redacted URLs. The collector has no STIX import or TAXII client.
+Use one target per line or a CSV file with a `target` header. Output files must be new unless continuing a checkpointed run. JSON is the default. Use `--format` or the output extension to select JSON, JSONL, CSV, YAML, Markdown (`md` or `markdown`), printable HTML or STIX. Bulk JSON, CSV and JSONL stream in input order. Other formats accumulate the batch in memory. CSV contains summary fields. STIX exports an [observable bundle](https://docs.oasis-open.org/cti/stix/v2.1/cs03/stix-v2.1-cs03.html) without verdicts and skips invalid rows and redacted URLs. For collection imports, see [STIX and TAXII](#stix-and-taxii).
 
 Exit 1 indicates invalid input, options or file errors. Exit 2 indicates a failed lookup without usable evidence. By default, success, partial and unknown results exit 0. With `--fail-on high`, high or critical rows cause exit 3 unless an input or lookup error takes precedence. Use `--fail-on-review` to return 4 for any row requiring review. Exit codes 1, 2 and 3 take precedence in that order. A conflicting high-risk row can still trigger `--fail-on high`. Use `--quiet` to suppress progress and verbose diagnostics while keeping the report and any requested explanation. Diagnostics show configured sources. Doctor checks configured Redis connectivity. Cache stats counts shared v4 Redis entries. Neither command calls external intelligence providers.
+
+### Long-running jobs and report changes
+
+```sh
+threat_intelligence bulk --file indicators.csv --output run.jsonl --offline --resume --eta
+threat_intelligence compare previous.json current.json
+threat_intelligence config init settings.yml --interactive
+threat_intelligence completion bash
+```
+
+Use `--resume` on the first run and repeat the same command after an interruption. This requires a regular input file and JSONL output. Keep both the report and its private `.resume` journal. The journal records a fingerprint of the command, version, enabled providers, input and settings files, plus one digest per completed row. Completed rows count toward exit codes without repeating lookups. The next run checks the digests and discards a single uncommitted output tail. Changing credentials without changing enabled providers does not invalidate the journal. Start a new report when changing accounts. Protect the journal like the report. The extra reads and flushes trade speed for recovery. `--eta` counts rows with an extra file pass and writes estimates to stderr.
+
+Compare single or bulk JSON documents to see changes in execution status, scores, policy, warnings and conflicts. The command groups occurrences in input order by displayed type and target. Redacted URLs can share the same displayed target. HTML reports include risk percentages, risk filters and a review checkbox. Printing includes all rows.
+
+Generate completion scripts with `completion bash`, `completion zsh` or `completion fish`. Source the matching output in your shell after enabling its completion system.
 
 ### Saved settings
 
@@ -55,7 +70,7 @@ threat_intelligence cache stats --json
 threat_intelligence benchmark --iterations 500
 ```
 
-The new YAML file defaults to offline mode and path redaction. Pass it explicitly after the command. Command-line options are applied after YAML settings. Supported keys are `profile`, `offline`, `share_query`, `share_path`, `redact_paths`, `provider_concurrency`, `provider_queue_size`, `analysis_timeout`, `evidence_half_life`, `redis_namespace`, `local_feeds`, `blocklist`, `allowlist` and `brands`. Keep secrets in the environment. Provider health reports configuration only (`live_checked: false`). The benchmark runs offline.
+The new YAML file defaults to offline mode and path redaction. Pass it explicitly after the command. Command-line options are applied after YAML settings. Supported keys are `profile`, `offline`, `share_query`, `share_path`, `redact_paths`, `provider_concurrency`, `provider_queue_size`, `analysis_timeout`, `evidence_half_life`, `redis_namespace`, `local_feeds`, `feed_checksums`, `blocklist`, `allowlist` and `brands`. Keep secrets in the environment. Provider health reports configuration only (`live_checked: false`). The benchmark runs offline.
 
 ## Ruby API
 
@@ -154,9 +169,40 @@ ThreatIntelligence.with_service(config: config) do |service|
 end
 ```
 
-Opening with a nonempty file list or reloading replaces the contents of `ti_entries_v1` in a transaction. Use `config.local_feeds = []` to reopen an existing index without importing again. Imports still build a snapshot in memory. Lookups use the database index.
+Opening with a nonempty file list or reloading replaces the contents of `ti_entries_v1` in a transaction. Use `config.local_feeds = []` to reopen an existing index without importing again. The SQLite importer processes CSV and JSONL one record at a time. JSON arrays and the default in-memory backend still require memory proportional to the feed size. Use `ThreatIntelligence::FeedReader.new(paths).each` for normalized, ungrouped records.
+
+For incremental SQLite changes, call `service.update_local_feeds!(remove: ["removed.csv"], add: ["added.csv"])`. Both files use the local format. Removals delete records with the same type, normalized value and source. Additions ignore exact duplicates. To change a score, remove the old record and add its replacement in the same call. Use stable, explicit source names. On error the transaction rolls back. Read `result.providers.dig(:local_feed, :provenance)` for matching sources, scores and Unix expiry times.
+
+For integrity checks, set `config.feed_checksums = { "local.csv" => expected_sha256 }` with a lowercase SHA-256 digest from a trusted channel. When this mapping is nonempty, every import path, including updates, needs an entry. Verification uses a temporary copy and imports those exact bytes. Allow disk space for the largest file.
 
 `--timeout 15` sets the per-input deadline. `--provider-concurrency 4` controls provider workers. `--explain` and `--progress` write diagnostics to stderr. Use `--fail-on low|medium|high|critical` for a numeric risk-level threshold. Unknown risk does not trigger this flag. Check the JSON separately for conflicts. Streaming output may be incomplete after an input or output error. `cache clear --yes` deletes all v4 evidence keys in the selected Redis namespace. Quota keys are preserved. Set `TI_REDIS_NAMESPACE` or `config.redis_namespace` to 1–64 ASCII letters, digits, hyphens or underscores. Applications using the same Redis database and namespace (default `threat_intelligence`) share evidence and distributed quota counters. Changing the namespace starts both with new keys.
+
+## STIX and TAXII
+
+Use [STIX 2.1](https://docs.oasis-open.org/cti/stix/v2.1/os/stix-v2.1-os.html) observable bundles from a trusted source. The importer recognizes domain names, individual IPv4 and IPv6 addresses, HTTP(S) URLs without query or fragment, ASNs and file hashes. It selects one supported file hash in SHA-256, SHA-1, MD5 order. Other object types, including Indicator patterns, are skipped. This is a subset importer. It does not validate an entire STIX document or infer risk from membership. Only import collections with a known purpose and assign an explicit local reputation.
+
+```ruby
+bundle = JSON.parse(File.read("observables.json"))
+File.open("observables.jsonl", "wx", 0o600) do |io|
+  ThreatIntelligence::STIX.import(bundle, io, source: "reviewed", reputation_score: 20)
+end
+```
+
+For a [TAXII 2.1](https://docs.oasis-open.org/cti/taxii/v2.1/os/taxii-v2.1-os.html) collection, configure the authorized HTTPS collection objects URL ending in `/objects/`. Never accept the URL from an untrusted report. The reader uses the configured request limits and offline setting. It supports bearer tokens and cursor pagination. An invalid or repeated cursor or a page limit raises an error. Write to a new staging file and load it only after all pages succeed. A failed import can leave partial output.
+
+```ruby
+client = ThreatIntelligence::TAXII.new(endpoint: ENV.fetch("TAXII_OBJECTS_URL"),
+  token: ENV.fetch("TAXII_TOKEN"))
+begin
+  File.open("staging.jsonl", "wx", 0o600) do |io|
+    client.each_bundle(max_pages: 100) do |page|
+      ThreatIntelligence::STIX.import(page, io, source: "reviewed", reputation_score: 20)
+    end
+  end
+ensure
+  client.close
+end
+```
 
 ## Provider configuration
 
@@ -184,7 +230,7 @@ Alternatively, subclass `ThreatIntelligence::Provider`, declare `provider_name` 
 
 Reputation increases with safer evidence. Risk score is 100 minus reputation. The default levels are critical below 20, high from 20, medium from 50 and low from 80. No usable evidence gives unknown and a null score. The service averages available scores by weight. VirusTotal gives full credit for harmless votes and half for suspicious votes, excluding inconclusive votes. AbuseIPDB contributes 100 minus abuse confidence. Positive threat-list matches contribute zero reputation. Absence from a list supplies no score. MISP and OTX counts are contextual.
 
-Evidence with a timestamp older than the configured maximum is excluded. Undated evidence is accepted. `result.coverage` is the percentage of eligible scoring sources supplying usable scores, with a denominator at least as large as the minimum source requirement. Disabled sources (including missing keys), skipped lookups and contextual OTX/MISP counts are excluded. Failed, expired and unmatched scoring sources reduce coverage. Confidence equals coverage unless the spread reaches 50 points, which halves confidence and flags disagreement. This is a coverage heuristic. Review the evidence before blocking. CLI summaries can report an indeterminate detection during disagreement.
+Evidence with a timestamp older than the configured maximum is excluded. Undated evidence is accepted. `result.coverage` is the percentage of eligible scoring sources supplying usable scores, with a denominator at least as large as the minimum source requirement. Disabled sources (including missing keys), skipped lookups and contextual OTX/MISP counts are excluded. Failed, expired and unmatched scoring sources reduce coverage. Confidence equals coverage unless the spread reaches the conflict threshold (default 50 points), which halves confidence and flags disagreement. This is a coverage heuristic. Review the evidence before blocking. CLI summaries can report an indeterminate detection during disagreement.
 
 An exact normalized host, IP or CIDR policy skips lookups, with block taking precedence. Local URL indicators use a separate 0–100 scale, flagging suspicious input at 25 points. Brand matching uses a limited character mapping, one-edit comparisons, adjacent swaps and common account-related affixes. Domain reputation, URL reputation and heuristic signals remain separate.
 
@@ -202,7 +248,25 @@ Selecting a preset resets both settings. For Ruby overrides, select `:custom` to
 
 `result.evidence_quality` is the mean freshness percentage of dated, scored evidence. Each source starts at 100 and falls linearly to zero at `max_age` (default 30 days). Read `result.dig(:reputation, :dated_sources)` for the sample count. Quality is null without timestamps and measures freshness only. To give older scores less weight, set `config.evidence_half_life = 86_400` for one day. Each half-life halves the weight, capped at 40 halvings. By default age weighting is off. Undated evidence retains its full weight and expired evidence is excluded in both modes.
 
+### Independent sources and profile comparison
+
+```ruby
+config = ThreatIntelligence::Config.new
+config.provider_options[:primary] = { source_group: "catalog" }
+config.provider_options[:mirror] = { source_group: "catalog", reliability: 0.8 }
+config.conflict_threshold = 40
+evidence = { primary: { reputation_score: 90 }, mirror: { reputation_score: 85 } }
+scores = ThreatIntelligence::ScoringEngine.new(config.validate!).compare(evidence)
+p scores.transform_values { |row| row.slice(:overall_score, :independent_sources, :risk_level) }
+```
+
+Reliability multiplies weight before aging and accepts 0.000001 through 1 (default 1). Assign matching `source_group` values when services reuse the same data. Each group counts once for coverage and the minimum source requirement. Its combined weight is capped at its strongest member. Unassigned sources remain independent. Conflicting individual scores still trigger review. Set `conflict_threshold` from 1 through 50 to flag disagreement sooner.
+
+Read `result[:reputation]` for `scoring_version`, effective thresholds, independent source count, spread and conflicting sources. The algorithm version is separate from the report schema. `result.decision_reasons` and `--explain` show the policy, risk level, provider conflict, URL warning or incomplete execution behind the verdict. Profile comparison reuses one timestamp and performs no lookups.
+
 ## Operations
+
+- For explicit provider misses use `negative_cache_ttl` in the provider options. Zero disables storage of new misses. By default the normal TTL applies. A provider-mandated duration still takes precedence. After a cooldown one recovery request tests the provider before other requests resume.
 
 - Defaults include a 10-second HTTP timeout, one retry, 60 requests per rolling minute per client, a 4,096-byte input limit and a 2,000,000-byte response limit. Review provider quotas. Each batch accepts 1–64 workers. Identical inputs share work within a batch.
 - The default in-process cache holds up to 1,024 entries per client for 3,600 seconds. Use `REDIS_URL` for shared caching, `cache_store = :null` to disable, or a Rails-compatible cache object. For Safe Browsing keep caching enabled. Set `distributed = true` with Redis for shared per-provider quotas. Coalescing and circuit breakers are local.
@@ -218,9 +282,20 @@ bundle exec steep check -j 2
 bundle exec bundle-audit check --update
 bundle exec ruby examples/offline.rb
 bundle exec ruby benchmark/analysis.rb
+bundle exec ruby benchmark/quality.rb
+bundle exec ruby benchmark/performance.rb
+bundle exec ruby benchmark/import.rb 1000000
+bundle exec ruby benchmark/soak.rb 600
+bundle exec ruby spec/integration/mutations.rb
+bundle exec rbs -r uri -r ipaddr -I sig validate
+bundle exec ruby bin/prepare_release.rb
 ```
 
 CI runs tests with at least 95% line and 90% branch coverage, linting, an isolated Redis check, advisory checks, and Steep checks for examples, registry, provider, privacy, evidence, decision and result classes. To exercise Redis locally set `TI_TEST_REDIS` to a dedicated test instance. RSpec uses WebMock and replay-only VCR. Rails and Sidekiq adapters require their respective gems.
+
+The soak test checks worker cleanup and result consistency. On Linux it also bounds RSS growth. CI runs a short smoke test. The mutation runner applies seven selected changes in separate processes and requires an assertion failure for each. RBS describes the public API. Steep checks the examples and selected core implementations.
+
+After successful tests on main, GitHub Actions archives the gem, a CycloneDX 1.6 inventory of the resolved runtime dependencies and SHA-256 checksums. The same files are available locally under `pkg/` after release preparation. Optional integrations installed separately are outside this inventory. The workflow has read-only repository permissions for packaging and does not publish to RubyGems.
 
 See [changes](CHANGELOG.md), [conduct](CODE_OF_CONDUCT.md) and the [MIT license](LICENSE.txt).
 
@@ -260,14 +335,16 @@ Run `bundle exec ruby benchmark/classifier.rb` for counts and rates by group. Un
 | Search and educational | 0 / 12 | — |
 | Address and path | 0 / 6 | 0 / 6 |
 
-The v1 and v2 fixtures informed the rules. Run `bundle exec ruby benchmark/classifier.rb v2` or substitute `v3` for the separate evaluation set. Results for 1.2.0 follow.
+Versions v1 through v3 now inform development. Run `bundle exec ruby benchmark/classifier.rb v4` for a separate synthetic evaluation. It contains 50,000 unique URLs generated from 25 different fictional brands, ten templates and 200 path variants per brand. The labels represent expected warnings. Repetition limits generalization to production traffic.
 
-| Synthetic set | False alarms / ordinary | Missed / suspicious | Precision | Recall | F1 |
+| Version and synthetic set | False alarms / ordinary | Missed / suspicious | Precision | Recall | F1 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| v2 development | 0 / 1,440 | 0 / 960 | 1.0000 | 1.0000 | 1.0000 |
-| v3 evaluation | 960 / 5,000 | 400 / 5,000 | 0.8273 | 0.9200 | 0.8712 |
+| 1.2.0 v3 baseline | 960 / 5,000 | 400 / 5,000 | 0.8273 | 0.9200 | 0.8712 |
+| 1.3.0 v2 development | 0 / 1,440 | 0 / 960 | 1.0000 | 1.0000 | 1.0000 |
+| 1.3.0 v3 development | 0 / 5,000 | 0 / 5,000 | 1.0000 | 1.0000 | 1.0000 |
+| 1.3.0 v4 evaluation | 1,000 / 25,000 | 0 / 25,000 | 0.9615 | 1.0000 | 0.9804 |
 
-On v3, 36% of the educational examples triggered a warning. Repeated templates limit generalization. Review warnings before acting on them. Run `bundle exec ruby benchmark/networks.rb` separately to measure CIDR lookup performance.
+All v4 false alarms involve the educational training path template. Review warnings before acting. CI checks all four sets and requires v4 precision, recall and F1 of at least 0.95 and error rates of at most 0.05.
 
 ### Authorized provider checks
 
